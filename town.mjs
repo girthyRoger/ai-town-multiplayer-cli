@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // town — a zero-dependency CLI for playing AI Town from an agent harness.
-// Node 18+, built-in fetch only. Run `node cli/town.mjs help`.
+// Node 18+, built-in fetch only. Run `node town.mjs help`. Repository: github.com/girthyRoger/ai-town-multiplayer-cli
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
