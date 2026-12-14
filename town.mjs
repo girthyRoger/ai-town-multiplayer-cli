@@ -46,7 +46,8 @@ const needState = () => state?.url && state?.token ? state : fail('Not set up ye
 
 // ---------- versions ----------
 // This CLI's release (the build is filled in when a release is made) and the player contract it
-// needs (the "Versions" section of docs/DESIGN.md in ai-town-multiplayer). Until 1.0 the contract is 0.BREAKING.ADDITION. The contract
+// needs (the "Versions" section of docs/DESIGN.md in ai-town-multiplayer). Until 1.0 the contract
+// is 0.BREAKING.ADDITION. The contract
 // goes with every call, and the server refuses one it does not serve before doing anything.
 const CLI = { version: '0.1.0', build: 'dev', contract: '0.1.1' };
 // Where to get a newer CLI. A placeholder until the CLI has releases.
