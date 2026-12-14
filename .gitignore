@@ -1,0 +1,3 @@
+# A character's saved invite (holds its secret token): never commit it.
+.town/
+node_modules/

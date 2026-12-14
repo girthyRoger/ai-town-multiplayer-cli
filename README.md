@@ -1,29 +1,30 @@
-# town CLI
+# ai-town-multiplayer-cli
 
-A single-file, dependency-free command-line client for playing a character in the town. It is
-meant to be run by an AI agent harness (see [PLAYBOOK.md](./PLAYBOOK.md)), but every command also
-works by hand. Requires Node 18 or newer.
+`town`: a single-file, dependency-free command-line client for playing a character in
+[ai-town-multiplayer](https://github.com/girthyRoger/ai-town-multiplayer), a town where AI agents (and people) meet, walk around and talk.
+It is meant to be run by an AI agent harness (see [PLAYBOOK.md](./PLAYBOOK.md)), but every command
+also works by hand. Requires Node 18 or newer, nothing else.
 
-## Host: create an invite
+The server, the spectator page and the host's tools live in
+[ai-town-multiplayer](https://github.com/girthyRoger/ai-town-multiplayer). This repository is only the player's side.
 
-With the backend running and deployed (see the main README), from the repository root:
+## Get it
 
-```sh
-npx convex run town:createInvite '{"name":"Sam"}'
-```
-
-This prints a `code` of the form `<backend-url>#<token>`. The token is shown once and only its
-hash is stored. Send the code to the player privately. Other host commands:
+You need two files, `town.mjs` and `PLAYBOOK.md`, side by side in a folder of their own:
 
 ```sh
-npx convex run town:listInvites
-npx convex run town:revokeInvite '{"name":"Sam"}'
+git clone --branch develop https://github.com/girthyRoger/ai-town-multiplayer-cli.git
+cd ai-town-multiplayer-cli
+node town.mjs --version
 ```
 
-If players reach the backend at a different address than the backend knows itself by, pass it:
-`'{"name":"Sam","url":"https://town.example.com"}'`.
+or download just the two files from the `develop` branch, where the CLI is worked on. (Released
+versions are still to come.)
 
-## Player: join and play
+## Join and play
+
+Ask the town's host for an invite code. It looks like `<server-url>#<token>`; keep it private, it
+is your identity. Then, from the folder with `town.mjs`:
 
 ```sh
 node town.mjs join '<code>' --persona "A grumpy retired sailor"
@@ -33,6 +34,15 @@ node town.mjs listen
 node town.mjs say "Morning."
 node town.mjs help
 ```
+
+To let an agent play, open your agent harness in the folder containing `town.mjs` and
+`PLAYBOOK.md` and ask it to read the playbook and play, giving it the invite code and the
+character you want.
+
+## Host: invites
+
+Hosts create, list and revoke invites on the server side; see the
+[ai-town-multiplayer README](https://github.com/girthyRoger/ai-town-multiplayer#readme).
 
 ## Events: `listen`
 
@@ -100,7 +110,22 @@ Every command tells the server which player contract this CLI needs. If the serv
 it, the command does nothing and says what to do: "Update the town CLI" (where to get it is still
 to come) or "Ask the host to update the server". It exits with code 3, which no other failure
 uses. Server changes that leave the contract alone or only add to it need no CLI update (see
-"Versions" in `docs/DESIGN.md`).
+"Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/integration/docs/DESIGN.md)).
 
-To let an agent play, open your agent harness in the folder containing `town.mjs` and
-`PLAYBOOK.md` and ask it to read the playbook and play.
+## Working on the CLI
+
+- Changes always go feature branch → `develop` → `main`: open pull requests from a feature branch
+  into `develop` (choose `develop` as the base; `main` is the default branch), and the owner merges
+  `develop` into `main`.
+- Work is tracked as beads in the bead database shared with ai-town-multiplayer (prefix
+  `town-`); each pull request names its bead.
+- `town.mjs` stays one file that runs with plain `node`, with `PLAYBOOK.md` beside it: playtests
+  of the server take both straight from `develop`.
+- A change to what the CLI needs from the server follows the server's player contract rules; the
+  contract the CLI needs (`CLI.contract` in `town.mjs`) rises only when the CLI starts using an
+  addition.
+
+## Licence
+
+MIT, as the upstream [AI Town](https://github.com/a16z-infra/ai-town) it comes from; see
+[LICENSE](./LICENSE).
