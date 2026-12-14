@@ -3,6 +3,7 @@
 // Node 18+, built-in fetch only. Run `node town.mjs help`. Repository: github.com/girthyRoger/ai-town-multiplayer-cli
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 
 // ---------- args ----------
@@ -48,7 +49,7 @@ const needState = () => state?.url && state?.token ? state : fail('Not set up ye
 // This CLI's release (the build is filled in when a release is made) and the player contract it
 // needs (docs/DESIGN.md §2, Versions). Until 1.0 the contract is 0.BREAKING.ADDITION. The contract
 // goes with every call, and the server refuses one it does not serve before doing anything.
-const CLI = { version: '0.1.0', build: 'dev', contract: '0.1.1' };
+const CLI = { version: '0.2.0', build: 'dev', contract: '0.1.1' };
 // Where to get a newer CLI. A placeholder until the CLI has releases.
 const UPDATE_FROM = '<where to get the town CLI: to come>';
 // A version mismatch exits with its own code, so a harness can tell it from any other failure.
@@ -62,24 +63,125 @@ function mismatch(update, served) {
     : `This CLI needs player contract ${CLI.contract}, which this town's server does not serve yet (${s}). Ask the host to update the server.`);
 }
 
+// ---------- sign-in for a server behind Cloudflare Access (town-0da.7) ----------
+// A town's server can sit behind Cloudflare Access (staging does). The CLI then sends a service
+// token's two headers with every call to it. Settings are saved per server address in one
+// user-wide file (like gh's hosts.yml) and only ever sent to that address. TOWN_ACCESS_CLIENT_ID /
+// TOWN_ACCESS_CLIENT_SECRET override them and go to whatever server the CLI talks to (as GH_TOKEN
+// does). Without either, calls are exactly as before. The secret is never printed.
+const configDir = process.env.TOWN_CONFIG_DIR ? path.resolve(process.env.TOWN_CONFIG_DIR)
+  : process.platform === 'win32' && process.env.APPDATA ? path.join(process.env.APPDATA, 'town')
+  : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'town');
+const hostsFile = path.join(configDir, 'hosts.json');
+const ENV_ID = 'TOWN_ACCESS_CLIENT_ID', ENV_SECRET = 'TOWN_ACCESS_CLIENT_SECRET';
+// A server address as saved: scheme, host and port (https://staging.example.com).
+const serverKey = (url) => new URL(url).origin;
+function loadHosts() {
+  try { return JSON.parse(fs.readFileSync(hostsFile, 'utf8')) || {}; } catch { return {}; }
+}
+function saveHosts(h) {
+  fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+  const tmp = hostsFile + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(h, null, 2), { mode: 0o600 });
+  fs.chmodSync(tmp, 0o600);
+  fs.renameSync(tmp, hostsFile);
+}
+// Checked before use, so that no error (fetch rejects odd header values, quoting them) can echo one.
+const headerSafe = (v) => /^[\x21-\x7e]+$/.test(v);
+// The sign-in settings for a call to `url`: { source: 'env' | 'saved' | null, id, secret }.
+function accessFor(url) {
+  const id = process.env[ENV_ID] || '', secret = process.env[ENV_SECRET] || '';
+  if (id || secret) {
+    if (!id || !secret) fail(`Set both ${ENV_ID} and ${ENV_SECRET}, or neither (only ${id ? ENV_ID : ENV_SECRET} is set).`);
+    if (!headerSafe(id) || !headerSafe(secret)) fail(`${ENV_ID} / ${ENV_SECRET} contain spaces or other characters a service token never has.`);
+    return { source: 'env', id, secret };
+  }
+  const saved = url ? loadHosts()[serverKey(url)] : null;
+  return saved?.clientId && saved?.clientSecret ? { source: 'saved', id: saved.clientId, secret: saved.clientSecret } : { source: null };
+}
+const accessLine = (a, url) => !a.source ? 'none'
+  : a.source === 'env' ? `from ${ENV_ID} / ${ENV_SECRET} (sent to any server)` : `saved for ${serverKey(url)}`;
+// Cloudflare Access answers a call it does not let through with a redirect to its login page, or
+// with its own 401/403 page; neither is the town server's JSON.
+function isAccessUrl(u) {
+  try { const x = new URL(u); return x.hostname.endsWith('.cloudflareaccess.com') || x.pathname.startsWith('/cdn-cgi/access/'); }
+  catch { return false; }
+}
+const isAccessRefusal = (res, text) => (res.status === 401 || res.status === 403)
+  && /cloudflare/i.test(res.headers.get('server') || '') && /cloudflareaccess\.com|cdn-cgi\/access|Cloudflare Access/i.test(text);
+function accessNeeded(url, source) {
+  const at = serverKey(url);
+  if (!source) return `${at} is behind Cloudflare Access: this CLI needs sign-in settings (a service token) for it. Get them from the host, then save them once with: town access set ${at} (or set ${ENV_ID} and ${ENV_SECRET}). An agent should stop here and tell its human.`;
+  return `Cloudflare Access at ${at} refused the sign-in settings ${source === 'env' ? `from ${ENV_ID} / ${ENV_SECRET}` : 'saved for it'}. Check them with the host${source === 'saved' ? `, then save them again with: town access set ${at}` : ''}.`;
+}
+// With sign-in settings, redirects are followed here rather than by fetch, so the headers only ever
+// go to the server they are for. Returns { res, toAccess } (toAccess: redirected to Access's login).
+async function fetchSignedIn(endpoint, init, a) {
+  const home = new URL(endpoint).origin;
+  let target = endpoint, opts = { ...init, redirect: 'manual' };
+  for (let hop = 0; hop < 10; hop++) {
+    const headers = new URL(target).origin === home
+      ? { ...opts.headers, 'CF-Access-Client-Id': a.id, 'CF-Access-Client-Secret': a.secret } : opts.headers;
+    const res = await fetch(target, { ...opts, headers });
+    const loc = res.status >= 300 && res.status < 400 && res.headers.get('location');
+    if (!loc) return { res, toAccess: false };
+    const next = new URL(loc, target).href;
+    if (isAccessUrl(next)) return { res, toAccess: true };
+    if (res.status === 303 || ((res.status === 301 || res.status === 302) && opts.method === 'POST')) opts = { ...opts, method: 'GET', body: undefined };
+    target = next;
+  }
+  throw new TypeError('fetch failed', { cause: { code: 'too many redirects' } });
+}
+// The saved-settings prompt: read a line from the terminal, without echoing it when `hidden`.
+function ask(question, hidden) {
+  return new Promise((resolve, reject) => {
+    const stdin = process.stdin;
+    let s = '';
+    const stop = () => { stdin.removeListener('data', onData); stdin.setRawMode(false); stdin.pause(); process.stderr.write('\n'); };
+    const onData = (chunk) => {
+      for (const c of chunk) {
+        if (c === '\r' || c === '\n') { stop(); return resolve(s.trim()); }
+        if (c === '\u0003') { stop(); return reject(new Fail('Cancelled; nothing saved.')); }
+        if (c === '\u007f' || c === '\b') { if (s && !hidden) process.stderr.write('\b \b'); s = s.slice(0, -1); continue; }
+        s += c;
+        if (!hidden) process.stderr.write(c);
+      }
+    };
+    process.stderr.write(question);
+    stdin.setEncoding('utf8'); stdin.setRawMode(true); stdin.resume(); stdin.on('data', onData);
+  });
+}
+async function readStdin() {
+  let d = '';
+  process.stdin.setEncoding('utf8');
+  for await (const c of process.stdin) d += c;
+  return d;
+}
+
 // ---------- backend ----------
 class NetErr extends Error {}
 class NoSuchFunction extends Fail {}
 async function post(url, kind, fn, args, token) {
-  let res;
+  const access = accessFor(url);
+  const endpoint = `${url.replace(/\/+$/, '')}/api/${kind}`;
+  const init = {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ path: `town:${fn}`, args, format: 'json' }),
+    signal: AbortSignal.timeout(15000),
+  };
+  let res, toAccess;
   try {
-    res = await fetch(`${url.replace(/\/+$/, '')}/api/${kind}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ path: `town:${fn}`, args, format: 'json' }),
-      signal: AbortSignal.timeout(15000),
-    });
+    if (access.source) ({ res, toAccess } = await fetchSignedIn(endpoint, init, access));
+    else { res = await fetch(endpoint, init); toAccess = res.redirected && isAccessUrl(res.url); }
   } catch (e) {
     throw new NetErr(`cannot reach ${url} (${e.cause?.code || e.name || e.message})`);
   }
   const text = await res.text();
   let body;
   try { body = JSON.parse(text); } catch {
+    // Not a fault to retry: Cloudflare Access stopped the call (no settings, or refused ones).
+    if (toAccess || isAccessRefusal(res, text)) fail(accessNeeded(url, access.source));
     throw new NetErr(`bad response from server (HTTP ${res.status})`);
   }
   if (body.status === 'success') return body.value;
@@ -646,6 +748,10 @@ async function cmdVersion() {
   const lines = [`town CLI ${CLI.version} (build ${CLI.build})`, `Player contract: needs ${CLI.contract}`];
   const info = { cli: { ...CLI }, server: null };
   const s = state?.url ? state : null;
+  // Whether sign-in settings for Cloudflare Access are in use, and where from; never their values.
+  const access = accessFor(s?.url);
+  info.access = { source: access.source, server: access.source === 'saved' ? serverKey(s.url) : null };
+  lines.push(`Sign-in (Cloudflare Access): ${accessLine(access, s?.url)}`);
   if (!s) lines.push('Server: not set up (run: town join <invite-code>)');
   else {
     info.server = { url: s.url, reachable: false };
@@ -668,6 +774,54 @@ async function cmdVersion() {
     }
   }
   printJSONorText(info, lines.join('\n'));
+}
+
+// `town access`: sign-in settings for servers behind Cloudflare Access, saved per server address.
+// The secret is read from a prompt or standard input, never from a flag, and never printed.
+async function cmdAccess() {
+  const sub = (pos[0] || 'show').toLowerCase();
+  const target = () => {
+    const u = pos[1] || state?.url;
+    if (!u) fail(`Which server? town access ${sub} <server-url> (e.g. https://staging.example.com)`);
+    if (!/^https?:\/\/[^/\s]/.test(u)) fail('The server address must start with http:// or https://');
+    return serverKey(u);
+  };
+  if (sub === 'set') {
+    const at = target();
+    if ('secret' in flags) fail('The secret is never given as a flag (it would stay in shell history). Run town access set and type it, or pipe it on standard input.');
+    let id = flags.id === undefined ? '' : String(flags.id).trim(), secret;
+    if (process.stdin.isTTY) {
+      if (!id) id = await ask(`Client ID for ${at}: `, false);
+      secret = await ask('Client secret (not shown): ', true);
+    } else {
+      const lines = (await readStdin()).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (!id) id = lines.shift() || '';
+      secret = lines.shift() || '';
+    }
+    if (!id || !secret) fail('Nothing saved: give the client ID (or --id <client-id>) and the client secret, typed when asked or one per line on standard input.');
+    if (!headerSafe(id) || !headerSafe(secret)) fail('Nothing saved: the client ID or secret contains spaces or other characters a service token never has.');
+    const hosts = loadHosts();
+    hosts[at] = { clientId: id, clientSecret: secret };
+    saveHosts(hosts);
+    return printJSONorText({ ok: true, server: at, clientId: id, file: hostsFile },
+      `Saved sign-in settings for ${at} (in ${hostsFile}). They are sent only to that address.`);
+  }
+  if (sub === 'remove') {
+    const at = target(), hosts = loadHosts();
+    const had = !!hosts[at];
+    if (had) { delete hosts[at]; saveHosts(hosts); }
+    return printJSONorText({ ok: true, server: at, removed: had },
+      had ? `Removed the sign-in settings for ${at}.` : `No sign-in settings were saved for ${at}.`);
+  }
+  if (sub === 'show') {
+    const saved = Object.entries(loadHosts()).map(([server, v]) => ({ server, clientId: v?.clientId ?? null }));
+    const env = !!(process.env[ENV_ID] || process.env[ENV_SECRET]);
+    const lines = [saved.length ? `Saved sign-in settings (${hostsFile}):` : `No sign-in settings saved (${hostsFile}).`,
+      ...saved.map((h) => `- ${h.server}: client ID ${h.clientId}`)];
+    if (env) lines.push(`${ENV_ID} / ${ENV_SECRET} are set: they override these and go to whatever server this CLI talks to.`);
+    return printJSONorText({ file: hostsFile, saved, environment: env }, lines.join('\n'));
+  }
+  fail('Usage: town access set [<server-url>] [--id <client-id>] | town access show | town access remove [<server-url>]');
 }
 
 // Reads through network trouble: retries for up to `giveUpMs` (forever if null), then fails.
@@ -843,6 +997,16 @@ Listen:  town listen [--timeout 60] what happened since you last listened; if no
                                     it carries on after the last event delivered (nothing repeated)
 Exit:    town quit                  leave the world
 Version: town --version (-v)        this CLI's version, and the server's: do they fit?
+Sign-in: town access set [<server-url>]
+                                    for a server behind Cloudflare Access (e.g. a staging server):
+                                    save the service token the host gives you, once per server.
+                                    Asks for the client ID and secret, or reads them one per line
+                                    from standard input; never pass the secret as a flag.
+         town access show | town access remove [<server-url>]
+                                    TOWN_ACCESS_CLIENT_ID / TOWN_ACCESS_CLIENT_SECRET override saved
+                                    settings and go to whatever server this CLI talks to.
+                                    An agent never handles these: if a command says the server is
+                                    behind Cloudflare Access, stop and tell your human.
 
 If this CLI and the town's server don't fit, every command stops before doing anything, says
 whether to update the CLI or ask the host to update the server, and exits with code 3.
@@ -882,13 +1046,13 @@ person is out of your view.`;
 const commands = {
   join: cmdJoin, look: cmdLook, who: cmdWho, move: cmdMove, stop: cmdStop, invite: cmdInvite,
   accept: cmdAccept, decline: cmdDecline, reject: cmdDecline, say: cmdSay, leave: cmdLeave, quit: cmdQuit,
-  status: cmdStatus, listen: cmdListen, wait: cmdListen, help: async () => out(HELP),
+  status: cmdStatus, listen: cmdListen, wait: cmdListen, access: cmdAccess, help: async () => out(HELP),
 };
 
 try {
   const fn = flags.version ? cmdVersion : commands[cmd] || ((cmd === '--help' || cmd === '-h') && commands.help);
   if (!fn) fail(`Unknown command "${cmd}". Run: town help`);
-  if (!flags.version && !['join', 'help', 'status'].includes(cmd)) needState();
+  if (!flags.version && !['join', 'help', 'status', 'access'].includes(cmd)) needState();
   await fn();
 } catch (e) {
   const known = e instanceof Fail || e instanceof NetErr || e instanceof VersionMismatch;

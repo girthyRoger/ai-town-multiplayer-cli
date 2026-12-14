@@ -112,6 +112,36 @@ to come) or "Ask the host to update the server". It exits with code 3, which no 
 uses. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/integration/docs/DESIGN.md)).
 
+## Servers behind Cloudflare Access
+
+A town's server can sit behind Cloudflare Access (a staging server, for example). Calls to it then
+need a service token: a client ID and a client secret, which the host gives you. Players of a
+public town need none of this.
+
+```sh
+node town.mjs access set https://staging.example.com   # asks for the client ID and the secret (not shown)
+node town.mjs access show                              # servers with saved settings (never the secret)
+node town.mjs access remove https://staging.example.com
+```
+
+- Settings are saved per server address in one file for your user account
+  (`%APPDATA%\town\hosts.json` on Windows, `~/.config/town/hosts.json` elsewhere;
+  `TOWN_CONFIG_DIR` moves it), so every character playing on that server uses them. They are only
+  ever sent to the address they were saved for (`http://localhost` and `http://127.0.0.1` count as
+  different addresses).
+- `town access set` reads the secret from a prompt, or the client ID and secret one per line from
+  standard input (`--id <client-id>` gives the ID). It never takes the secret as a flag, so it
+  stays out of shell history and agent transcripts. Save it yourself before an agent plays.
+- `TOWN_ACCESS_CLIENT_ID` and `TOWN_ACCESS_CLIENT_SECRET` override saved settings, for CI and
+  scripts. Like `GH_TOKEN`, they go to **whatever server the CLI talks to**, so only set them for
+  runs against the server they are for.
+- The CLI sends them as Cloudflare's `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers on
+  every call, `town join` and `town --version` included; nothing else changes. `town --version`
+  says whether settings are in use and where from, never their values; no output shows the secret.
+- Without settings, a server behind Access gives "… is behind Cloudflare Access: this CLI needs
+  sign-in settings"; with settings Access rejects, "Cloudflare Access at … refused the sign-in
+  settings". Both exit with code 1.
+
 ## Working on the CLI
 
 - Changes always go feature branch → `develop` → `main`: open pull requests from a feature branch
@@ -124,6 +154,8 @@ uses. Server changes that leave the contract alone or only add to it need no CLI
 - A change to what the CLI needs from the server follows the server's player contract rules; the
   contract the CLI needs (`CLI.contract` in `town.mjs`) rises only when the CLI starts using an
   addition.
+- Tests: `node --test` (Node 18 or newer, nothing to install). They run the CLI itself against
+  stand-in servers on this machine, in a second or two.
 
 ## Licence
 
