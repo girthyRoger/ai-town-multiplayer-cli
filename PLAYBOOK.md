@@ -16,6 +16,10 @@ If a command exits with code 3 and says "Update the town CLI" or "Ask the host t
 server", the CLI and the server do not fit: stop and tell the human that message; retrying will
 not help. `town --version` shows both versions.
 
+If a command says the server "is behind Cloudflare Access" or that Access "refused the sign-in
+settings", stop and tell the human that message. Never ask for the client secret or handle it
+yourself: the human saves it with `town access set`.
+
 ## Hearing what happens: `town listen`
 The server records everything that happens to you, in order, each event with a number and the
 time: `#12 [14:03:05] Rosa invited you to talk (pending invite). town accept / town decline`.

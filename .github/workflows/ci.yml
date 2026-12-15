@@ -1,0 +1,85 @@
+# The CLI's tests, and the full-stack test from the server repository on every pull request and
+# on main (GitHub flow): a throwaway town built from a server release, played by this commit of
+# the CLI (girthyRoger/ai-town-multiplayer, .github/workflows/fullstack.yml).
+# - Against the latest server release: must pass. Players run released servers, so a CLI change
+#   that breaks against one cannot be released.
+# - Against the server's main: an early warning of what the next server release would break. It
+#   is not required, so a red result here does not block a merge; it says to look before the
+#   next server release.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node --check town.mjs
+      - run: node --test
+
+  server-release:
+    name: Latest server release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+    steps:
+      - name: Newest vX.Y.Z tag of the server repository
+        id: pick
+        run: |
+          repo=https://github.com/girthyRoger/ai-town-multiplayer.git
+          tag=$(git ls-remote --tags --refs --sort=-v:refname "$repo" 'v*' | head -n 1 | sed 's|.*refs/tags/||')
+          [ -n "$tag" ] || { echo "::error::The server repository has no release tag."; exit 1; }
+          echo "Latest server release: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  fullstack-release:
+    name: Full stack (server ${{ needs.server-release.outputs.tag }})
+    needs: server-release
+    uses: girthyRoger/ai-town-multiplayer/.github/workflows/fullstack.yml@main
+    with:
+      server_ref: ${{ needs.server-release.outputs.tag }}
+      cli_ref: ${{ github.sha }}
+      cli_repository: ${{ github.repository }}
+
+  # One check with a fixed name for the ruleset to require, whatever the latest release is.
+  fullstack-release-result:
+    name: Full stack (latest server release)
+    needs: [server-release, fullstack-release]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Passed against the latest server release
+        env:
+          PICK: ${{ needs.server-release.result }}
+          RUN: ${{ needs.fullstack-release.result }}
+        run: |
+          echo "Latest release found: $PICK; full-stack run: $RUN"
+          [ "$PICK" = success ] && [ "$RUN" = success ]
+
+  fullstack-main:
+    name: 'Early warning: server main'
+    uses: girthyRoger/ai-town-multiplayer/.github/workflows/fullstack.yml@main
+    with:
+      server_ref: main
+      cli_ref: ${{ github.sha }}
+      cli_repository: ${{ github.repository }}
