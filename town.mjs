@@ -250,7 +250,10 @@ function movementOf(p) {
 const playerLine = (p, n = 60) =>
   `- ${p.name}${p.controlledBy === 'player' ? ' [human player]' : ''} — ${where(p)} ${xy(p.position)}, ${statusOf(p)}, ${movementOf(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
 const placeLine = (p, n = 80) =>
-  `- ${p.name} (${p.kind}) — ${p.distance < 0.5 ? 'you are here' : where(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
+  `- ${p.name} (${p.kind}) — ${placeWhere(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
+// A place's distance is to its nearest cell (rounded to 0.01). On it: here; on one of its 8
+// neighbouring cells (1 or 1.41 away): next to it, which is where `move to` stops (town-0da.10).
+const placeWhere = (p) => (p.distance < 0.5 ? 'you are here' : p.distance <= 1.5 ? 'you are next to it' : where(p));
 // Pending invites are kept apart from conversations: several invites can wait for my answer, and
 // my own invite can wait for an answer; `conversation` is only mine when I am in it (accepted or
 // talking) or it is my own invite. (The fallbacks read an older server's single `conversation`.)
