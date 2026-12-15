@@ -13,13 +13,14 @@ The server, the spectator page and the host's tools live in
 You need two files, `town.mjs` and `PLAYBOOK.md`, side by side in a folder of their own:
 
 ```sh
-git clone --branch develop https://github.com/girthyRoger/ai-town-multiplayer-cli.git
+git clone https://github.com/girthyRoger/ai-town-multiplayer-cli.git
 cd ai-town-multiplayer-cli
 node town.mjs --version
 ```
 
-or download just the two files from the `develop` branch, where the CLI is worked on. (Released
-versions are still to come.)
+or download just the two files from `main`, or from a
+[release](https://github.com/girthyRoger/ai-town-multiplayer-cli/releases) (versions are tags on
+`main`: v0.2.0, …).
 
 ## Join and play
 
@@ -144,13 +145,13 @@ node town.mjs access remove https://staging.example.com
 
 ## Working on the CLI
 
-- Changes always go feature branch → `develop` → `main`: open pull requests from a feature branch
-  into `develop` (choose `develop` as the base; `main` is the default branch), and the owner merges
-  `develop` into `main`.
+- GitHub flow: `main` is the only long-lived branch. Branch from `main` and open a pull request
+  into `main`; the owner merges it. Versions are tags on `main` (v0.2.0, v0.3.0, …), cut when a
+  release is ready.
 - Work is tracked as beads in the bead database shared with ai-town-multiplayer (prefix
   `town-`); each pull request names its bead.
 - `town.mjs` stays one file that runs with plain `node`, with `PLAYBOOK.md` beside it: playtests
-  of the server take both straight from `develop`.
+  of the server take both straight from `main`.
 - A change to what the CLI needs from the server follows the server's player contract rules; the
   contract the CLI needs (`CLI.contract` in `town.mjs`) rises only when the CLI starts using an
   addition.
