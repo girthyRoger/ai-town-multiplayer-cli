@@ -110,7 +110,7 @@ Every command tells the server which player contract this CLI needs. If the serv
 it, the command does nothing and says what to do: "Update the town CLI" (where to get it is still
 to come) or "Ask the host to update the server". It exits with code 3, which no other failure
 uses. Server changes that leave the contract alone or only add to it need no CLI update (see
-"Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/integration/docs/DESIGN.md)).
+"Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 
 ## Servers behind Cloudflare Access
 
