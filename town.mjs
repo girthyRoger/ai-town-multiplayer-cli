@@ -569,7 +569,11 @@ async function cmdMove() {
   }
   state.lastMoveTarget = { ...target, ...(named || {}) };
   saveState(state);
-  const { view, ok } = await confirm((w) => w.me.moving || !samePos(w.me.position, startPos) || samePos(w.me.position, target));
+  // Already walking: the old walk already shows as moving, so wait until the server has taken the
+  // new destination (or the player is there), or the report would show the old walk (town-0da.9).
+  const { view, ok } = await confirm(v.me.moving
+    ? (w) => (w.me.moving && samePos(w.me.destination, target)) || samePos(w.me.position, target)
+    : (w) => w.me.moving || !samePos(w.me.position, startPos) || samePos(w.me.position, target));
   if (!ok) fail(`Move to ${xy(target)} did not take effect (blocked or unreachable?). You are at ${xy(view.me.position)}.`);
   const walking = named?.stranded
     ? `You can't reach ${named.name} itself; walking to ${xy(target)}, ${named.gap} cells from it, from ${xy(startPos)}.`
