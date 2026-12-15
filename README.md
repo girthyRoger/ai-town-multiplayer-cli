@@ -157,6 +157,10 @@ node town.mjs access remove https://staging.example.com
   addition.
 - Tests: `node --test` (Node 18 or newer, nothing to install). They run the CLI itself against
   stand-in servers on this machine, in a second or two.
+- CI (`.github/workflows/ci.yml`) runs those tests on every pull request, plus the server
+  repository's full-stack test: a throwaway town built from the latest server release, played
+  by the pull request's CLI. That one must pass. The same test against the server's `main` is an
+  early warning of what the next server release would break; it does not block a merge.
 
 ## Licence
 
