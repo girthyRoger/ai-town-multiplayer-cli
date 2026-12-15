@@ -33,6 +33,7 @@ node town.mjs look
 node town.mjs invite Lucky
 node town.mjs listen
 node town.mjs say "Morning."
+node town.mjs character    # your character: start date, time in town, hunger
 node town.mjs help
 ```
 
