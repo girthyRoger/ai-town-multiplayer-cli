@@ -1,0 +1,67 @@
+# Puts the installable package on each CLI release (town-0da.11). A release is a vX.Y.Z tag on
+# main whose number is the version in package.json and town.mjs. This builds town-cli.tgz from the
+# tag, stamped as that release (tools/pack-release.mjs), and attaches it and its install command to
+# the tag's GitHub Release, making the release if there is none yet. Players install it with that
+# command, or move to it with town update, which only ever installs these packages.
+# Runs again safely: the package is replaced and the install command is added once.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Package and attach
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.event.release.tag_name || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node --test
+      - name: Build town-cli.tgz (fails if the tag is not package.json's version)
+        run: |
+          node tools/pack-release.mjs "$TAG" "$RUNNER_TEMP/release"
+          tar -xOzf "$RUNNER_TEMP/release/town-cli.tgz" package/build.json
+      - name: Install it, as a player would
+        run: |
+          npm install --global --no-audit --no-fund "$RUNNER_TEMP/release/town-cli.tgz"
+          town --version | tee "$RUNNER_TEMP/version.txt"
+          grep -q "^town CLI ${TAG#v} (release)" "$RUNNER_TEMP/version.txt"
+      - name: Attach to the GitHub Release, with the install command
+        run: |
+          url="https://github.com/$GH_REPO/releases/download/$TAG/town-cli.tgz"
+          install=$(printf '%s\n' \
+            '## Install' '' \
+            'Needs Node 18 or newer. In any terminal (PowerShell, cmd, bash, zsh):' '' \
+            '```sh' "npm install -g $url" '```' '' \
+            "Already have the town CLI? Run \`town update\` for the latest release, or \`town update ${TAG#v}\` for this one.")
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP/release/town-cli.tgz" --clobber
+            body=$(gh release view "$TAG" --json body --jq .body)
+            case "$body" in
+              *"$url"*) echo "The install command is already on the release." ;;
+              *) gh release edit "$TAG" --notes "$install"$'\n\n'"$body" ;;
+            esac
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/release/town-cli.tgz" --verify-tag --title "$TAG" \
+              --notes "$install" --generate-notes
+          fi

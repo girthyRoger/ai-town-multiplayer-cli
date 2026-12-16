@@ -76,7 +76,8 @@ function machine() {
     character: () => path.join(root, `character${++n}`),
     // Runs `town <args>` for a character; `env` adds variables, `input` goes to standard input.
     town(home, args, { env = {}, input = '' } = {}) {
-      const vars = { ...process.env, TOWN_HOME: home, TOWN_CONFIG_DIR: config, ...env };
+      // TOWN_RELEASES_URL: --version looks for a newer release; here it finds none, at once.
+      const vars = { ...process.env, TOWN_HOME: home, TOWN_CONFIG_DIR: config, TOWN_RELEASES_URL: 'http://127.0.0.1:9/releases', ...env };
       for (const k of ['TOWN_ACCESS_CLIENT_ID', 'TOWN_ACCESS_CLIENT_SECRET']) if (!(k in env)) delete vars[k];
       return new Promise((resolve) => {
         const p = spawn(process.execPath, [TOWN, ...args], { env: vars });

@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // town — a zero-dependency CLI for playing AI Town from an agent harness.
-// Node 18+, built-in fetch only. Run `node town.mjs help`. Repository: github.com/girthyRoger/ai-town-multiplayer-cli
+// Node 18+, built-in fetch only. Installed as the `town` command (README); run `town help`.
+// Repository: github.com/girthyRoger/ai-town-multiplayer-cli
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
@@ -67,13 +70,24 @@ function needState() {
 }
 
 // ---------- versions ----------
-// This CLI's release (the build is filled in when a release is made) and the player contract it
-// needs (the "Versions" section of docs/DESIGN.md in ai-town-multiplayer). Until 1.0 the contract
-// is 0.BREAKING.ADDITION. The contract
-// goes with every call, and the server refuses one it does not serve before doing anything.
-const CLI = { version: '0.6.0', build: 'dev', contract: '0.2.0' };
-// Where to get a newer CLI. A placeholder until the CLI has releases.
-const UPDATE_FROM = '<where to get the town CLI: to come>';
+// This CLI's release and the player contract it needs (the "Versions" section of docs/DESIGN.md
+// in ai-town-multiplayer). Until 1.0 the contract is 0.BREAKING.ADDITION. The contract goes with
+// every call, and the server refuses one it does not serve before doing anything. The version is
+// the one in package.json too (test/update.test.mjs checks they agree).
+const CLI = { version: '0.7.0', build: 'dev', contract: '0.2.0' };
+// Which build this is (town-0da.11). An installed copy carries build.json, written when it was
+// packed (tools/stamp.mjs): { release: 'v0.7.0' } for a release, { commit } for an unreleased
+// build installed from the repository. A copy run from a checkout of the repository is 'dev'.
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const fromCheckout = fs.existsSync(path.join(HERE, '.git'));
+const stamp = fromCheckout ? null : (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(HERE, 'build.json'), 'utf8')); } catch { return null; }
+})();
+CLI.build = stamp?.release || stamp?.commit || 'dev';
+const released = !!stamp?.release;
+const buildText = () => released ? 'release'
+  : stamp?.commit ? `unreleased build, commit ${stamp.commit.slice(0, 12)}`
+  : fromCheckout ? 'unreleased build, run from a checkout' : 'unreleased build';
 // A version mismatch exits with its own code, so a harness can tell it from any other failure.
 const EXIT_VERSION = 3;
 class VersionMismatch extends Error {}
@@ -81,7 +95,7 @@ function mismatch(update, served, needed = CLI.contract) {
   // `served` is null for a server from before versions.
   const s = served?.length ? `it serves ${served.join(', ')}` : 'the server is from before versions';
   return new VersionMismatch(update === 'cli'
-    ? `This town's server no longer serves the player contract this CLI uses (this CLI needs ${needed}; ${s}). Update the town CLI: ${UPDATE_FROM}`
+    ? `This town's server no longer serves the player contract this CLI uses (this CLI needs ${needed}; ${s}). Update the town CLI: town update`
     : `This CLI needs player contract ${needed}, which this town's server does not serve yet (${s}). Ask the host to update the server.`);
 }
 
@@ -1085,10 +1099,99 @@ async function cmdStatus() {
   printJSONorText({ configured: true, signedIn: true, stateFile, url: s.url, character: s.character, owner: s.owner, lapses, reachable: !!v, error: err, inWorld: v?.me.inWorld ?? null }, lines.join('\n'));
 }
 
+// ---------- releases and town update (town-0da.11) ----------
+// Releases are the CLI repository's GitHub Releases, each carrying the installable package as
+// town-cli.tgz (.github/workflows/release.yml). TOWN_RELEASES_URL points elsewhere, for tests.
+// Players are only ever offered releases: unreleased builds are for testers, installed with npm
+// (README, "Working on the CLI").
+const RELEASES = (process.env.TOWN_RELEASES_URL || 'https://github.com/girthyRoger/ai-town-multiplayer-cli/releases').replace(/\/+$/, '');
+const PACKAGE = 'ai-town-multiplayer-cli';
+const releaseAsset = (version) => `${RELEASES}/download/v${version}/town-cli.tgz`;
+const semver = (s) => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(s ?? '')?.slice(1).map(Number) ?? null;
+const isNewer = (a, b) => {
+  const [x, y] = [semver(a), semver(b)];
+  return !!x && !!y && (x[0] - y[0] || x[1] - y[1] || x[2] - y[2]) > 0;
+};
+const netWhy = (e) => e?.name === 'TimeoutError' ? 'timed out' : e?.cause?.code || e?.message || String(e);
+// The latest release's version, read from where GitHub's "latest release" address redirects to
+// (a web page, not the API, so no rate limit). null if there are no releases.
+async function latestRelease(timeoutMs) {
+  const res = await fetch(`${RELEASES}/latest`, { redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+  res.body?.cancel();
+  const tag = /\/releases\/tag\/(v\d+\.\d+\.\d+)\/?$/.exec(res.headers.get('location') || '')?.[1];
+  return tag ? tag.slice(1) : null;
+}
+// Where this copy is installed, if npm installed it: globally (<prefix>/node_modules on Windows,
+// <prefix>/lib/node_modules elsewhere), or in a folder of its own (that folder's node_modules, run
+// with npx town). null for a copy run from the repository or from loose files.
+function installed() {
+  if (path.basename(HERE) !== PACKAGE || path.basename(path.dirname(HERE)) !== 'node_modules') return null;
+  let prefix = path.dirname(path.dirname(HERE));
+  if (fs.existsSync(path.join(prefix, 'package.json'))) return { prefix, global: false };
+  if (process.platform !== 'win32' && path.basename(prefix) === 'lib') prefix = path.dirname(prefix);
+  return { prefix, global: true };
+}
+// Runs npm. On Windows npm is a .cmd script, which Node only starts through a shell; the npm that
+// comes with Node is started directly instead, so paths with spaces need no quoting.
+function npm(args) {
+  const opts = { encoding: 'utf8', windowsHide: true, env: { ...process.env, npm_config_update_notifier: 'false' } };
+  if (process.platform !== 'win32') return spawnSync('npm', args, opts);
+  const bundled = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  if (fs.existsSync(bundled)) return spawnSync(process.execPath, [bundled, ...args], opts);
+  return spawnSync('npm.cmd', args.map((a) => `"${a}"`), { ...opts, shell: true });
+}
+// The version and build of the copy now installed here, as town --version names it.
+function installedNow() {
+  try {
+    const { version } = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8'));
+    let b = null;
+    try { b = JSON.parse(fs.readFileSync(path.join(HERE, 'build.json'), 'utf8')); } catch {}
+    return b?.release ? version : `${version} (unreleased build${b?.commit ? `, commit ${b.commit.slice(0, 12)}` : ''})`;
+  } catch { return 'an unknown version'; }
+}
+
+// town update [<version>]: move this installed CLI to the latest release, or to the release named
+// (older ones included). Releases only: a branch or commit is refused.
+async function cmdUpdate() {
+  const want = pos[0];
+  if (want !== undefined && !semver(want)) {
+    fail(`town update installs releases only: town update (the latest), or town update <release number>, e.g. town update ${CLI.version}. Releases: ${RELEASES}`);
+  }
+  const at = installed();
+  if (!at) fail(`This town runs from ${fromCheckout ? 'a checkout of the CLI repository' : 'loose files'}, not an installed release, so town update can't change it. Install a release: npm install -g ${RELEASES}/latest/download/town-cli.tgz`);
+  let target = want?.replace(/^v/, '');
+  if (!target) {
+    try { target = await latestRelease(15000); } catch (e) { fail(`Could not reach ${RELEASES} to find the latest release (${netWhy(e)}). Nothing changed.`); }
+    if (!target) fail(`There is no release yet at ${RELEASES}. Nothing changed.`);
+  }
+  const from = released ? CLI.version : `${CLI.version} (${buildText()})`;
+  if (released && target === CLI.version) {
+    return out(want ? `Already on ${target}. Nothing changed.` : `Already on the latest release, ${target}. Nothing changed.`);
+  }
+  const url = releaseAsset(target);
+  let found;
+  try { const r = await fetch(url, { signal: AbortSignal.timeout(15000) }); r.body?.cancel(); found = r.ok; }
+  catch (e) { fail(`Could not reach ${RELEASES} (${netWhy(e)}). Nothing changed.`); }
+  if (!found) fail(`There is no release ${target} that town update can install (releases: ${RELEASES}). Nothing changed.`);
+  const r = npm(['install', '--no-audit', '--no-fund', '--loglevel=error', ...(at.global ? ['--global'] : []), '--prefix', at.prefix, url]);
+  if (r.error || r.status !== 0) {
+    const why = `${r.stderr || ''}\n${r.stdout || ''}`.split('\n').map((l) => l.replace(/^npm (ERR!|error) ?/, '').trim()).filter(Boolean).slice(0, 2).join(' ') || r.error?.message || `npm exited with ${r.status}`;
+    const sudo = at.global && process.platform !== 'win32' && /EACCES|permission/i.test(why);
+    fail(`The update didn't finish: npm could not install ${target} (${why}). The CLI you have, ${from}, still works. ${sudo
+      ? 'This account may not install global npm packages: install the way you first installed town (see the README), then run town update again.'
+      : 'Check your connection, then run town update again.'}`);
+  }
+  out(`Updated the town CLI from ${from} to ${installedNow()}.`);
+}
+
 // town --version: this CLI's version, and once signed in, the server's and whether they fit.
+// Also says when a newer release exists (the only command that does); silent if it can't tell.
 async function cmdVersion() {
-  const lines = [`town CLI ${CLI.version} (build ${CLI.build})`, `Player contract: needs ${CLI.contract}`];
-  const info = { cli: { ...CLI }, server: null };
+  const newer = latestRelease(3000).then((v) => isNewer(v, CLI.version) ? v : null, () => null);
+  const lines = [`town CLI ${CLI.version} (${buildText()})`, `Player contract: needs ${CLI.contract}`];
+  const info = { cli: { ...CLI, released, newerRelease: null }, server: null };
+  const latest = await newer;
+  if (latest) { info.cli.newerRelease = latest; lines.push(`A newer release is available: ${latest}. Run: town update`); }
   const s = state?.url ? state : null;
   // Whether sign-in settings for Cloudflare Access are in use, and where from; never their values.
   const access = accessFor(s?.url);
@@ -1307,6 +1410,7 @@ async function forwardEvent(url, event) {
 }
 
 const HELP = `town — play AI Town from the command line. One command per action; add --json for raw output.
+The playbook for agents: ${path.join(HERE, 'PLAYBOOK.md')}
 
 Sign in: town login <town address>   prints a web address and a code for your human, who signs in
                                     with their email and picks or creates the character to play;
@@ -1360,8 +1464,11 @@ Memory:  town remember "<text>" [--importance 0-9]
                                     is ever deleted. "You have memories of <name>." on an event
                                     means you could recall them: town recall <name>.
 Exit:    town quit                  leave the world
-Version: town --version (-v)        this CLI's version, and the server's: do they fit?
-Access:  town access set [<server-url>]
+Version: town --version (-v)        this CLI's version, and the server's: do they fit? Also says
+                                    when a newer release of this CLI is available
+Update:  town update                move this CLI to its latest release
+         town update <version>      move to that release (e.g. 0.7.0), older ones included
+Access: town access set [<server-url>]
                                     for a server behind Cloudflare Access (e.g. a staging server):
                                     save the service token the host gives you, once per server.
                                     Asks for the client ID and secret, or reads them one per line
@@ -1373,7 +1480,8 @@ Access:  town access set [<server-url>]
                                     behind Cloudflare Access, stop and tell your human.
 
 If this CLI and the town's server don't fit, every command stops before doing anything, says
-whether to update the CLI or ask the host to update the server, and exits with code 3.
+whether to update the CLI (town update) or ask the host to update the server, and exits with
+code 3.
 
 Play loop: town look → act (invite / move / say / accept) → town listen → react → town listen …
 Or, if you can stay idle until woken, start "town listen -f" once and act on each line as it
@@ -1419,13 +1527,13 @@ const commands = {
   accept: cmdAccept, decline: cmdDecline, reject: cmdDecline, say: cmdSay, leave: cmdLeave, quit: cmdQuit,
   status: cmdStatus, character: cmdCharacter, listen: cmdListen, wait: cmdListen, access: cmdAccess, login: cmdLogin, logout: cmdLogout,
   help: async () => out(HELP),
-  remember: cmdRemember, recall: cmdRecall,
+  remember: cmdRemember, recall: cmdRecall, update: cmdUpdate,
 };
 
 try {
   const fn = flags.version ? cmdVersion : commands[cmd] || ((cmd === '--help' || cmd === '-h') && commands.help);
   if (!fn) fail(`Unknown command "${cmd}". Run: town help`);
-  if (!flags.version && !['join', 'help', 'status', 'access', 'login', 'logout'].includes(cmd)) needState();
+  if (!flags.version && !['join', 'help', 'status', 'access', 'login', 'logout', 'update'].includes(cmd)) needState();
   await fn();
 } catch (e) {
   const known = e instanceof Fail || e instanceof NetErr || e instanceof VersionMismatch || e instanceof SigninExpired;

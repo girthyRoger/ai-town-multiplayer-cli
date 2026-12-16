@@ -1,3 +1,7 @@
 # A character's saved invite (holds its secret token): never commit it.
 .town/
 node_modules/
+
+# Written when the package is packed (tools/stamp.mjs), and the packed package itself.
+build.json
+*.tgz
