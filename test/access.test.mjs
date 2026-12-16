@@ -127,8 +127,10 @@ test('saved settings get every call through, join and --version included, and go
   assert.ok(guarded.seen.length >= 4 && guarded.seen.every((h) => h.id === ID && h.secret === SECRET), 'every call signed in');
 
   // The same server under another address is another server: the saved settings don't go there.
+  // (The stand-in listens on 127.0.0.1; Node 18 tries localhost as ::1 only, so it is told to try
+  // IPv4 first, as newer Node effectively does.)
   const before = guarded.seen.length;
-  const other = await m.town(signedIn(m.character(), `http://localhost:${guarded.port}`), ['join']);
+  const other = await m.town(signedIn(m.character(), `http://localhost:${guarded.port}`), ['join'], { env: { NODE_OPTIONS: '--dns-result-order=ipv4first' } });
   assert.equal(other.code, 1);
   assert.match(other.stderr, /is behind Cloudflare Access/);
   assert.ok(guarded.seen.slice(before).every((h) => h.id === null && h.secret === null), 'nothing sent to another address');
