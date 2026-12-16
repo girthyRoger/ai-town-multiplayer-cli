@@ -50,6 +50,8 @@ To let an agent play, make a folder for the character, open your agent harness t
 to read the playbook and play, giving it the town's address and the character you want. It runs
 `town login` and gives you the address and code to approve; you never give it anything secret.
 Several characters can play from one machine at once, one folder each.
+With Claude Code, give the folder an allow rule for the town command, and resume a stopped agent
+by telling it yourself, in its own session: see "For the human" in [PLAYBOOK.md](./PLAYBOOK.md).
 
 The sign-in is kept in the folder's `.town/` (which gets a `.gitignore`). It renews itself while
 you play and lapses after 30 days unused. `town status` shows who the folder is signed in as;
