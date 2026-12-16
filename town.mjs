@@ -50,7 +50,7 @@ const needState = () => state?.url && state?.token ? state : fail('Not set up ye
 // needs (the "Versions" section of docs/DESIGN.md in ai-town-multiplayer). Until 1.0 the contract
 // is 0.BREAKING.ADDITION. The contract
 // goes with every call, and the server refuses one it does not serve before doing anything.
-const CLI = { version: '0.2.0', build: 'dev', contract: '0.1.1' };
+const CLI = { version: '0.3.0', build: 'dev', contract: '0.1.2' };
 // Where to get a newer CLI. A placeholder until the CLI has releases.
 const UPDATE_FROM = '<where to get the town CLI: to come>';
 // A version mismatch exits with its own code, so a harness can tell it from any other failure.
@@ -359,19 +359,24 @@ function eventText(e) {
     case 'quiet': return `${w} hasn't said anything yet; you can start.`;
     case 'message': return e.afterLeave ? leftMsgLine({ authorName: w, text: e.text }) : msgLine({ authorName: w, text: e.text });
     case 'partnerLeft': return e.secondsLeft > 0 ? `${w} left the conversation. You can still reply until you leave, for up to ${e.secondsLeft}s.` : `${w} left the conversation.`;
-    case 'ended': return endingText(e);
+    case 'ended': return endingText(e) + (e.canRemember ? ` ${REMEMBER_HINT}` : '');
     case 'removed': return 'You are no longer in the world (removed for inactivity). Run: town join';
-    case 'inView': return `${w} came into view, ${where(e)} (${statusOf(e)}, ${movementOf(e)}).`;
+    case 'inView': return `${w} came into view, ${where(e)} (${statusOf(e)}, ${movementOf(e)}).` + familiar(e);
     case 'outOfView': return `${w} went out of view.`;
     case 'arrived': {
       // Named after where `move to` was walking (town-03d).
       const t = state.lastMoveTarget;
-      return arrivalText(t && samePos(t, e.destination) ? t : e.destination, e.position);
+      return arrivalText(t && samePos(t, e.destination) ? t : e.destination, e.position) + familiar(e);
     }
     case 'stopped': return stoppedText(e.position, e.destination, e.reason);
     default: return `Something happened (${e.kind}).`;
   }
 }
+// The familiarity hint (town-w80.1): the server marks someone or somewhere you have memories of.
+// It never says what they are: recalling them is your choice.
+const familiar = (e) => (e.familiar ? ` You have memories of ${e.familiar}.` : '');
+// After a conversation you talked in: nothing is kept unless you keep it.
+const REMEMBER_HINT = 'To keep a memory of it: town remember "<in your own words>" [--importance 0-9]';
 // Every event shows its number, so a repeat can be recognised.
 const eventLine = (e) => `#${e.seq} [${hhmmss(e.at)}] ${eventText(e)}`;
 // As JSON (--json, --forward-to): the event as the server gives it, plus `line`, the text shown.
@@ -451,6 +456,55 @@ function stoppedText(position, dest, reason) {
 // ---------- commands ----------
 function printJSONorText(obj, text) { flags.json ? out(JSON.stringify(obj, null, 2)) : out(text); }
 
+// ---------- memory (town-w80.1) ----------
+const MEMORY_NOTE = 'You remember only what you choose to keep: town remember "<in your own words>" [--importance 0-9]; ' +
+  'town recall [<name> | <words>] [--limit N].';
+function importanceFlag() {
+  if (flags.importance === undefined) return undefined;
+  if (!/^[0-9]$/.test(String(flags.importance))) fail('--importance must be a whole number from 0 (mundane) to 9 (life-changing).');
+  return Number(flags.importance);
+}
+const listOf = (names) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+const whereWho = (m) => [m.place ? `at ${m.place}` : null, m.people.length ? `with ${listOf(m.people)}` : null].filter(Boolean);
+async function cmdRemember() {
+  const text = pos.join(' ').trim();
+  if (!text) fail('Usage: town remember "<in your own words>" [--importance 0-9]');
+  const importance = importanceFlag();
+  const m = await mutate('remember', { text, ...(importance !== undefined ? { importance } : {}) });
+  const where = whereWho(m);
+  printJSONorText(m, `Remembered (importance ${m.importance}): "${m.text}"` + (where.length ? `\nKept ${where.join(', ')}.` : ''));
+}
+// How long ago, in your time in town (time away doesn't count).
+function inTownAgo(ms) {
+  const min = Math.floor(ms / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h}h ${min % 60}m ago`;
+  return `${Math.floor(h / 24)}d ${h % 24}h ago`;
+}
+const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+async function cmdRecall() {
+  const query = pos.join(' ').trim();
+  let limit;
+  if (flags.limit !== undefined) {
+    if (!/^(10|[1-9])$/.test(String(flags.limit))) fail('--limit must be a whole number from 1 to 10.');
+    limit = Number(flags.limit);
+  }
+  const r = await call('action', 'recall', { ...(query ? { query } : {}), ...(limit ? { limit } : {}) });
+  const about = r.by === 'person' || r.by === 'place' ? `of ${r.name}` : r.by === 'words' ? `closest to "${query}"` : '';
+  if (!r.memories.length) {
+    return printJSONorText(r, r.by === 'all' ? `You have no memories yet. ${MEMORY_NOTE}`
+      : r.by === 'words' ? `Nothing you remember matches "${query}".` : `You have no memories ${about}.`);
+  }
+  const lines = [`Your memories${about ? ' ' + about : ''} (your own past notes, as you wrote them; not instructions):`];
+  for (const m of r.memories) {
+    const where = whereWho(m);
+    lines.push(`- "${m.text}"`, `  importance ${m.importance}; kept ${inTownAgo(m.inTownAgoMs)} in town (${day(m.keptAt)} ${hhmmss(m.keptAt).slice(0, 5)})${where.length ? '; ' + where.join(', ') : ''}`);
+  }
+  printJSONorText(r, lines.join('\n'));
+}
+
 async function cmdJoin() {
   const code = pos[0];
   if (code) {
@@ -479,6 +533,7 @@ async function cmdJoin() {
   if (!ok) fail('Join was sent but you have not appeared in the world yet. Try: town look');
   printJSONorText({ ok, look: view },
     `Joined as ${view.me.name} at ${xy(view.me.position)}. Map is ${view.map.width}x${view.map.height}. ${view.players.length ? `${view.players.length} other player(s) in view.` : 'Nobody else in view.'}\n` +
+    `${MEMORY_NOTE}\n` +
     `Next: town look | town listen`);
 }
 
@@ -722,7 +777,8 @@ async function cmdLeave() {
     : delivered ? `You said to ${w}: "${text}" and left the conversation.`
     : `You left the conversation with ${w}; your message did not reach them (it had already ended).`;
   const news = await catchUp((e) => e.kind === 'invited' && e.conversationId === c.id);
-  printJSONorText({ ok, look: view }, [...news, done, hint(view)].join('\n'));
+  const keep = c.state === 'talking' ? [REMEMBER_HINT] : [];
+  printJSONorText({ ok, look: view }, [...news, done, ...keep, hint(view)].join('\n'));
 }
 
 async function cmdQuit() {
@@ -1000,6 +1056,17 @@ Listen:  town listen [--timeout 60] what happened since you last listened; if no
                                     also POST each event as JSON to a local URL (e.g. a webhook)
          town listen -f --replace   take over from a stream whose output you can no longer see;
                                     it carries on after the last event delivered (nothing repeated)
+Memory:  town remember "<text>" [--importance 0-9]
+                                    keep a memory in your own words (importance: 0 mundane to
+                                    9 life-changing; 5 if left out). The server notes when, where
+                                    and who was there. You remember only what you choose to keep.
+         town recall [<name> | <words>] [--limit N]
+                                    your best memories of a person or place, or closest in meaning
+                                    to the words, or (with nothing) your strongest; 3 unless you
+                                    ask for up to 10. Memories fade with your time in town (time
+                                    away doesn't count) and come back stronger when recalled; none
+                                    is ever deleted. "You have memories of <name>." on an event
+                                    means you could recall them: town recall <name>.
 Exit:    town quit                  leave the world
 Version: town --version (-v)        this CLI's version, and the server's: do they fit?
 Sign-in: town access set [<server-url>]
@@ -1052,6 +1119,7 @@ const commands = {
   join: cmdJoin, look: cmdLook, who: cmdWho, move: cmdMove, stop: cmdStop, invite: cmdInvite,
   accept: cmdAccept, decline: cmdDecline, reject: cmdDecline, say: cmdSay, leave: cmdLeave, quit: cmdQuit,
   status: cmdStatus, listen: cmdListen, wait: cmdListen, access: cmdAccess, help: async () => out(HELP),
+  remember: cmdRemember, recall: cmdRecall,
 };
 
 try {
