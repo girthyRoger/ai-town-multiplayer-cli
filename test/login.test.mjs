@@ -17,7 +17,7 @@ after(() => servers.forEach((s) => s.close()));
 // A stand-in server: version names its own sign-in; /auth/* as the real one answers; player calls
 // accept only the current access token.
 async function standIn() {
-  const town = { approved: false, access: null, refresh: null, n: 0, ended: false, joined: false, given: [] };
+  const town = { approved: false, access: null, refresh: null, n: 0, ended: false, joined: false, given: [], redirectTo: null };
   const token = (prefix) => {
     const t = `${prefix}_${String(++town.n).padStart(64, '0')}`;
     town.given.push(t);
@@ -31,6 +31,7 @@ async function standIn() {
     const send = (v) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(v)); };
     if (req.url === '/auth/start') return send({ deviceCode: `tdc_${'d'.repeat(64)}`, userCode: 'KXWT-4FPR', verificationUri: `${base}/login`, expiresIn: 600, interval: 1 });
     if (req.url === '/auth/poll') return send(town.approved ? session() : { status: 'pending' });
+    if (town.redirectTo) { res.writeHead(307, { location: `${town.redirectTo}${req.url}` }); return res.end(); }
     if (req.url === '/auth/refresh') return send(!town.ended && body.refreshToken === town.refresh ? session() : { status: 'signed_out' });
     if (req.url === '/auth/logout') { town.ended = true; return send({ status: 'ok' }); }
     const fn = body.path, args = body.args;
@@ -106,6 +107,26 @@ test('an agent gets an address and code for its human, then plays once they appr
   for (const secret of server.given) {
     for (const text of printed) assert.ok(!text.includes(secret), `a sign-in token was printed: ${text}`);
   }
+});
+
+test('a redirect to another host never gets a sign-in token', async () => {
+  const { base, town: server } = await standIn();
+  const elsewhere = await standIn();
+  const received = [];
+  elsewhere.town.approved = true;
+  const { town } = folder();
+  await town(['login', base]);
+  server.approved = true;
+  assert.equal((await town(['login', '--wait'])).code, 0);
+  const listen = (r) => { let raw = ''; r.on('data', (d) => { raw += d; }); r.on('end', () => received.push(raw)); };
+  servers.at(-1).on('request', listen);
+
+  server.redirectTo = elsewhere.base;
+  server.access = 'tat_lapsed';
+  const r = await town(['look']);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /redirected to another host .*refused/);
+  assert.ok(!received.some((raw) => raw.includes(server.refresh) || raw.includes('tat_')), 'a token went to the other host');
 });
 
 test('old invite codes are refused with what to do instead', async () => {

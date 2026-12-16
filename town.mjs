@@ -37,7 +37,17 @@ const stateFile = path.join(stateDir, 'state.json');
 function loadState() {
   try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { return null; }
 }
-function saveState(s) {
+// The sign-in fields: written only by login, renewal, logout and an ended sign-in (tokens: true).
+// Every other save keeps what is on disk, so a command that started before another one renewed
+// never puts back a refresh token that has already been used (which would end the sign-in).
+const SIGN_IN_FIELDS = ['accessToken', 'refreshToken', 'accessExpires', 'renewedAt', 'ended'];
+function saveState(s, { tokens = false } = {}) {
+  if (!tokens) {
+    const disk = loadState();
+    if (disk && disk.url === s.url) {
+      for (const k of SIGN_IN_FIELDS) { if (k in disk) s[k] = disk[k]; else delete s[k]; }
+    }
+  }
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   // The sign-in is a secret: keep the folder out of any git repository the agent's folder is in.
   const ignore = path.join(stateDir, '.gitignore');
@@ -126,19 +136,20 @@ function accessNeeded(url, source) {
   if (!source) return `${at} is behind Cloudflare Access: this CLI needs sign-in settings (a service token) for it. Get them from the host, then save them once with: town access set ${at} (or set ${ENV_ID} and ${ENV_SECRET}). An agent should stop here and tell its human.`;
   return `Cloudflare Access at ${at} refused the sign-in settings ${source === 'env' ? `from ${ENV_ID} / ${ENV_SECRET}` : 'saved for it'}. Check them with the host${source === 'saved' ? `, then save them again with: town access set ${at}` : ''}.`;
 }
-// With sign-in settings, redirects are followed here rather than by fetch, so the headers only ever
-// go to the server they are for. Returns { res, toAccess } (toAccess: redirected to Access's login).
-async function fetchSignedIn(endpoint, init, a) {
+// Redirects are followed here rather than by fetch, and only on the server's own origin: every call
+// carries a sign-in token (and maybe sign-in settings) that must never go anywhere else. A redirect
+// to Access's login is reported; one to any other origin is refused. Returns { res, toAccess }.
+async function fetchHome(endpoint, init, a) {
   const home = new URL(endpoint).origin;
   let target = endpoint, opts = { ...init, redirect: 'manual' };
   for (let hop = 0; hop < 10; hop++) {
-    const headers = new URL(target).origin === home
-      ? { ...opts.headers, 'CF-Access-Client-Id': a.id, 'CF-Access-Client-Secret': a.secret } : opts.headers;
+    const headers = a?.source ? { ...opts.headers, 'CF-Access-Client-Id': a.id, 'CF-Access-Client-Secret': a.secret } : opts.headers;
     const res = await fetch(target, { ...opts, headers });
     const loc = res.status >= 300 && res.status < 400 && res.headers.get('location');
     if (!loc) return { res, toAccess: false };
     const next = new URL(loc, target).href;
     if (isAccessUrl(next)) return { res, toAccess: true };
+    if (new URL(next).origin !== home) throw new TypeError('fetch failed', { cause: { code: `redirected to another host (${new URL(next).host}), refused` } });
     if (res.status === 303 || ((res.status === 301 || res.status === 302) && opts.method === 'POST')) opts = { ...opts, method: 'GET', body: undefined };
     target = next;
   }
@@ -188,8 +199,7 @@ async function post(url, kind, fn, args, token) {
   };
   let res, toAccess;
   try {
-    if (access.source) ({ res, toAccess } = await fetchSignedIn(endpoint, init, access));
-    else { res = await fetch(endpoint, init); toAccess = res.redirected && isAccessUrl(res.url); }
+    ({ res, toAccess } = await fetchHome(endpoint, init, access));
   } catch (e) {
     throw new NetErr(`cannot reach ${url} (${e.cause?.code || e.name || e.message})`);
   }
@@ -266,8 +276,7 @@ async function authPost(url, base, route, body) {
   const access = accessFor(url);
   let res, toAccess;
   try {
-    if (access.source && new URL(endpoint).origin === serverKey(url)) ({ res, toAccess } = await fetchSignedIn(endpoint, init, access));
-    else { res = await fetch(endpoint, init); toAccess = res.redirected && isAccessUrl(res.url); }
+    ({ res, toAccess } = await fetchHome(endpoint, init, new URL(endpoint).origin === serverKey(url) ? access : null));
   } catch (e) {
     throw new NetErr(`cannot reach ${base} (${e.cause?.code || e.name || e.message})`);
   }
@@ -278,7 +287,11 @@ async function authPost(url, base, route, body) {
     throw new NetErr(`bad response from the sign-in (HTTP ${res.status})`);
   }
   if (r.error?.code === 'CONTRACT_UNSUPPORTED') throw mismatch(r.error.update, r.error.served);
-  if (r.error) fail(String(r.error.message || r.error.code));
+  if (r.error) {
+    let msg = String(r.error.message || r.error.code);
+    for (const secret of [body.refreshToken, body.deviceCode]) if (secret) msg = msg.split(secret).join('<token>');
+    fail(msg);
+  }
   return r;
 }
 // Said by every command once the sign-in has ended, until the folder signs in again.
@@ -290,7 +303,7 @@ function signedOut(why = 'ended') {
   if (state) {
     const { url: u, signIn, character, owner } = state;
     state = { url: u, signIn, character, owner, ended: why };
-    saveState(state);
+    saveState(state, { tokens: true });
   }
   return new SignedOut(endedMessage(url, why));
 }
@@ -301,14 +314,20 @@ const signedInState = (r) => ({
 // One renewal at a time per folder: other commands (a running listen, say) wait for it and then
 // use the token it saved, since a refresh token works once.
 const lockFile = () => path.join(stateDir, 'renew.lock');
+// A renewal takes at most about 50 s (3 tries of 15 s), so a lock is stale only after 90 s.
+const LOCK_STALE = 90 * 1000;
 async function lockRenewal() {
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  const mine = randomUUID();
   for (let i = 0; ; i++) {
-    try { fs.closeSync(fs.openSync(lockFile(), 'wx')); return () => fs.rmSync(lockFile(), { force: true }); } catch (e) {
+    try {
+      fs.writeFileSync(lockFile(), mine, { flag: 'wx' });
+      return () => { try { if (fs.readFileSync(lockFile(), 'utf8') === mine) fs.rmSync(lockFile(), { force: true }); } catch {} };
+    } catch (e) {
       if (e.code !== 'EEXIST') throw e;
     }
-    try { if (Date.now() - fs.statSync(lockFile()).mtimeMs > 30000) { fs.rmSync(lockFile(), { force: true }); continue; } } catch {}
-    if (i > 150) fail('Another town command is renewing the sign-in; try again.');
+    try { if (Date.now() - fs.statSync(lockFile()).mtimeMs > LOCK_STALE) { fs.rmSync(lockFile(), { force: true }); continue; } } catch {}
+    if (i > 500) fail('Another town command is renewing the sign-in; try again.');
     await sleep(200);
   }
 }
@@ -323,7 +342,7 @@ async function renew() {
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       const r = await authPost(state.url, state.signIn, '/auth/refresh', { refreshToken: state.refreshToken });
-      if (r.status === 'ok') { state = { ...state, ...signedInState(r) }; saveState(state); return; }
+      if (r.status === 'ok') { state = { ...state, ...signedInState(r) }; saveState(state, { tokens: true }); return; }
       if (r.status !== 'retry') throw signedOut(r.reused ? 'copy' : 'ended');
       await sleep(1000);
     }
@@ -344,11 +363,12 @@ async function cmdLogin() {
     if (pending?.url !== url) {
       const signIn = await signInBase(url);
       const r = await authPost(url, signIn, '/auth/start', {});
+      if (new URL(r.verificationUri).origin !== new URL(signIn).origin) fail(`${url} gave a sign-in page on another host; refusing. Ask the host.`);
       pending = { url, signIn, deviceCode: r.deviceCode, userCode: r.userCode, page: r.verificationUri, expires: Date.now() + r.expiresIn * 1000, interval: r.interval };
       state = { ...(state?.url === url ? state : {}), url, signIn, pending };
       delete state.token;
       delete state.ended;
-      saveState(state);
+      saveState(state, { tokens: true });
     }
   } else if (!flags.wait) fail('Usage: town login <town address>   (then town login --wait)');
   else if (!pending) fail('No sign-in is waiting. Run: town login <town address>');
@@ -372,7 +392,7 @@ async function cmdLogin() {
     const r = await authPost(pending.url, pending.signIn, '/auth/poll', { deviceCode: pending.deviceCode });
     if (r.status === 'ok') {
       state = { url: pending.url, signIn: pending.signIn, ...signedInState(r) };
-      saveState(state);
+      saveState(state, { tokens: true });
       return printJSONorText({ ok: true, url: state.url, character: r.character, owner: r.owner },
         `Signed in to ${state.url} as ${r.character} (${r.owner}). Next: town join`);
     }
@@ -396,9 +416,10 @@ async function loginWithToken() {
   const url = townAddress(pos[0]);
   const token = (await readStdin()).trim();
   if (!/^trt_[0-9a-f]{64}$/.test(token)) fail('Expected a sign-in token on standard input.');
+  if (signedIn(state)) fail(`This folder is signed in to ${state.url} as ${state.character}. Use another folder, or run town logout first.`);
   const signIn = await signInBase(url);
   state = { url, signIn, refreshToken: token, accessToken: null, accessExpires: 0 };
-  saveState(state);
+  saveState(state, { tokens: true });
   await renew();
   printJSONorText({ ok: true, url, character: state.character, owner: state.owner }, `Signed in to ${url} as ${state.character} (${state.owner}). Next: town join`);
 }
@@ -411,7 +432,7 @@ async function cmdLogout() {
   const { url, signIn, character } = state;
   await authPost(url, signIn, '/auth/logout', { refreshToken: state.refreshToken });
   state = { url, signIn };
-  saveState(state);
+  saveState(state, { tokens: true });
   printJSONorText({ ok: true, url, character }, `Signed out of ${url}; ${character} has left the town.`);
 }
 
