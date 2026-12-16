@@ -1,4 +1,4 @@
-// Hunger in the CLI (town-3xm.1): town character, and what listen says. Run: node --test
+// Hunger in the CLI (town-3xm.1, berry bushes town-3xm.2): town character, eat, and what listen says. Run: node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-test('town character shows the character; listen tells hunger, fainting and waking', async () => {
+test('town character shows the character; eat starts eating; listen tells hunger, fainting, waking and eating', async () => {
   // A stand-in server for a fainted player, noting the contract each call needs.
   const contracts = {};
   const events = [
@@ -17,6 +17,8 @@ test('town character shows the character; listen tells hunger, fainting and waki
     { kind: 'ended', with: { name: 'Rosa' }, reached: 'talking', reason: 'fainted', by: 'them' },
     { kind: 'fainted', wakesIn: 120 },
     { kind: 'woke', hunger: 30, state: 'hungry' },
+    { kind: 'stoppedEating', thingId: 'bush:3', reason: 'bare', hunger: 70, state: 'fine' },
+    { kind: 'stoppedEating', thingId: 'bush:4', reason: 'full', hunger: 100, state: 'fine' },
   ].map((e, i) => ({ seq: i + 1, at: Date.UTC(2026, 11, 15, 14, 0, i), wakes: true, ...e }));
   const server = http.createServer(async (req, res) => {
     let body = '';
@@ -29,6 +31,7 @@ test('town character shows the character; listen tells hunger, fainting and waki
         hunger: { value: 0, state: 'fainted', wakesIn: 95 },
       },
       'town:listen': { status: 'ok', events, inWorld: false, worldId: 'w', upTo: events.length },
+      'town:eat': { thingId: 'bush:3', kind: 'berry bush', already: false },
     }[fn] ?? null;
     res.end(JSON.stringify({ status: 'success', value }));
   });
@@ -39,6 +42,7 @@ test('town character shows the character; listen tells hunger, fainting and waki
     { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TZ: 'UTC' } }, (e, out) => resolve(out)));
 
   const character = await town('character');
+  const ate = await town('eat');
   const listened = await town('listen', '--timeout', '1');
   server.close();
 
@@ -48,8 +52,10 @@ test('town character shows the character; listen tells hunger, fainting and waki
   ].join('\n'));
   // town character needs contract 0.1.2; everything else still needs 0.1.1, so older servers serve it.
   assert.deepEqual([contracts['town:character'], contracts['town:listen']], ['0.1.2', '0.1.1']);
-  assert.deepEqual(listened.split('\n').slice(0, 5).map((l) => l.replace(/^#\d+ \[[\d:]+\] /, '')), [
+  assert.match(ate, /^You start eating at the berry bush\. You'll stop when you're full, the bush is bare, or you move\./);
+  assert.deepEqual(listened.split('\n').slice(0, 7).map((l) => l.replace(/^#\d+ \[[\d:]+\] /, '')), [
     'You are hungry.', 'You are starving.', 'Rosa fainted from hunger; the conversation ended.',
     'You have fainted from hunger; you wake in about 120 s.', 'You woke up.',
+    'The bush is bare; you stop eating (hunger: fine).', "You're full and stop eating.",
   ]);
 });

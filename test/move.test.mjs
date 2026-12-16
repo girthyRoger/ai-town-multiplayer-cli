@@ -26,7 +26,11 @@ test('a move during a walk reports the new destination; look then shows the plac
         { name: 'the pond', kind: 'open water', distance: 2, direction: 'west' },
         { name: 'the north road', kind: 'dirt path', distance: 3, direction: 'east', route: { onRoad: false, from: { x: 35, y: 12 }, ways: [
           { direction: 'south', length: 13, past: ['the copse', 'the meadow', 'the west windmill'].map((name) => ({ id: name, name })), to: { id: 'x', name: 'the crossroads' } },
-          { direction: 'north', length: 15, past: [{ id: 'c', name: 'the copse' }], to: null, edge: 'north' }] } }] };
+          { direction: 'north', length: 15, past: [{ id: 'c', name: 'the copse' }], to: null, edge: 'north' }] } }],
+        things: [
+          { id: 'bush:3', kind: 'berry bush', state: 'berries', distance: 4.12, direction: 'north-west', near: { id: 'copse', name: 'the copse' }, actions: ['eat'] },
+          { id: 'bush:4', kind: 'berry bush', state: 'berries', eatenBy: 'Moss', distance: 1, direction: 'east', near: null, actions: [] },
+          { id: 'bush:5', kind: 'berry bush', state: 'bare', distance: 6, direction: 'south', near: { id: 'lake', name: 'the lake' }, actions: [] }] };
     res.end(JSON.stringify({ status: 'success', value }));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -41,9 +45,11 @@ test('a move during a walk reports the new destination; look then shows the plac
   server.close();
   assert.match(stdout, /^Walking to \(30, 16\) from \(20, 10\)\./);
   // A place on one of the 8 neighbouring cells is next to you, as move to counts it (town-0da.10);
-  // a road says where it leads each way (town-db9).
+  // a road says where it leads each way (town-db9); berry bushes are things (town-3xm.2).
   assert.ok(looked.includes([
     '- the south road (dirt path) — you are here', '- the oak grove (grove) — you are next to it', '- the pond (open water) — 2 tiles west',
     '- the north road (dirt path) — 3 tiles east (35, 12): runs south past the copse, the meadow and the west windmill to the crossroads (13 tiles); north past the copse to the north edge of the map (15 tiles)',
+    'Things in view:', '- berry bush, 4 cells north-west, by the copse: has berries (eat)', '- berry bush, 1 cell east: has berries, Moss is eating',
+    '- berry bush, 6 cells south, by the lake: bare',
   ].join('\n')), looked);
 });
