@@ -94,6 +94,7 @@ test('an agent gets an address and code for its human, then plays once they appr
   const ended = await town(['look']);
   assert.equal(ended.code, 1);
   assert.match(ended.stderr, new RegExp(`has ended .*Stop and tell your human; to sign in again, run: town login ${base}`));
+  assert.match((await town(['status'])).stdout + (await town(['say', 'hi'])).stderr, /has ended/);
 
   server.ended = false;
   server.approved = true;

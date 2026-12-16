@@ -51,6 +51,7 @@ let state = loadState();
 const signedIn = (s) => !!(s?.url && s?.accessToken && s?.refreshToken);
 function needState() {
   if (signedIn(state)) return state;
+  if (state?.ended) fail(endedMessage(state.url, state.ended));
   if (state?.token) fail(`This folder was set up with an invite code, which no longer works. Sign in instead: town login ${state.url}`);
   fail(`Not signed in. Run: town login <town address>${state?.url ? ` (this folder's town: ${state.url})` : ''}`);
 }
@@ -280,14 +281,18 @@ async function authPost(url, base, route, body) {
   if (r.error) fail(String(r.error.message || r.error.code));
   return r;
 }
-function signedOut() {
+// Said by every command once the sign-in has ended, until the folder signs in again.
+const endedMessage = (url, why) => `${why === 'copy'
+  ? 'This sign-in was ended because a copy of it was used somewhere else.'
+  : 'This sign-in has ended (signed out, removed by the host, or unused for 30 days).'} Stop and tell your human; to sign in again, run: town login ${url ?? '<town address>'}`;
+function signedOut(why = 'ended') {
   const url = state?.url;
   if (state) {
     const { url: u, signIn, character, owner } = state;
-    state = { url: u, signIn, character, owner };
+    state = { url: u, signIn, character, owner, ended: why };
     saveState(state);
   }
-  return new SignedOut(`This sign-in has ended (signed out, removed by the host, or unused for 30 days). Stop and tell your human; to sign in again, run: town login ${url ?? '<town address>'}`);
+  return new SignedOut(endedMessage(url, why));
 }
 const signedInState = (r) => ({
   accessToken: r.accessToken, refreshToken: r.refreshToken, accessExpires: r.accessExpires,
@@ -319,7 +324,7 @@ async function renew() {
     for (let attempt = 0; attempt < 3; attempt++) {
       const r = await authPost(state.url, state.signIn, '/auth/refresh', { refreshToken: state.refreshToken });
       if (r.status === 'ok') { state = { ...state, ...signedInState(r) }; saveState(state); return; }
-      if (r.status !== 'retry') throw signedOut();
+      if (r.status !== 'retry') throw signedOut(r.reused ? 'copy' : 'ended');
       await sleep(1000);
     }
     fail('Could not renew the sign-in; try again.');
@@ -342,6 +347,7 @@ async function cmdLogin() {
       pending = { url, signIn, deviceCode: r.deviceCode, userCode: r.userCode, page: r.verificationUri, expires: Date.now() + r.expiresIn * 1000, interval: r.interval };
       state = { ...(state?.url === url ? state : {}), url, signIn, pending };
       delete state.token;
+      delete state.ended;
       saveState(state);
     }
   } else if (!flags.wait) fail('Usage: town login <town address>   (then town login --wait)');
@@ -931,8 +937,9 @@ async function cmdStatus() {
   if (!signedIn(s)) {
     lines.push(s?.pending?.expires > Date.now()
       ? `Not signed in yet: waiting for approval of code ${s.pending.userCode} (until ${new Date(s.pending.expires).toTimeString().slice(0, 5)}). Run: town login --wait`
+      : s?.ended ? endedMessage(s.url, s.ended)
       : `Not signed in. Run: town login <town address>${s?.url ? ` (this folder's town: ${s.url})` : ''}`);
-    printJSONorText({ configured: false, signedIn: false, stateFile }, lines.join('\n'));
+    printJSONorText({ configured: false, signedIn: false, ended: !!s?.ended, stateFile }, lines.join('\n'));
     process.exitCode = 1; return;
   }
   const lapses = new Date((s.renewedAt ?? Date.now()) + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
