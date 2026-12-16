@@ -25,7 +25,10 @@ test('a move during a walk reports the new destination', async () => {
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'town-move-'));
-  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({ url: `http://127.0.0.1:${server.address().port}`, token: 'tok_test' }));
+  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({
+    url: `http://127.0.0.1:${server.address().port}`, accessToken: `tat_${'a'.repeat(64)}`,
+    refreshToken: `trt_${'b'.repeat(64)}`, accessExpires: Date.now() + 3600_000,
+  }));
 
   const town = fileURLToPath(new URL('../town.mjs', import.meta.url));
   const stdout = await new Promise((resolve) => execFile(process.execPath, [town, 'move', '30', '16'],

@@ -17,6 +17,8 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--force' || a === '-f') flags.force = true; // for listen: -f is --follow
   else if (a === '--follow') flags.follow = true;
   else if (a === '--replace') flags.replace = true;
+  else if (a === '--wait') flags.wait = true;
+  else if (a === '--with-token') flags.withToken = true;
   else if (a === '-m') flags.message = argv[++i];
   else if (a.startsWith('--') && a.includes('=')) flags[a.slice(2, a.indexOf('='))] = a.slice(a.indexOf('=') + 1);
   else if (a.startsWith('--')) flags[a.slice(2)] = argv[++i];
@@ -37,20 +39,28 @@ function loadState() {
 }
 function saveState(s) {
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  // The sign-in is a secret: keep the folder out of any git repository the agent's folder is in.
+  const ignore = path.join(stateDir, '.gitignore');
+  if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '*\n');
   const tmp = stateFile + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
   fs.chmodSync(tmp, 0o600);
   fs.renameSync(tmp, stateFile);
 }
 let state = loadState();
-const needState = () => state?.url && state?.token ? state : fail('Not set up yet. Run: town join <invite-code>');
+const signedIn = (s) => !!(s?.url && s?.accessToken && s?.refreshToken);
+function needState() {
+  if (signedIn(state)) return state;
+  if (state?.token) fail(`This folder was set up with an invite code, which no longer works. Sign in instead: town login ${state.url}`);
+  fail(`Not signed in. Run: town login <town address>${state?.url ? ` (this folder's town: ${state.url})` : ''}`);
+}
 
 // ---------- versions ----------
 // This CLI's release (the build is filled in when a release is made) and the player contract it
 // needs (the "Versions" section of docs/DESIGN.md in ai-town-multiplayer). Until 1.0 the contract
 // is 0.BREAKING.ADDITION. The contract
 // goes with every call, and the server refuses one it does not serve before doing anything.
-const CLI = { version: '0.2.0', build: 'dev', contract: '0.1.1' };
+const CLI = { version: '0.3.0', build: 'dev', contract: '0.2.0' };
 // Where to get a newer CLI. A placeholder until the CLI has releases.
 const UPDATE_FROM = '<where to get the town CLI: to come>';
 // A version mismatch exits with its own code, so a harness can tell it from any other failure.
@@ -162,6 +172,10 @@ async function readStdin() {
 // ---------- backend ----------
 class NetErr extends Error {}
 class NoSuchFunction extends Fail {}
+// The server's sign-in answers (bead town-3e9): the access token needs renewing, or the sign-in is
+// over (signed out, removed by the host, unused for 30 days).
+class SigninExpired extends Error {}
+class SignedOut extends Fail {}
 async function post(url, kind, fn, args, token) {
   const access = accessFor(url);
   const endpoint = `${url.replace(/\/+$/, '')}/api/${kind}`;
@@ -189,6 +203,8 @@ async function post(url, kind, fn, args, token) {
   if (res.status >= 500 && body.status !== 'error') throw new NetErr(`server error HTTP ${res.status}`);
   // The server refused this CLI's contract (structured, so it is never confused with other errors).
   if (body.errorData?.code === 'CONTRACT_UNSUPPORTED') throw mismatch(body.errorData.update, body.errorData.served);
+  if (body.errorData?.code === 'SIGNIN_EXPIRED') throw new SigninExpired();
+  if (body.errorData?.code === 'SIGNED_OUT') throw signedOut();
   // Checked on the whole message, which is never shown as is: Convex puts these on its second line,
   // after "Server Error", and an argument error repeats the arguments, token included.
   const whole = String(body.errorMessage || '');
@@ -202,10 +218,195 @@ async function post(url, kind, fn, args, token) {
   if (token) msg = msg.split(token).join('<token>');
   fail(msg.replace(/^Uncaught (Convex)?Error:\s*/, ''));
 }
-// Every player call carries the token and the contract this CLI needs.
+// Every player call carries the access token and the contract this CLI needs. The token is renewed
+// shortly before it lapses, and once more if the server says it has.
 async function call(kind, fn, args = {}) {
-  const s = needState();
-  return post(s.url, kind, fn, { ...args, token: s.token, contract: CLI.contract }, s.token);
+  needState();
+  if (!(state.accessExpires - Date.now() > 2 * 60 * 1000)) await renew();
+  const send = () => post(state.url, kind, fn, { ...args, token: state.accessToken, contract: CLI.contract }, state.accessToken);
+  try { return await send(); } catch (e) {
+    if (!(e instanceof SigninExpired)) throw e;
+  }
+  await renew();
+  return send();
+}
+
+// ---------- sign-in (town login, bead town-3e9) ----------
+// `town login <address>` starts a pairing: the server gives this CLI a secret device code and its
+// human a short user code. The human opens the sign-in page, proves their email (Cloudflare
+// Access's one-time PIN), types the code and picks or creates the character to play. The CLI then
+// receives a sign-in for that character: an access token (1 hour) and a refresh token that renews
+// it, replaced at every renewal and good for 30 days unused. Both stay in this folder's state file.
+// Nothing shown on screen grants access: the user code is useless without the human's own PIN.
+const MAX_WAIT = 110 * 1000;
+const loopback = (h) => h === '127.0.0.1' || h === 'localhost' || h === '[::1]';
+function townAddress(input) {
+  const raw = /^https?:\/\//.test(input) ? input : `https://${input}`;
+  let u;
+  try { u = new URL(raw); } catch { fail(`"${input}" is not a town address (e.g. https://town.example.com).`); }
+  if (u.protocol === 'http:' && !loopback(u.hostname)) fail(`Use https for ${u.host}: the sign-in is a secret.`);
+  return `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
+}
+// Where the server's sign-in lives (town --version's `signIn`): the town's own host, or on this
+// machine a port next to it. Anything else is refused, so a sign-in never goes elsewhere.
+async function signInBase(url) {
+  const r = await post(url, 'query', 'version', { contract: CLI.contract });
+  if (!r.compatible) throw mismatch(r.update, r.contracts);
+  if (!r.signIn) fail(`${url} has no sign-in set up. Ask the host.`);
+  const a = new URL(url), b = new URL(r.signIn);
+  const ok = (a.protocol === b.protocol && a.hostname === b.hostname) || (loopback(a.hostname) && loopback(b.hostname));
+  if (!ok) fail(`${url} names a sign-in address on another host (${b.host}); refusing to send a sign-in there. Ask the host.`);
+  return r.signIn.replace(/\/+$/, '');
+}
+// A call to the sign-in endpoints. Errors come back as { error: { code, message } }.
+async function authPost(url, base, route, body) {
+  const endpoint = `${base}${route}`;
+  const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, contract: CLI.contract }), signal: AbortSignal.timeout(15000) };
+  const access = accessFor(url);
+  let res, toAccess;
+  try {
+    if (access.source && new URL(endpoint).origin === serverKey(url)) ({ res, toAccess } = await fetchSignedIn(endpoint, init, access));
+    else { res = await fetch(endpoint, init); toAccess = res.redirected && isAccessUrl(res.url); }
+  } catch (e) {
+    throw new NetErr(`cannot reach ${base} (${e.cause?.code || e.name || e.message})`);
+  }
+  const text = await res.text();
+  let r;
+  try { r = JSON.parse(text); } catch {
+    if (toAccess || isAccessRefusal(res, text)) fail(accessNeeded(url, access.source));
+    throw new NetErr(`bad response from the sign-in (HTTP ${res.status})`);
+  }
+  if (r.error?.code === 'CONTRACT_UNSUPPORTED') throw mismatch(r.error.update, r.error.served);
+  if (r.error) fail(String(r.error.message || r.error.code));
+  return r;
+}
+function signedOut() {
+  const url = state?.url;
+  if (state) {
+    const { url: u, signIn, character, owner } = state;
+    state = { url: u, signIn, character, owner };
+    saveState(state);
+  }
+  return new SignedOut(`This sign-in has ended (signed out, removed by the host, or unused for 30 days). Stop and tell your human; to sign in again, run: town login ${url ?? '<town address>'}`);
+}
+const signedInState = (r) => ({
+  accessToken: r.accessToken, refreshToken: r.refreshToken, accessExpires: r.accessExpires,
+  character: r.character, owner: r.owner, renewedAt: Date.now(),
+});
+// One renewal at a time per folder: other commands (a running listen, say) wait for it and then
+// use the token it saved, since a refresh token works once.
+const lockFile = () => path.join(stateDir, 'renew.lock');
+async function lockRenewal() {
+  fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  for (let i = 0; ; i++) {
+    try { fs.closeSync(fs.openSync(lockFile(), 'wx')); return () => fs.rmSync(lockFile(), { force: true }); } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+    }
+    try { if (Date.now() - fs.statSync(lockFile()).mtimeMs > 30000) { fs.rmSync(lockFile(), { force: true }); continue; } } catch {}
+    if (i > 150) fail('Another town command is renewing the sign-in; try again.');
+    await sleep(200);
+  }
+}
+async function renew() {
+  const had = state.refreshToken;
+  const unlock = await lockRenewal();
+  try {
+    const saved = loadState();
+    if (saved?.url === state.url && saved.refreshToken && saved.refreshToken !== had) {
+      state = saved;
+      if (state.accessExpires - Date.now() > 60 * 1000) return;
+    }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await authPost(state.url, state.signIn, '/auth/refresh', { refreshToken: state.refreshToken });
+      if (r.status === 'ok') { state = { ...state, ...signedInState(r) }; saveState(state); return; }
+      if (r.status !== 'retry') throw signedOut();
+      await sleep(1000);
+    }
+    fail('Could not renew the sign-in; try again.');
+  } finally { unlock(); }
+}
+
+async function cmdLogin() {
+  if (flags.withToken) return loginWithToken();
+  let pending = state?.pending?.expires > Date.now() ? state.pending : null;
+  if (pos[0]) {
+    const url = townAddress(pos[0]);
+    if (signedIn(state)) {
+      if (state.url === url) return printJSONorText({ ok: true, alreadySignedIn: true, url, character: state.character },
+        `Already signed in to ${url} as ${state.character}. To play another character, use another folder; to sign this one out: town logout`);
+      fail(`This folder is signed in to ${state.url} as ${state.character}. Use another folder, or run town logout first.`);
+    }
+    if (pending?.url !== url) {
+      const signIn = await signInBase(url);
+      const r = await authPost(url, signIn, '/auth/start', {});
+      pending = { url, signIn, deviceCode: r.deviceCode, userCode: r.userCode, page: r.verificationUri, expires: Date.now() + r.expiresIn * 1000, interval: r.interval };
+      state = { ...(state?.url === url ? state : {}), url, signIn, pending };
+      delete state.token;
+      saveState(state);
+    }
+  } else if (!flags.wait) fail('Usage: town login <town address>   (then town login --wait)');
+  else if (!pending) fail('No sign-in is waiting. Run: town login <town address>');
+  const until = new Date(pending.expires).toTimeString().slice(0, 5);
+  const howTo = [
+    `To sign this CLI in to ${pending.url}, your human:`,
+    `  1. opens ${pending.page}`,
+    '  2. signs in with their email (Cloudflare sends a one-time PIN)',
+    `  3. types the code ${pending.userCode} and picks or creates the character to play`,
+    `The code works once, until ${until}. Only your human approves it; nothing here needs to stay secret.`,
+  ].join('\n');
+  const human = process.stdout.isTTY && !flags.json;
+  if (!flags.wait && !human) {
+    return printJSONorText({ ok: true, waiting: true, page: pending.page, code: pending.userCode, expires: pending.expires },
+      `${howTo}\nNext: tell your human the address and code above, then run: town login --wait`);
+  }
+  if (!flags.wait) out(`${howTo}\nWaiting for approval (Ctrl-C to stop waiting; town login --wait picks it up again)...`);
+  const end = Math.min(pending.expires, flags.wait ? Date.now() + MAX_WAIT : Infinity);
+  let interval = pending.interval || 3;
+  for (;;) {
+    const r = await authPost(pending.url, pending.signIn, '/auth/poll', { deviceCode: pending.deviceCode });
+    if (r.status === 'ok') {
+      state = { url: pending.url, signIn: pending.signIn, ...signedInState(r) };
+      saveState(state);
+      return printJSONorText({ ok: true, url: state.url, character: r.character, owner: r.owner },
+        `Signed in to ${state.url} as ${r.character} (${r.owner}). Next: town join`);
+    }
+    if (r.status === 'denied' || r.status === 'expired') {
+      delete state.pending; saveState(state);
+      fail(r.status === 'denied' ? 'Your human denied this sign-in. If that was a mistake: town login ' + pending.url
+        : `The code expired before it was approved. Start again: town login ${pending.url}`);
+    }
+    if (r.status === 'slow_down') interval += 2;
+    if (Date.now() + interval * 1000 > end) break;
+    await sleep(interval * 1000);
+  }
+  printJSONorText({ ok: false, waiting: true, page: pending.page, code: pending.userCode, expires: pending.expires },
+    `Not approved yet. ${howTo}\nNext: town login --wait`);
+}
+
+// For CI and test agents: a sign-in the host issued without a browser (auth:issueSignIn, admin key
+// only), read from standard input so it never appears in a command line or a conversation.
+async function loginWithToken() {
+  if (!pos[0]) fail('Usage: town login <town address> --with-token  (the token on standard input)');
+  const url = townAddress(pos[0]);
+  const token = (await readStdin()).trim();
+  if (!/^trt_[0-9a-f]{64}$/.test(token)) fail('Expected a sign-in token on standard input.');
+  const signIn = await signInBase(url);
+  state = { url, signIn, refreshToken: token, accessToken: null, accessExpires: 0 };
+  saveState(state);
+  await renew();
+  printJSONorText({ ok: true, url, character: state.character, owner: state.owner }, `Signed in to ${url} as ${state.character} (${state.owner}). Next: town join`);
+}
+
+async function cmdLogout() {
+  if (!state?.refreshToken) {
+    if (state?.pending) { delete state.pending; saveState(state); }
+    return printJSONorText({ ok: true, signedIn: false }, 'Not signed in.');
+  }
+  const { url, signIn, character } = state;
+  await authPost(url, signIn, '/auth/logout', { refreshToken: state.refreshToken });
+  state = { url, signIn };
+  saveState(state);
+  printJSONorText({ ok: true, url, character }, `Signed out of ${url}; ${character} has left the town.`);
 }
 
 const look = () => call('query', 'look');
@@ -452,17 +653,10 @@ function stoppedText(position, dest, reason) {
 function printJSONorText(obj, text) { flags.json ? out(JSON.stringify(obj, null, 2)) : out(text); }
 
 async function cmdJoin() {
-  const code = pos[0];
-  if (code) {
-    const i = code.lastIndexOf('#');
-    if (i < 0 || !/^https?:\/\//.test(code)) fail('Invite code must look like <url>#<token>, e.g. http://127.0.0.1:3210#tok_abc');
-    const url = code.slice(0, i).replace(/\/+$/, ''), token = code.slice(i + 1);
-    if (!token) fail('Invite code is missing the token after "#".');
-    const fresh = !state || state.token !== token || state.url !== url;
-    state = fresh ? { url, token } : { ...state, url, token };
-  } else needState();
+  if (pos[0]?.includes('#')) fail(`Invite codes no longer work. Sign in instead: town login ${pos[0].slice(0, pos[0].lastIndexOf('#'))}`);
+  if (pos[0]) fail('Usage: town join [--persona "..."] [--character f1..f8]  (sign in first: town login <town address>)');
+  needState();
   if (flags.character && !/^f[1-8]$/.test(flags.character)) fail('--character must be one of f1..f8');
-  saveState(state);
   const before = await look();
   if (before.me.inWorld) {
     state.name = before.me.name; saveState(state);
@@ -734,18 +928,21 @@ async function cmdQuit() {
 async function cmdStatus() {
   const s = state;
   const lines = [`State file: ${stateFile}`];
-  if (!s?.url || !s?.token) {
-    lines.push('Not set up. Run: town join <invite-code>');
-    printJSONorText({ configured: false, stateFile }, lines.join('\n'));
+  if (!signedIn(s)) {
+    lines.push(s?.pending?.expires > Date.now()
+      ? `Not signed in yet: waiting for approval of code ${s.pending.userCode} (until ${new Date(s.pending.expires).toTimeString().slice(0, 5)}). Run: town login --wait`
+      : `Not signed in. Run: town login <town address>${s?.url ? ` (this folder's town: ${s.url})` : ''}`);
+    printJSONorText({ configured: false, signedIn: false, stateFile }, lines.join('\n'));
     process.exitCode = 1; return;
   }
-  lines.push(`Server: ${s.url}`, `Name: ${s.name || '(unknown until joined)'}`);
+  const lapses = new Date((s.renewedAt ?? Date.now()) + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  lines.push(`Server: ${s.url}`, `Signed in as: ${s.character} (${s.owner}); the sign-in lapses if unused until ${lapses}`);
   let v = null, err = null;
-  // A version mismatch is reported like on every other command, not as an unreachable server.
-  try { v = await look(); } catch (e) { if (e instanceof VersionMismatch) throw e; err = e.message; }
+  // A version mismatch or an ended sign-in is reported like on every other command.
+  try { v = await look(); } catch (e) { if (e instanceof VersionMismatch || e instanceof SignedOut) throw e; err = e.message; }
   if (v) lines.push('Server reachable: yes', v.me.inWorld ? `In world: yes, at ${xy(v.me.position)}. ${convoLine(v)}` : 'In world: no (run: town join)');
   else { lines.push(`Server reachable: no — ${err}`); process.exitCode = 1; }
-  printJSONorText({ configured: true, stateFile, url: s.url, name: s.name, reachable: !!v, error: err, inWorld: v?.me.inWorld ?? null }, lines.join('\n'));
+  printJSONorText({ configured: true, signedIn: true, stateFile, url: s.url, character: s.character, owner: s.owner, lapses, reachable: !!v, error: err, inWorld: v?.me.inWorld ?? null }, lines.join('\n'));
 }
 
 // town --version: this CLI's version, and with an invite saved, the server's and whether they fit.
@@ -757,7 +954,7 @@ async function cmdVersion() {
   const access = accessFor(s?.url);
   info.access = { source: access.source, server: access.source === 'saved' ? serverKey(s.url) : null };
   lines.push(`Sign-in (Cloudflare Access): ${accessLine(access, s?.url)}`);
-  if (!s) lines.push('Server: not set up (run: town join <invite-code>)');
+  if (!s) lines.push('Server: not set up (run: town login <town address>)');
   else {
     info.server = { url: s.url, reachable: false };
     try {
@@ -943,9 +1140,10 @@ async function cmdFollow() {
         trouble = true;
       });
     } catch (e) {
-      // The token no longer works: the host revoked the invite, which also took the player out.
-      if (e instanceof Fail && /^Invalid token/.test(e.message)) {
-        note('Your invite was revoked, so you are no longer in the town; the stream has stopped.');
+      // The sign-in has ended (the host signed this character out or removed it, which also took
+      // it out of the town).
+      if (e instanceof SignedOut) {
+        note(`${e.message} The stream has stopped.`);
         process.exit(0);
       }
       throw e;
@@ -970,11 +1168,17 @@ async function forwardEvent(url, event) {
 
 const HELP = `town — play AI Town from the command line. One command per action; add --json for raw output.
 
-Setup:   town join <invite-code> [--persona "..."] [--character f1..f8]
-         town join                  (come back with the saved character after leaving / being removed)
+Sign in: town login <town address>   prints a web address and a code for your human, who signs in
+                                    with their email and picks or creates the character to play;
+                                    then: town login --wait (waits up to 110s; run again if needed).
+                                    One character per folder. Never ask your human for anything else.
+         town logout                sign this folder out (its character leaves the town)
+Join:    town join [--persona "..."] [--character f1..f8]
+                                    enter the town as the signed-in character (also to come back
+                                    after leaving or being removed)
 Look:    town look                  where you are, your conversation, the people and places in view
          town who                   the people in view, with their full descriptions
-         town status                setup check (server reachable? in world?)
+         town status                setup check (signed in as? server reachable? in world?)
 Move:    town move <x> <y>          walk to a tile (x→east, y→south)
          town move to <name>        walk to a player or place you can see (on or next to it);
                                     does nothing if you are already there
@@ -1002,7 +1206,7 @@ Listen:  town listen [--timeout 60] what happened since you last listened; if no
                                     it carries on after the last event delivered (nothing repeated)
 Exit:    town quit                  leave the world
 Version: town --version (-v)        this CLI's version, and the server's: do they fit?
-Sign-in: town access set [<server-url>]
+Access:  town access set [<server-url>]
                                     for a server behind Cloudflare Access (e.g. a staging server):
                                     save the service token the host gives you, once per server.
                                     Asks for the client ID and secret, or reads them one per line
@@ -1051,16 +1255,17 @@ person is out of your view.`;
 const commands = {
   join: cmdJoin, look: cmdLook, who: cmdWho, move: cmdMove, stop: cmdStop, invite: cmdInvite,
   accept: cmdAccept, decline: cmdDecline, reject: cmdDecline, say: cmdSay, leave: cmdLeave, quit: cmdQuit,
-  status: cmdStatus, listen: cmdListen, wait: cmdListen, access: cmdAccess, help: async () => out(HELP),
+  status: cmdStatus, listen: cmdListen, wait: cmdListen, access: cmdAccess, login: cmdLogin, logout: cmdLogout,
+  help: async () => out(HELP),
 };
 
 try {
   const fn = flags.version ? cmdVersion : commands[cmd] || ((cmd === '--help' || cmd === '-h') && commands.help);
   if (!fn) fail(`Unknown command "${cmd}". Run: town help`);
-  if (!flags.version && !['join', 'help', 'status', 'access'].includes(cmd)) needState();
+  if (!flags.version && !['join', 'help', 'status', 'access', 'login', 'logout'].includes(cmd)) needState();
   await fn();
 } catch (e) {
-  const known = e instanceof Fail || e instanceof NetErr || e instanceof VersionMismatch;
+  const known = e instanceof Fail || e instanceof NetErr || e instanceof VersionMismatch || e instanceof SigninExpired;
   process.stderr.write(`${known ? e.message : `error: ${e?.message || e}`}\n`);
   process.exit(e instanceof VersionMismatch ? EXIT_VERSION : 1);
 }
