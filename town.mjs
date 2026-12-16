@@ -837,7 +837,9 @@ function thingLine(t) {
   const at = !t.direction || t.distance < 0.5 ? 'right here' : `${n} cell${n === 1 ? '' : 's'} ${t.direction}`;
   const eater = t.eatenBy === 'you' ? ', you are eating' : t.eatenBy ? `, ${t.eatenBy} is eating` : '';
   const state = t.state === 'berries' ? 'has berries' : t.state === 'bare' ? 'bare' : t.state;
-  return `- ${t.kind}, ${at}${t.near ? `, by ${t.near.name}` : ''}: ${state}${eater}${t.actions?.length ? ` (${t.actions.join(', ')})` : ''}`;
+  // At the bush you are eating at, eat is already under way: not offered again.
+  const actions = (t.actions || []).filter((a) => !(a === 'eat' && t.eatenBy === 'you'));
+  return `- ${t.kind}, ${at}${t.near ? `, by ${t.near.name}` : ''}: ${state}${eater}${actions.length ? ` (${actions.join(', ')})` : ''}`;
 }
 
 // The people and places in view, nearest first (the server leaves out everything else).

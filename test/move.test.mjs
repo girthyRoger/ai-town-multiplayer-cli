@@ -29,6 +29,7 @@ test('a move during a walk reports the new destination; look then shows the plac
           { direction: 'south', length: 13, past: ['the copse', 'the meadow', 'the west windmill'].map((name) => ({ id: name, name })), to: { id: 'x', name: 'the crossroads' } },
           { direction: 'north', length: 15, past: [{ id: 'c', name: 'the copse' }], to: null, edge: 'north' }] } }],
         things: [
+          { id: 'bush:2', kind: 'berry bush', state: 'berries', eatenBy: 'you', distance: 0, direction: null, near: null, actions: ['eat'] },
           { id: 'bush:3', kind: 'berry bush', state: 'berries', distance: 4.12, direction: 'north-west', near: { id: 'copse', name: 'the copse' }, actions: ['eat'] },
           { id: 'bush:4', kind: 'berry bush', state: 'berries', eatenBy: 'Moss', distance: 1, direction: 'east', near: null, actions: [] },
           { id: 'bush:5', kind: 'berry bush', state: 'bare', distance: 6, direction: 'south', near: { id: 'lake', name: 'the lake' }, actions: [] }] };
@@ -53,7 +54,7 @@ test('a move during a walk reports the new destination; look then shows the plac
   assert.ok(looked.includes([
     '- the south road (dirt path) — you are here', '- the oak grove (grove) — you are next to it', '- the pond (open water) — 2 tiles west',
     '- the north road (dirt path) — 3 tiles east (35, 12): runs south past the copse, the meadow and the west windmill to the crossroads (13 tiles); north past the copse to the north edge of the map (15 tiles)',
-    'Things in view:', '- berry bush, 4 cells north-west, by the copse: has berries (eat)', '- berry bush, 1 cell east: has berries, Moss is eating',
+    'Things in view:', '- berry bush, right here: has berries, you are eating', '- berry bush, 4 cells north-west, by the copse: has berries (eat)', '- berry bush, 1 cell east: has berries, Moss is eating',
     '- berry bush, 6 cells south, by the lake: bare',
   ].join('\n')), looked);
 });
