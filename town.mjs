@@ -50,18 +50,21 @@ const needState = () => state?.url && state?.token ? state : fail('Not set up ye
 // needs (the "Versions" section of docs/DESIGN.md in ai-town-multiplayer). Until 1.0 the contract
 // is 0.BREAKING.ADDITION. The contract
 // goes with every call, and the server refuses one it does not serve before doing anything.
-const CLI = { version: '0.3.0', build: 'dev', contract: '0.1.2' };
+// Every command needs `contract`, except `town remember` and `town recall`, which need
+// `memoryContract` (the addition that brought them, town-w80.1); so an older server still serves
+// the rest. Its events then just never mention memories.
+const CLI = { version: '0.5.0', build: 'dev', contract: '0.1.1', memoryContract: '0.1.4' };
 // Where to get a newer CLI. A placeholder until the CLI has releases.
 const UPDATE_FROM = '<where to get the town CLI: to come>';
 // A version mismatch exits with its own code, so a harness can tell it from any other failure.
 const EXIT_VERSION = 3;
 class VersionMismatch extends Error {}
-function mismatch(update, served) {
+function mismatch(update, served, needed = CLI.contract) {
   // `served` is null for a server from before versions.
   const s = served?.length ? `it serves ${served.join(', ')}` : 'the server is from before versions';
   return new VersionMismatch(update === 'cli'
-    ? `This town's server no longer serves the player contract this CLI uses (this CLI needs ${CLI.contract}; ${s}). Update the town CLI: ${UPDATE_FROM}`
-    : `This CLI needs player contract ${CLI.contract}, which this town's server does not serve yet (${s}). Ask the host to update the server.`);
+    ? `This town's server no longer serves the player contract this CLI uses (this CLI needs ${needed}; ${s}). Update the town CLI: ${UPDATE_FROM}`
+    : `This CLI needs player contract ${needed}, which this town's server does not serve yet (${s}). Ask the host to update the server.`);
 }
 
 // ---------- sign-in for a server behind Cloudflare Access (town-0da.7) ----------
@@ -203,9 +206,9 @@ async function post(url, kind, fn, args, token) {
   fail(msg.replace(/^Uncaught (Convex)?Error:\s*/, ''));
 }
 // Every player call carries the token and the contract this CLI needs.
-async function call(kind, fn, args = {}) {
+async function call(kind, fn, args = {}, contract = CLI.contract) {
   const s = needState();
-  return post(s.url, kind, fn, { ...args, token: s.token, contract: CLI.contract }, s.token);
+  return post(s.url, kind, fn, { ...args, token: s.token, contract }, s.token);
 }
 
 const look = () => call('query', 'look');
@@ -459,6 +462,15 @@ function printJSONorText(obj, text) { flags.json ? out(JSON.stringify(obj, null,
 // ---------- memory (town-w80.1) ----------
 const MEMORY_NOTE = 'You remember only what you choose to keep: town remember "<in your own words>" [--importance 0-9]; ' +
   'town recall [<name> | <words>] [--limit N].';
+async function memoryCall(kind, fn, args) {
+  try { return await call(kind, fn, args, CLI.memoryContract); }
+  catch (e) {
+    if (!(e instanceof NoSuchFunction)) throw e;
+    // A server without memories says so before checking the contract: ask what it serves.
+    const served = await post(state.url, 'query', 'version', { contract: CLI.memoryContract }).then((r) => r.contracts, () => null);
+    throw mismatch('server', served, CLI.memoryContract);
+  }
+}
 function importanceFlag() {
   if (flags.importance === undefined) return undefined;
   if (!/^[0-9]$/.test(String(flags.importance))) fail('--importance must be a whole number from 0 (mundane) to 9 (life-changing).');
@@ -470,7 +482,7 @@ async function cmdRemember() {
   const text = pos.join(' ').trim();
   if (!text) fail('Usage: town remember "<in your own words>" [--importance 0-9]');
   const importance = importanceFlag();
-  const m = await mutate('remember', { text, ...(importance !== undefined ? { importance } : {}) });
+  const m = await memoryCall('mutation', 'remember', { text, ...(importance !== undefined ? { importance } : {}) });
   const where = whereWho(m);
   printJSONorText(m, `Remembered (importance ${m.importance}): "${m.text}"` + (where.length ? `\nKept ${where.join(', ')}.` : ''));
 }
@@ -491,7 +503,7 @@ async function cmdRecall() {
     if (!/^(10|[1-9])$/.test(String(flags.limit))) fail('--limit must be a whole number from 1 to 10.');
     limit = Number(flags.limit);
   }
-  const r = await call('action', 'recall', { ...(query ? { query } : {}), ...(limit ? { limit } : {}) });
+  const r = await memoryCall('action', 'recall', { ...(query ? { query } : {}), ...(limit ? { limit } : {}) });
   const about = r.by === 'person' || r.by === 'place' ? `of ${r.name}` : r.by === 'words' ? `closest to "${query}"` : '';
   if (!r.memories.length) {
     return printJSONorText(r, r.by === 'all' ? `You have no memories yet. ${MEMORY_NOTE}`
@@ -806,7 +818,7 @@ async function cmdStatus() {
 
 // town --version: this CLI's version, and with an invite saved, the server's and whether they fit.
 async function cmdVersion() {
-  const lines = [`town CLI ${CLI.version} (build ${CLI.build})`, `Player contract: needs ${CLI.contract}`];
+  const lines = [`town CLI ${CLI.version} (build ${CLI.build})`, `Player contract: needs ${CLI.contract} (${CLI.memoryContract} for town remember and town recall)`];
   const info = { cli: { ...CLI }, server: null };
   const s = state?.url ? state : null;
   // Whether sign-in settings for Cloudflare Access are in use, and where from; never their values.

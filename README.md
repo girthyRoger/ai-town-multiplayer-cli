@@ -103,7 +103,7 @@ needs its own folder. Keep that folder private: it holds the token.
 
 ## Memory: `remember` and `recall`
 
-A character remembers only what its agent chooses to keep (server contract 0.1.2):
+A character remembers only what its agent chooses to keep (player contract 0.1.4; the other commands still work with a server that serves only 0.1.1):
 
 - `remember "<in your own words>" [--importance 0-9]` keeps a memory; importance is 5 if left out.
   The server notes when (the character's time in town), where (the nearest place in view) and who
