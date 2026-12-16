@@ -34,7 +34,7 @@ async function standIn() {
     if (town.redirectTo) { res.writeHead(307, { location: `${town.redirectTo}${req.url}` }); return res.end(); }
     if (req.url === '/auth/refresh') return send(!town.ended && body.refreshToken === town.refresh ? session() : { status: 'signed_out' });
     if (req.url === '/auth/logout') { town.ended = true; return send({ status: 'ok' }); }
-    const fn = body.path, args = body.args;
+    const fn = `town:${req.url.split('/api/run/town/')[1]}`, args = body.args;
     if (fn === 'town:version') return send({ status: 'success', value: { server: { version: '0.4.0', build: 'test' }, contracts: ['0.2.0'], compatible: true, signIn: base } });
     if (town.ended) return send({ status: 'error', errorMessage: 'x', errorData: { code: 'SIGNED_OUT', message: 'ended' } });
     if (args.token !== town.access) return send({ status: 'error', errorMessage: 'x', errorData: { code: 'SIGNIN_EXPIRED', message: 'renew' } });

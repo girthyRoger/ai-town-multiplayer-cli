@@ -190,11 +190,13 @@ class SigninExpired extends Error {}
 class SignedOut extends Fail {}
 async function post(url, kind, fn, args, token) {
   const access = accessFor(url);
-  const endpoint = `${url.replace(/\/+$/, '')}/api/${kind}`;
+  // The function is named in the address (/api/run/town/<fn>), not the body, so the town's tunnel
+  // can let through the town module's functions and nothing else (bead town-3e9).
+  const endpoint = `${url.replace(/\/+$/, '')}/api/run/town/${fn}`;
   const init = {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ path: `town:${fn}`, args, format: 'json' }),
+    body: JSON.stringify({ args, format: 'json' }),
     signal: AbortSignal.timeout(15000),
   };
   let res, toAccess;
@@ -221,7 +223,7 @@ async function post(url, kind, fn, args, token) {
   const whole = String(body.errorMessage || '');
   // A server from before versions does not know the `contract` argument.
   if (/extra field `contract`/.test(whole)) throw mismatch('server', null);
-  if (/Could not find public function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
+  if (/Could not find (public )?function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
   let msg = typeof body.errorData === 'string' ? body.errorData
     : typeof body.errorData?.message === 'string' ? body.errorData.message
     : body.errorMessage || `HTTP ${res.status}`;

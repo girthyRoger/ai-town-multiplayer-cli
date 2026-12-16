@@ -16,7 +16,8 @@ test('a move during a walk reports the new destination', async () => {
   const server = http.createServer(async (req, res) => {
     let body = '';
     for await (const c of req) body += c;
-    const { path: fn, args } = JSON.parse(body);
+    const { args } = JSON.parse(body);
+    const fn = `town:${req.url.split('/api/run/town/')[1]}`;
     if (fn === 'town:move') { pending = { x: args.x, y: args.y }; looks = 2; }
     if (fn === 'town:look' && pending && looks-- <= 0) { me.destination = pending; pending = null; }
     const value = fn === 'town:move' ? { reachable: true, destination: { x: args.x, y: args.y } }

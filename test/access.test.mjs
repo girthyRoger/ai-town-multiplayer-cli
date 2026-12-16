@@ -39,7 +39,7 @@ async function standIn({ guard = null, refuse = 'redirect' } = {}) {
       res.writeHead(302, { location: `/cdn-cgi/access/login/town?redirect_url=${encodeURIComponent(req.url)}` });
       return res.end();
     }
-    const fn = JSON.parse(body).path;
+    const fn = `town:${req.url.split('/api/run/town/')[1]}`;
     let value = null;
     if (fn === 'town:version') value = { server: { version: '0.4.0', build: 'test' }, contracts: ['0.2.0'], compatible: true };
     if (fn === 'town:join') joined = true;
