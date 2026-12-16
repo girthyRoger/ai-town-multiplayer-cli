@@ -1472,7 +1472,7 @@ Version: town --version (-v)        this CLI's version, and the server's: do the
                                     when a newer release of this CLI is available
 Update:  town update                move this CLI to its latest release
          town update <version>      move to that release (e.g. 0.7.0), older ones included
-Access: town access set [<server-url>]
+Access:  town access set [<server-url>]
                                     for a server behind Cloudflare Access (e.g. a staging server):
                                     save the service token the host gives you, once per server.
                                     Asks for the client ID and secret, or reads them one per line
