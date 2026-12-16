@@ -20,7 +20,6 @@
     "node": ">=18"
   },
   "scripts": {
-    "prepare": "node tools/stamp.mjs",
     "test": "node --test"
   }
 }

@@ -100,6 +100,7 @@ function pack(version, build) {
     delete pkg.scripts.prepare;
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg));
     fs.writeFileSync(path.join(dir, 'build.json'), JSON.stringify(build));
+    fs.mkdirSync(out, { recursive: true });
     const name = execFileSync('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', out], { cwd: dir, encoding: 'utf8', shell: process.platform === 'win32' }).trim().split('\n').pop();
     return path.join(out, name);
   }
