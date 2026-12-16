@@ -23,7 +23,10 @@ test('a move during a walk reports the new destination; look then shows the plac
       : { me, map: { width: 64, height: 48 }, players: [], conversation: null, places: [
         { name: 'the south road', kind: 'dirt path', distance: 0 },
         { name: 'the oak grove', kind: 'grove', distance: 1.41, direction: 'north-east' },
-        { name: 'the pond', kind: 'open water', distance: 2, direction: 'west' }] };
+        { name: 'the pond', kind: 'open water', distance: 2, direction: 'west' },
+        { name: 'the north road', kind: 'dirt path', distance: 3, direction: 'east', route: { onRoad: false, from: { x: 35, y: 12 }, ways: [
+          { direction: 'south', length: 13, past: ['the copse', 'the meadow', 'the west windmill'].map((name) => ({ id: name, name })), to: { id: 'x', name: 'the crossroads' } },
+          { direction: 'north', length: 15, past: [{ id: 'c', name: 'the copse' }], to: null, edge: 'north' }] } }] };
     res.end(JSON.stringify({ status: 'success', value }));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -37,6 +40,10 @@ test('a move during a walk reports the new destination; look then shows the plac
   const looked = await run('look');
   server.close();
   assert.match(stdout, /^Walking to \(30, 16\) from \(20, 10\)\./);
-  // A place on one of the 8 neighbouring cells is next to you, as move to counts it (town-0da.10).
-  assert.match(looked, /the south road \(dirt path\) — you are here\n- the oak grove \(grove\) — you are next to it\n- the pond \(open water\) — 2 tiles west/);
+  // A place on one of the 8 neighbouring cells is next to you, as move to counts it (town-0da.10);
+  // a road says where it leads each way (town-db9).
+  assert.ok(looked.includes([
+    '- the south road (dirt path) — you are here', '- the oak grove (grove) — you are next to it', '- the pond (open water) — 2 tiles west',
+    '- the north road (dirt path) — 3 tiles east (35, 12): runs south past the copse, the meadow and the west windmill to the crossroads (13 tiles); north past the copse to the north edge of the map (15 tiles)',
+  ].join('\n')), looked);
 });
