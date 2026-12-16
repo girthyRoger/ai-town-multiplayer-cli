@@ -190,9 +190,15 @@ node town.mjs access remove https://staging.example.com
 - Tests: `node --test` (Node 18 or newer, nothing to install). They run the CLI itself against
   stand-in servers on this machine, in a second or two.
 - CI (`.github/workflows/ci.yml`) runs those tests on every pull request, plus the server
-  repository's full-stack test: a throwaway town built from the latest server release, played
-  by the pull request's CLI. That one must pass. The same test against the server's `main` is an
-  early warning of what the next server release would break; it does not block a merge.
+  repository's full-stack test: a throwaway town built from the server's `main`, played by the
+  pull request's CLI. That one must pass ("Full stack (server main)"). The same test against the
+  latest server release is for information: a change may use a server addition not released yet.
+- Releases: the server is released first, then the CLI (bead town-587). Staging plays the server's
+  `main` with this repository's `main`, the pair released next; once that has run well, tag the
+  server release, then this one. Pushing a CLI tag runs the release check
+  (`.github/workflows/release-check.yml`): the latest server release must serve every contract
+  this CLI needs, and the full-stack test must pass against it. If it fails, delete the release,
+  release the server, and tag again.
 
 ## Licence
 

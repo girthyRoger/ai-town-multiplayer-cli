@@ -1,0 +1,57 @@
+# Checks a CLI release as its tag is pushed (decision bead town-587 in the server repository):
+# the server is released first, then the CLI, and each release is checked only against the other
+# repository's releases, which already exist. So a CLI release needs the latest server release to
+# serve every contract it needs, and must pass the full-stack test against it. If this fails, the
+# release should be deleted and made again after the server release.
+# Also callable (workflow_call), so a workflow that publishes the release can run it first.
+name: Release check
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  server-serves:
+    name: Latest server release serves this CLI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Every contract this CLI needs is served by the latest server release
+        id: check
+        run: node .github/scripts/server-serves.mjs
+
+  fullstack:
+    name: Full stack (server ${{ needs.server-serves.outputs.tag }})
+    needs: server-serves
+    uses: girthyRoger/ai-town-multiplayer/.github/workflows/fullstack.yml@main
+    with:
+      server_ref: ${{ needs.server-serves.outputs.tag }}
+      cli_ref: ${{ github.sha }}
+      cli_repository: ${{ github.repository }}
+
+  result:
+    name: Release works with the released server
+    needs: [server-serves, fullstack]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every release check passed
+        env:
+          SERVES: ${{ needs.server-serves.result }}
+          RUN: ${{ needs.fullstack.result }}
+        run: |
+          echo "Server release serves this CLI: $SERVES; full-stack run: $RUN"
+          [ "$SERVES" = success ] && [ "$RUN" = success ]
