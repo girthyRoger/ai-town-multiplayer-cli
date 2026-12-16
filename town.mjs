@@ -52,7 +52,7 @@ const needState = () => state?.url && state?.token ? state : fail('Not set up ye
 // goes with every call, and the server refuses one it does not serve before doing anything.
 // Every command needs `contract`, except `town character`, which needs `characterContract` (the
 // addition that brought it and hunger, town-3xm.1); so an older server still serves the rest.
-const CLI = { version: '0.3.0', build: 'dev', contract: '0.1.1', characterContract: '0.1.2' };
+const CLI = { version: '0.3.1', build: 'dev', contract: '0.1.1', characterContract: '0.1.2' };
 // Where to get a newer CLI. A placeholder until the CLI has releases.
 const UPDATE_FROM = '<where to get the town CLI: to come>';
 // A version mismatch exits with its own code, so a harness can tell it from any other failure.
@@ -254,7 +254,10 @@ const doingOf = (p) => (p.fainted ? 'fainted from hunger' : `${statusOf(p)}, ${m
 const playerLine = (p, n = 60) =>
   `- ${p.name}${p.controlledBy === 'player' ? ' [human player]' : ''} — ${where(p)} ${xy(p.position)}, ${doingOf(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
 const placeLine = (p, n = 80) =>
-  `- ${p.name} (${p.kind}) — ${p.distance < 0.5 ? 'you are here' : where(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
+  `- ${p.name} (${p.kind}) — ${placeWhere(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
+// A place's distance is to its nearest cell (rounded to 0.01). On it: here; on one of its 8
+// neighbouring cells (1 or 1.41 away): next to it, which is where `move to` stops (town-0da.10).
+const placeWhere = (p) => (p.distance < 0.5 ? 'you are here' : p.distance <= 1.5 ? 'you are next to it' : where(p));
 // Pending invites are kept apart from conversations: several invites can wait for my answer, and
 // my own invite can wait for an answer; `conversation` is only mine when I am in it (accepted or
 // talking) or it is my own invite. (The fallbacks read an older server's single `conversation`.)
