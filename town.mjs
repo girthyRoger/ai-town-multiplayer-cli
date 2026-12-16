@@ -1143,7 +1143,7 @@ function npm(args) {
   if (process.platform !== 'win32') return spawnSync('npm', args, opts);
   const bundled = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
   if (fs.existsSync(bundled)) return spawnSync(process.execPath, [bundled, ...args], opts);
-  return spawnSync('npm.cmd', args.map((a) => `"${a}"`), { ...opts, shell: true });
+  return spawnSync(['npm.cmd', ...args.map((a) => `"${a}"`)].join(' '), { ...opts, shell: true });
 }
 // The version and build of the copy now installed here, as town --version names it.
 function installedNow() {

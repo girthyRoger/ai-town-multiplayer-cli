@@ -9,7 +9,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFileSync, execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -98,7 +98,7 @@ function pack(version, build) {
     // An unreleased build, as GitHub's archive of a commit stamps it.
     fs.writeFileSync(path.join(dir, 'build.json'), JSON.stringify(build));
     fs.mkdirSync(out, { recursive: true });
-    const name = execFileSync('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', out], { cwd: dir, encoding: 'utf8', shell: process.platform === 'win32' }).trim().split('\n').pop();
+    const name = execSync(`npm pack --ignore-scripts --silent --pack-destination "${out}"`, { cwd: dir, encoding: 'utf8' }).trim().split('\n').pop();
     return path.join(out, name);
   }
   return path.join(out, 'town-cli.tgz');
