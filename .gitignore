@@ -2,6 +2,5 @@
 .town/
 node_modules/
 
-# Written when the package is packed (tools/stamp.mjs), and the packed package itself.
-build.json
+# A packed package.
 *.tgz

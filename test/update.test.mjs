@@ -95,10 +95,7 @@ function pack(version, build) {
   const out = path.join(tmp, 'packages', `${version}-${build.release ? 'release' : 'commit'}`);
   if (build.release) execFileSync(process.execPath, [path.join(dir, 'tools/pack-release.mjs'), build.release, out]);
   else {
-    // An unreleased build, as installing from the repository stamps it.
-    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
-    delete pkg.scripts.prepare;
-    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg));
+    // An unreleased build, as GitHub's archive of a commit stamps it.
     fs.writeFileSync(path.join(dir, 'build.json'), JSON.stringify(build));
     fs.mkdirSync(out, { recursive: true });
     const name = execFileSync('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', out], { cwd: dir, encoding: 'utf8', shell: process.platform === 'win32' }).trim().split('\n').pop();

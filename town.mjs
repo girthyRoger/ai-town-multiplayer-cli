@@ -75,14 +75,19 @@ function needState() {
 // every call, and the server refuses one it does not serve before doing anything. The version is
 // the one in package.json too (test/update.test.mjs checks they agree).
 const CLI = { version: '0.7.0', build: 'dev', contract: '0.2.0' };
-// Which build this is (town-0da.11). An installed copy carries build.json, written when it was
-// packed (tools/stamp.mjs): { release: 'v0.7.0' } for a release, { commit } for an unreleased
-// build installed from the repository. A copy run from a checkout of the repository is 'dev'.
+// Which build this is (town-0da.11), from build.json beside this file. A release's package has
+// { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
+// which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
+// testers install from the repository names its commit. A checkout of the repository is 'dev'.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const fromCheckout = fs.existsSync(path.join(HERE, '.git'));
-const stamp = fromCheckout ? null : (() => {
-  try { return JSON.parse(fs.readFileSync(path.join(HERE, 'build.json'), 'utf8')); } catch { return null; }
-})();
+function readStamp() {
+  try {
+    const b = JSON.parse(fs.readFileSync(path.join(HERE, 'build.json'), 'utf8'));
+    return { release: /^v\d+\.\d+\.\d+$/.test(b.release) ? b.release : null, commit: /^[0-9a-f]{40}$/.test(b.commit) ? b.commit : null };
+  } catch { return null; }
+}
+const stamp = fromCheckout ? null : readStamp();
 CLI.build = stamp?.release || stamp?.commit || 'dev';
 const released = !!stamp?.release;
 const buildText = () => released ? 'release'
@@ -1144,8 +1149,7 @@ function npm(args) {
 function installedNow() {
   try {
     const { version } = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8'));
-    let b = null;
-    try { b = JSON.parse(fs.readFileSync(path.join(HERE, 'build.json'), 'utf8')); } catch {}
+    const b = readStamp();
     return b?.release ? version : `${version} (unreleased build${b?.commit ? `, commit ${b.commit.slice(0, 12)}` : ''})`;
   } catch { return 'an unknown version'; }
 }

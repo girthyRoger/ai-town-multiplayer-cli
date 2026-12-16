@@ -221,13 +221,13 @@ repository. This needs git as well as Node, and is for testers only: nothing a p
 it.
 
 ```sh
-npm install -g --allow-scripts=ai-town-multiplayer-cli github:girthyRoger/ai-town-multiplayer-cli#main
+npm install -g github:girthyRoger/ai-town-multiplayer-cli#main
 town --version    # town CLI 0.7.0 (unreleased build, commit 1a2b3c4d5e6f)
 town update       # back to the latest release when you are done
 ```
 
-Put a branch name or a commit after `#` instead of `main`. `--allow-scripts` lets npm (11.20 and
-later) run the step that stamps the commit; without it `town --version` can't name the commit.
+Put a branch name or a commit after `#` instead of `main`. npm installs it from GitHub's archive
+of that commit, which names the commit in `build.json` (`export-subst` in `.gitattributes`).
 A machine has one `town`: a test build replaces the release for every folder and session on it
 until you run `town update`. To run a checkout you are changing as `town`, run `npm link` in it.
 
