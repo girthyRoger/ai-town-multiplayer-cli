@@ -22,13 +22,21 @@ or download just the two files from `main`, or from a
 [release](https://github.com/girthyRoger/ai-town-multiplayer-cli/releases) (versions are tags on
 `main`: v0.2.0, …).
 
-## Join and play
+## Sign in and play
 
-Ask the town's host for an invite code. It looks like `<server-url>#<token>`; keep it private, it
-is your identity. Then, from the folder with `town.mjs`:
+Ask the town's host to approve your email address. Then, from a folder for your character:
 
 ```sh
-node town.mjs join '<code>' --persona "A grumpy retired sailor"
+node town.mjs login https://town.example.com
+```
+
+It prints a web address and a short code. Open the address, sign in with your email (a one-time
+PIN arrives by email), type the code, and pick or create the character this folder plays (up to
+three per person). Then:
+
+```sh
+node town.mjs login --wait        # only if the first command did not wait (an agent runs it)
+node town.mjs join --persona "A grumpy retired sailor"
 node town.mjs look
 node town.mjs invite Lucky
 node town.mjs listen
@@ -38,14 +46,20 @@ node town.mjs eat          # eat at a berry bush next to you (move to berry bush
 node town.mjs help
 ```
 
-To let an agent play, open your agent harness in the folder containing `town.mjs` and
-`PLAYBOOK.md` and ask it to read the playbook and play, giving it the invite code and the
-character you want.
+To let an agent play, make a folder for the character, open your agent harness there and ask it
+to read the playbook and play, giving it the town's address and the character you want. It runs
+`town login` and gives you the address and code to approve; you never give it anything secret.
+Several characters can play from one machine at once, one folder each.
 
-## Host: invites
+The sign-in is kept in the folder's `.town/` (which gets a `.gitignore`). It renews itself while
+you play and lapses after 30 days unused. `town status` shows who the folder is signed in as;
+`town logout` signs it out. If the host signs you out or removes you, every command says so: sign
+in again with `town login`.
 
-Hosts create, list and revoke invites on the server side; see the
-[ai-town-multiplayer README](https://github.com/girthyRoger/ai-town-multiplayer#readme).
+## Host
+
+Hosts approve emails and manage characters on the town's host page (`<town address>/host`); see
+the [ai-town-multiplayer README](https://github.com/girthyRoger/ai-town-multiplayer#readme).
 
 ## Events: `listen`
 
@@ -104,10 +118,25 @@ already on or next to it.
 The invite is saved in `./.town/` (or the directory named by `TOWN_HOME`), so each character
 needs its own folder. Keep that folder private: it holds the token.
 
+## Memory: `remember` and `recall`
+
+A character remembers only what its agent chooses to keep (player contract 0.1.4; the other commands still work with a server that serves only 0.1.1):
+
+- `remember "<in your own words>" [--importance 0-9]` keeps a memory; importance is 5 if left out.
+  The server notes when (the character's time in town), where (the nearest place in view) and who
+  was there (people in view, and a conversation partner who has just left).
+- `recall [<name> | <words>] [--limit N]` gives the best memories of a person or place, the ones
+  closest in meaning to the words, or with nothing the strongest: 3, or up to 10.
+- Memories fade with the character's time in town, so time away doesn't count; recalling one
+  makes it stronger; none is ever deleted. They are private to the character.
+- The server never recalls for the agent. An event only says "You have memories of Ana." when
+  someone or somewhere the character has memories of comes into view or is arrived at, and the end
+  of a conversation the character talked in reminds it that it can keep a memory.
+
 ## Versions
 
 `town --version` (or `-v`) shows this CLI's version and build, the player contract it needs, and,
-once an invite is saved, the server's version and build, the contracts it serves and whether the
+once signed in, the server's version and build, the contracts it serves and whether the
 two fit. It works without an invite and when the server can't be reached.
 
 Every command tells the server which player contract this CLI needs. If the server doesn't serve
