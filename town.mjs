@@ -73,7 +73,7 @@ function needState() {
 // goes with every call, and the server refuses one it does not serve before doing anything.
 // town eat needs eatContract (berry bushes, town-3xm.2); everything else still needs contract, so a
 // server from before the bushes serves the rest.
-const CLI = { version: '0.6.1', build: 'dev', contract: '0.2.0', eatContract: '0.2.1' };
+const CLI = { version: '0.6.2', build: 'dev', contract: '0.2.0', eatContract: '0.2.1' };
 // Where to get a newer CLI. A placeholder until the CLI has releases.
 const UPDATE_FROM = '<where to get the town CLI: to come>';
 // A version mismatch exits with its own code, so a harness can tell it from any other failure.
@@ -577,6 +577,8 @@ function endingText(e) {
     case 'withdrawn': return `${w} withdrew their invite.`;
     case 'timedOut':
       if (e.reached === 'accepted') return `You and ${w} didn't reach each other in time; the meeting timed out.`;
+      // Nobody spoke for two minutes, so the town ended it (town-a6y).
+      if (e.reached === 'talking') return `The conversation with ${w} went quiet and ended.`;
       return e.role === 'inviter' ? `${w} didn't answer in time.` : `The invite from ${w} timed out.`;
     // After their leave was reported: what was left of it closed (time up, or an invite to you).
     case 'left':
@@ -612,7 +614,7 @@ function eventText(e) {
     case 'arrived': {
       // Named after where `move to` was walking (town-03d).
       const t = state.lastMoveTarget;
-      return arrivalText(t && samePos(t, e.destination) ? t : e.destination, e.position) + familiar(e);
+      return arrivalText(t && samePos(t, e.destination) ? t : e.destination, e.position) + (e.bareNote || '') + familiar(e);
     }
     case 'stopped': return stoppedText(e.position, e.destination, e.reason);
     case 'hunger': return e.state === 'starving' ? 'You are starving.' : 'You are hungry.';
@@ -687,6 +689,7 @@ async function newEvents(except = () => false) {
   try { r = await l.read(); } catch { return []; }
   if (r.status !== 'ok') return [];
   const shown = r.events.filter((e) => !except(e));
+  await noteBareArrivals(shown);
   remember(r.worldId, r.upTo);
   try { await l.release(r.upTo); } catch {}
   return shown;
@@ -694,6 +697,25 @@ async function newEvents(except = () => false) {
 async function catchUp(except) {
   const news = await newEvents(except);
   return news.length ? ['Since you last checked:', ...news.map((e) => '  ' + eventLine(e))] : [];
+}
+// Arriving at a thing that was stripped on the way (town-cxj): say it is bare now, and name the
+// nearest one in view that still has berries. Read from look, as the arrival event carries no state.
+async function noteBareArrivals(events, view) {
+  const t = state.lastMoveTarget;
+  const arrivals = t?.thingId ? events.filter((e) => e.kind === 'arrived' && samePos(t, e.destination)) : [];
+  if (!arrivals.length) return;
+  try {
+    const v = view ?? await look();
+    const at = (v.things || []).find((x) => x.id === t.thingId);
+    if (!at || at.state !== 'bare') return;
+    const other = (v.things || []).filter((x) => x.kind === at.kind && x.id !== at.id && x.state === 'berries')
+      .sort((a, b) => a.distance - b.distance)[0];
+    const n = other && Math.max(1, Math.round(other.distance));
+    const note = other
+      ? ` It's bare now. Nearest with berries: a ${other.kind} ${n} cell${n === 1 ? '' : 's'} ${other.direction}${other.near ? `, by ${other.near.name}` : ''} (town move to ${other.kind}).`
+      : ` It's bare now. No other ${at.kind} with berries is in view: try further afield.`;
+    for (const e of arrivals) e.bareNote = note;
+  } catch {}
 }
 // Arrival, naming where `move to` was walking to (town-03d).
 function arrivalText(target, position) {
@@ -909,7 +931,7 @@ async function cmdMove() {
         ? `You can't reach ${r.name} itself; you are ${r.gap} cells from it.`
         : `You're already ${r.kind === 'player' ? 'next to' : 'at'} ${r.name}.`) + `\n${hint(v)}`);
     label = r.kind === 'player' ? `to a spot next to ${r.name} ${xy(target)}` : `to ${r.name} ${xy(target)}`;
-    named = { name: r.name, kind: r.kind, gap: r.gap, stranded: !!r.stranded };
+    named = { name: r.name, kind: r.kind, gap: r.gap, stranded: !!r.stranded, ...(r.thingId ? { thingId: r.thingId } : {}) };
   } else {
     const [x, y] = pos.map(Number);
     if (!Number.isFinite(x) || !Number.isFinite(y)) fail('Usage: town move <x> <y>  or  town move to <name>');
@@ -1266,6 +1288,7 @@ async function cmdListen() {
     await sleep(Math.min(1000, Math.max(0, end - Date.now())));
   }
   const v = r.inWorld ? await look() : null;
+  if (v) await noteBareArrivals(r.events, v);
   const lines = r.events.map(eventLine);
   const woke = r.events.some((e) => e.wakes) || r.more;
   const next = v ? hint(v) : 'Next: town join';
@@ -1303,6 +1326,7 @@ async function cmdFollow() {
       else process.stderr.write('Another listener took over (town listen -f --replace); this one stopped.\n');
       process.exit(0);
     }
+    await noteBareArrivals(r.events);
     for (const e of r.events) {
       flags.json ? out(JSON.stringify(eventJSON(e))) : out(eventLine(e));
       if (forward) await forwardEvent(forward, eventJSON(e));

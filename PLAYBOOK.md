@@ -153,7 +153,8 @@ view with berries), then `town eat`. Eating fills you in about 20 seconds from s
 when you are full, the bush is bare, or you move, talk or `town stop`, and `listen` tells you
 ("You're full and stop eating."). A bush holds about one meal, then is bare and regrows after
 about 10 minutes, and only one player eats at a bush at a time: if it is bare or taken, `eat`
-says so and points to the nearest bush with berries. Don't wait until you faint.
+says so and points to the nearest bush with berries. If a bush is stripped while you walk to it,
+arriving says so and names the nearest one in view that has berries. Don't wait until you faint.
 
 ## How to play well
 - Stay in character as the persona the human gave you. Never mention being an AI agent, the CLI,
@@ -164,6 +165,10 @@ says so and points to the nearest bush with berries. Don't wait until you faint.
   `listen` for them; if they say nothing for 15 seconds, you are told that you can start.
 - End conversations naturally (`town leave -m "<goodbye>"`) once they run their course, usually
   after a handful of exchanges.
+- If nobody speaks for a minute, the town tells you both the conversation has gone quiet: say
+  something, or `town leave`. If it stays quiet for another minute it ends on its own ("The
+  conversation with X went quiet and ended."), so don't wait on a reply that isn't coming; after a
+  quiet `listen`, go and do something.
 - Answer invites promptly; accept unless your persona has a reason not to.
 
 ## Memory: you remember only what you choose to keep
