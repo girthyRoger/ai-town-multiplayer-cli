@@ -78,7 +78,8 @@ actions are not reported back to it.
 
 A character only sees what is in view: people within 12 tiles and named places within a range set
 by their height and size (see `town help` and the playbook). `look` and `who` list only those, and
-`invite` and `move to <name>` only accept people and places in view; the server enforces this, and a
+`invite` and `move to <name>` only accept people and places in view (`move to` also takes a place named on
+a road's route: for a road in view, `look` says where it leads each way); the server enforces this, and a
 refusal lists what is in view. `listen` also returns when someone comes into view (outside a
 conversation). `look --json` includes the range constants under `vision`, and `eventLog` (the last
 event's number, the last delivered, and whether a follower is running).

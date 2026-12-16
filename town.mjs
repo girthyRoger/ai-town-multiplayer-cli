@@ -510,6 +510,20 @@ async function cmdLook() {
   printJSONorText(v, lines.join('\n'));
 }
 
+// A road in view with its route (town-db9): where it leads each way from the point on it nearest
+// you (or from where you stand on it), past the named places in order, to its end. An older server
+// sends no route, and the road is an ordinary place line.
+function wayText(w) {
+  const end = w.to ? w.to.name : w.edge ? `the ${w.edge} edge of the map` : 'its end';
+  const past = w.past?.length ? `past ${nameList(w.past.map((x) => x.name))} ` : '';
+  return `${w.direction ? `${w.direction} ` : ''}${past}to ${end} (${w.length} tile${w.length === 1 ? '' : 's'})`;
+}
+function roadLine(p) {
+  const r = p.route;
+  const at = r.onRoad ? 'you are on it' : `${where(p)} ${xy(r.from)}`;
+  return `- ${p.name} (${p.kind}) — ${at}${r.ways.length ? `: runs ${r.ways.map(wayText).join('; ')}` : ''}`;
+}
+
 // The people and places in view, nearest first (the server leaves out everything else).
 function inView(v, maxPlayers, maxPlaces) {
   const lines = [];
@@ -517,7 +531,7 @@ function inView(v, maxPlayers, maxPlaces) {
   lines.push(people.length ? 'People in view:' : 'Nobody in view.', ...people.map((p) => playerLine(p)));
   if (v.players.length > people.length) lines.push(`  …and ${v.players.length - people.length} more in view (town who)`);
   const places = (v.places || []).slice(0, maxPlaces);
-  lines.push(places.length ? 'Places in view:' : 'No places in view.', ...places.map((p) => placeLine(p)));
+  lines.push(places.length ? 'Places in view:' : 'No places in view.', ...places.map((p) => (p.route?.ways ? roadLine(p) : placeLine(p))));
   if ((v.places || []).length > places.length) lines.push(`  …and ${v.places.length - places.length} more places in view`);
   return lines;
 }
@@ -979,7 +993,8 @@ Look:    town look                  where you are, your conversation, the people
          town who                   the people in view, with their full descriptions
          town status                setup check (server reachable? in world?)
 Move:    town move <x> <y>          walk to a tile (x→east, y→south)
-         town move to <name>        walk to a player or place you can see (on or next to it);
+         town move to <name>        walk to a player or place you can see, or one named on a
+                                    road's route (on or next to it);
                                     does nothing if you are already there
          town stop
 Talk:    town invite <name>         ask a player you can see to talk (1-on-1)
@@ -1044,7 +1059,8 @@ When your partner leaves, you see it, and anything you send reaches them until y
 What you can see: people within 12 tiles, and places within a range that grows with their
 height and size (a tall windmill or a big forest from far off, a small flat patch only up close).
 Your conversation partner is always in view. Anyone or anything else is not shown at all, and can't
-be invited or walked to by name; a refusal lists what is in view. If nobody is in view, head for a
+be invited or walked to by name (except a place named on a road's route: look shows, for a road in
+view, where it leads each way); a refusal lists what is in view. If nobody is in view, head for a
 place you can see, or pick a tile with "town move <x> <y>", and listen: it tells you when someone
 comes into view.
 A person in view shows what they are doing (free, invited, walking over, talking) and whether they
