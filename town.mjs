@@ -71,7 +71,9 @@ function needState() {
 // needs (the "Versions" section of docs/DESIGN.md in ai-town-multiplayer). Until 1.0 the contract
 // is 0.BREAKING.ADDITION. The contract
 // goes with every call, and the server refuses one it does not serve before doing anything.
-const CLI = { version: '0.6.0', build: 'dev', contract: '0.2.0' };
+// town eat needs eatContract (berry bushes, town-3xm.2); everything else still needs contract, so a
+// server from before the bushes serves the rest.
+const CLI = { version: '0.6.1', build: 'dev', contract: '0.2.0', eatContract: '0.2.1' };
 // Where to get a newer CLI. A placeholder until the CLI has releases.
 const UPDATE_FROM = '<where to get the town CLI: to come>';
 // A version mismatch exits with its own code, so a harness can tell it from any other failure.
@@ -233,10 +235,10 @@ async function post(url, kind, fn, args, token) {
 }
 // Every player call carries the access token and the contract this CLI needs. The token is renewed
 // shortly before it lapses, and once more if the server says it has.
-async function call(kind, fn, args = {}) {
+async function call(kind, fn, args = {}, contract = CLI.contract) {
   needState();
   if (!(state.accessExpires - Date.now() > 2 * 60 * 1000)) await renew();
-  const send = () => post(state.url, kind, fn, { ...args, token: state.accessToken, contract: CLI.contract }, state.accessToken);
+  const send = () => post(state.url, kind, fn, { ...args, token: state.accessToken, contract }, state.accessToken);
   try { return await send(); } catch (e) {
     if (!(e instanceof SigninExpired)) throw e;
   }
@@ -523,6 +525,7 @@ const leftLines = (v) => (v.left || []).map((l) => `You left the conversation wi
 function hint(v) {
   if (!v.me.inWorld) return 'Next: town join';
   if (v.me.fainted) return 'Next: town listen (you are told when you wake) | town character';
+  if (v.me.eating) return 'Next: town listen (you are told when you stop eating) | town stop (stops eating)';
   const c = activeConvo(v);
   if (c?.state === 'talking' && c.partnerLeft) return 'Next: town leave -m "<goodbye>" | town leave';
   if (c?.state === 'talking') {
@@ -541,7 +544,9 @@ function hint(v) {
     return `Next: town accept${n} | town decline${n}${mi ? ' | town leave (withdraws your invite)' : ''}`;
   }
   if (mi) return 'Next: town listen (for the answer) | town leave (withdraws the invite)';
-  return 'Next: town invite <name in view> | town move to <name in view> | town move <x> <y> | town listen';
+  // A bush with berries within reach (on or next to it, as the server counts reach): eat is offered.
+  const eat = (v.things || []).some((t) => t.actions?.includes('eat') && t.distance <= 1.5) ? 'town eat | ' : '';
+  return `Next: ${eat}town invite <name in view> | town move to <name in view> | town move <x> <y> | town listen`;
 }
 // One line about an ended conversation or invite, as `look` shows the last one.
 function endingSummary(e) {
@@ -613,6 +618,13 @@ function eventText(e) {
     case 'hunger': return e.state === 'starving' ? 'You are starving.' : 'You are hungry.';
     case 'fainted': return `You have fainted from hunger; you wake in about ${e.wakesIn} s.`;
     case 'woke': return 'You woke up.';
+    // Eating at a berry bush ended (town-3xm.2).
+    case 'stoppedEating': return {
+      full: "You're full and stop eating.",
+      bare: `The bush is bare; you stop eating (hunger: ${e.state}).`,
+      moved: 'You stop eating (you moved).',
+      talking: 'You stop eating (you are in a conversation).',
+    }[e.reason] || 'You stop eating.';
     default: return `Something happened (${e.kind}).`;
   }
 }
@@ -686,7 +698,7 @@ async function catchUp(except) {
 // Arrival, naming where `move to` was walking to (town-03d).
 function arrivalText(target, position) {
   if (target.stranded) return `You can't reach ${target.name} itself; you stopped ${target.gap} cells from it, at ${xy(position)}.`;
-  if (target.kind === 'place') return `You arrived at ${target.name} ${xy(position)}.`;
+  if (target.kind === 'place' || target.kind === 'thing') return `You arrived at ${target.name} ${xy(position)}.`;
   if (target.kind === 'player') return `You arrived next to ${target.name} ${xy(position)}.`;
   return `You arrived at ${xy(position)}.`;
 }
@@ -787,6 +799,7 @@ async function cmdLook() {
   else {
     lines.push(`You are ${v.me.name} at ${xy(v.me.position)}${v.me.moving ? `, walking to ${xy(v.me.destination)}` : ''}. Map ${v.map.width}x${v.map.height} (x→east, y→south).`);
     if (v.me.fainted) lines.push("You have fainted from hunger and can't act until you wake (town character says when).");
+    if (v.me.eating) lines.push(`You are eating at a ${v.me.eating.kind}.`);
     lines.push(convoLine(v), ...leftLines(v));
     const c = v.conversation;
     if (c?.messages.length) {
@@ -816,6 +829,19 @@ function roadLine(p) {
   return `- ${p.name} (${p.kind}) — ${at}${r.ways.length ? `: runs ${r.ways.map(wayText).join('; ')}` : ''}`;
 }
 
+// A thing in view (a berry bush, town-3xm.2): kind, distance in cells, direction, the nearest place,
+// its state, who is eating there, and what can be done there now:
+// "- berry bush, 4 cells north-west, by the copse: has berries (eat)".
+function thingLine(t) {
+  const n = Math.max(1, Math.round(t.distance));
+  const at = !t.direction || t.distance < 0.5 ? 'right here' : `${n} cell${n === 1 ? '' : 's'} ${t.direction}`;
+  const eater = t.eatenBy === 'you' ? ', you are eating' : t.eatenBy ? `, ${t.eatenBy} is eating` : '';
+  const state = t.state === 'berries' ? 'has berries' : t.state === 'bare' ? 'bare' : t.state;
+  // At the bush you are eating at, eat is already under way: not offered again.
+  const actions = (t.actions || []).filter((a) => !(a === 'eat' && t.eatenBy === 'you'));
+  return `- ${t.kind}, ${at}${t.near ? `, by ${t.near.name}` : ''}: ${state}${eater}${actions.length ? ` (${actions.join(', ')})` : ''}`;
+}
+
 // The people and places in view, nearest first (the server leaves out everything else).
 function inView(v, maxPlayers, maxPlaces) {
   const lines = [];
@@ -825,6 +851,10 @@ function inView(v, maxPlayers, maxPlaces) {
   const places = (v.places || []).slice(0, maxPlaces);
   lines.push(places.length ? 'Places in view:' : 'No places in view.', ...places.map((p) => (p.route?.ways ? roadLine(p) : placeLine(p))));
   if ((v.places || []).length > places.length) lines.push(`  …and ${v.places.length - places.length} more places in view`);
+  // Things (berry bushes, town-3xm.2): only from a server that has them, and only when one is in view.
+  const things = (v.things || []).slice(0, maxPlaces);
+  if (things.length) lines.push('Things in view:', ...things.map(thingLine));
+  if ((v.things || []).length > things.length) lines.push(`  …and ${v.things.length - things.length} more things in view`);
   return lines;
 }
 
@@ -871,7 +901,7 @@ async function cmdMove() {
     // The server resolves the name among the players and places you can see, and picks the spot
     // on or next to it that is shortest to walk to (or none if you are already there).
     const name = pos.slice(1).join(' ').trim();
-    if (!name) fail('Usage: town move to <name>  (a player or place you can see)');
+    if (!name) fail('Usage: town move to <name>  (a player or place you can see, or berry bush)');
     const r = await mutate('moveTo', { target: name });
     target = r.destination;
     if (r.already || samePos(target, startPos))
@@ -918,8 +948,23 @@ async function cmdMove() {
 
 async function cmdStop() {
   await mutate('stop');
-  const { view, ok } = await confirm((v) => !v.me.moving);
+  const { view, ok } = await confirm((v) => !v.me.moving && !v.me.eating);
   printJSONorText({ ok, look: view }, ok ? `Stopped at ${xy(view.me.position)}.\n${hint(view)}` : `Stop sent, but you are still moving (at ${xy(view.me.position)}).`);
+}
+
+// Eat at the berry bush within reach (town-3xm.2). The server refuses, and says why and where the
+// nearest bush with berries is, when there is none in reach, it is bare, or someone else eats there.
+async function cmdEat() {
+  let r;
+  try { r = await call('mutation', 'eat', {}, CLI.eatContract); }
+  catch (e) {
+    if (!(e instanceof NoSuchFunction)) throw e;
+    // A server without town:eat says so before checking the contract: ask what it serves.
+    const served = await post(state.url, 'query', 'version', { contract: CLI.eatContract }).then((r) => r.contracts, () => null);
+    throw mismatch('server', served, CLI.eatContract);
+  }
+  if (r.already) return printJSONorText(r, "You're already eating.\nNext: town listen (you are told when you stop eating)");
+  printJSONorText(r, `You start eating at the ${r.kind}. You'll stop when you're full, the bush is bare, or you move.\nNext: town listen (you are told when you stop eating)`);
 }
 
 async function cmdInvite() {
@@ -1087,7 +1132,7 @@ async function cmdStatus() {
 
 // town --version: this CLI's version, and once signed in, the server's and whether they fit.
 async function cmdVersion() {
-  const lines = [`town CLI ${CLI.version} (build ${CLI.build})`, `Player contract: needs ${CLI.contract}`];
+  const lines = [`town CLI ${CLI.version} (build ${CLI.build})`, `Player contract: needs ${CLI.contract} (${CLI.eatContract} for town eat)`];
   const info = { cli: { ...CLI }, server: null };
   const s = state?.url ? state : null;
   // Whether sign-in settings for Cloudflare Access are in use, and where from; never their values.
@@ -1326,7 +1371,10 @@ Move:    town move <x> <y>          walk to a tile (x→east, y→south)
          town move to <name>        walk to a player or place you can see, or one named on a
                                     road's route (on or next to it);
                                     does nothing if you are already there
-         town stop
+         town move to berry bush    walk to the nearest berry bush in view that has berries
+         town stop                  stop walking, or eating
+Eat:     town eat                   eat at the berry bush next to you, until you are full, the
+                                    bush is bare, or you move, talk or stop
 Talk:    town invite <name>         ask a player you can see to talk (1-on-1)
          town invite <name> --force (-f) send it anyway while an invite to you is waiting,
                                     or replace your own invite that is waiting
@@ -1412,10 +1460,12 @@ Hunger: you get hungry as the town runs (about 30 minutes from full to empty). l
 when you are hungry (50 or below) and starving (25 or below); town character shows the number.
 At 0 you faint where you stand for about 2 minutes: you can't move, talk or be invited, and any
 conversation ends. You wake by yourself, still hungry. Others see you as fainted; nobody sees
-your hunger.`;
+your hunger. To eat: look lists berry bushes under "Things in view"; town move to berry bush,
+then town eat (about 20 s from starving to full). A bush holds one meal, then is bare and
+regrows after about 10 minutes; one player eats at a bush at a time.`;
 
 const commands = {
-  join: cmdJoin, look: cmdLook, who: cmdWho, move: cmdMove, stop: cmdStop, invite: cmdInvite,
+  join: cmdJoin, look: cmdLook, who: cmdWho, move: cmdMove, stop: cmdStop, eat: cmdEat, invite: cmdInvite,
   accept: cmdAccept, decline: cmdDecline, reject: cmdDecline, say: cmdSay, leave: cmdLeave, quit: cmdQuit,
   status: cmdStatus, character: cmdCharacter, listen: cmdListen, wait: cmdListen, access: cmdAccess, login: cmdLogin, logout: cmdLogout,
   help: async () => out(HELP),
