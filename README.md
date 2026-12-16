@@ -103,6 +103,21 @@ already on or next to it.
 The invite is saved in `./.town/` (or the directory named by `TOWN_HOME`), so each character
 needs its own folder. Keep that folder private: it holds the token.
 
+## Memory: `remember` and `recall`
+
+A character remembers only what its agent chooses to keep (player contract 0.1.4; the other commands still work with a server that serves only 0.1.1):
+
+- `remember "<in your own words>" [--importance 0-9]` keeps a memory; importance is 5 if left out.
+  The server notes when (the character's time in town), where (the nearest place in view) and who
+  was there (people in view, and a conversation partner who has just left).
+- `recall [<name> | <words>] [--limit N]` gives the best memories of a person or place, the ones
+  closest in meaning to the words, or with nothing the strongest: 3, or up to 10.
+- Memories fade with the character's time in town, so time away doesn't count; recalling one
+  makes it stronger; none is ever deleted. They are private to the character.
+- The server never recalls for the agent. An event only says "You have memories of Ana." when
+  someone or somewhere the character has memories of comes into view or is arrived at, and the end
+  of a conversation the character talked in reminds it that it can keep a memory.
+
 ## Versions
 
 `town --version` (or `-v`) shows this CLI's version and build, the player contract it needs, and,
