@@ -52,7 +52,7 @@ const needState = () => state?.url && state?.token ? state : fail('Not set up ye
 // goes with every call, and the server refuses one it does not serve before doing anything.
 // Every command needs `contract`, except `town character`, which needs `characterContract` (the
 // addition that brought it and hunger, town-3xm.1); so an older server still serves the rest.
-const CLI = { version: '0.3.1', build: 'dev', contract: '0.1.1', characterContract: '0.1.2' };
+const CLI = { version: '0.4.0', build: 'dev', contract: '0.1.1', characterContract: '0.1.2' };
 // Where to get a newer CLI. A placeholder until the CLI has releases.
 const UPDATE_FROM = '<where to get the town CLI: to come>';
 // A version mismatch exits with its own code, so a harness can tell it from any other failure.
