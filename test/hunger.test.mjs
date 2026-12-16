@@ -21,7 +21,8 @@ test('town character shows the character; listen tells hunger, fainting and waki
   const server = http.createServer(async (req, res) => {
     let body = '';
     for await (const c of req) body += c;
-    const { path: fn, args } = JSON.parse(body);
+    const { args } = JSON.parse(body);
+    const fn = `town:${req.url.split('/api/run/town/')[1]}`;
     contracts[fn] = args.contract;
     const value = {
       'town:character': {
@@ -34,7 +35,11 @@ test('town character shows the character; listen tells hunger, fainting and waki
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'town-hunger-'));
-  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({ url: `http://127.0.0.1:${server.address().port}`, token: 'tok_test' }));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({
+    url, signIn: url, accessToken: 'tat_test', refreshToken: `trt_${'0'.repeat(64)}`, accessExpires: Date.now() + 3600_000,
+    character: 'Tess', owner: 'tess@example.com',
+  }));
   const town = (...args) => new Promise((resolve) => execFile(process.execPath, [fileURLToPath(new URL('../town.mjs', import.meta.url)), ...args],
     { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TZ: 'UTC' } }, (e, out) => resolve(out)));
 
@@ -46,8 +51,8 @@ test('town character shows the character; listen tells hunger, fainting and waki
     'Tess', 'Started: 14 December 2026 (first joined the town)', 'Description: A tester', 'Time in town: 2 h 15 min',
     'Hunger: 0/100, fainted; wakes in about 95 s', '',
   ].join('\n'));
-  // town character needs contract 0.1.2; everything else still needs 0.1.1, so older servers serve it.
-  assert.deepEqual([contracts['town:character'], contracts['town:listen']], ['0.1.2', '0.1.1']);
+  // Every command needs the same contract since sign-in (0.2.0, town-3e9).
+  assert.deepEqual([contracts['town:character'], contracts['town:listen']], ['0.2.0', '0.2.0']);
   assert.deepEqual(listened.split('\n').slice(0, 5).map((l) => l.replace(/^#\d+ \[[\d:]+\] /, '')), [
     'You are hungry.', 'You are starving.', 'Rosa fainted from hunger; the conversation ended.',
     'You have fainted from hunger; you wake in about 120 s.', 'You woke up.',

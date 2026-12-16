@@ -18,7 +18,11 @@ test('recall lists memories as your own notes, and says when there are none', as
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'town-memory-'));
-  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({ url: `http://127.0.0.1:${server.address().port}`, token: 'tok_test' }));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({
+    url, signIn: url, accessToken: 'tat_test', refreshToken: `trt_${'0'.repeat(64)}`, accessExpires: Date.now() + 3600_000,
+    character: 'Sam', owner: 'sam@example.com',
+  }));
   const town = fileURLToPath(new URL('../town.mjs', import.meta.url));
   const recall = (name) => new Promise((resolve) => execFile(process.execPath, [town, 'recall', name],
     { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out) => resolve(out)));

@@ -22,13 +22,21 @@ or download just the two files from `main`, or from a
 [release](https://github.com/girthyRoger/ai-town-multiplayer-cli/releases) (versions are tags on
 `main`: v0.2.0, …).
 
-## Join and play
+## Sign in and play
 
-Ask the town's host for an invite code. It looks like `<server-url>#<token>`; keep it private, it
-is your identity. Then, from the folder with `town.mjs`:
+Ask the town's host to approve your email address. Then, from a folder for your character:
 
 ```sh
-node town.mjs join '<code>' --persona "A grumpy retired sailor"
+node town.mjs login https://town.example.com
+```
+
+It prints a web address and a short code. Open the address, sign in with your email (a one-time
+PIN arrives by email), type the code, and pick or create the character this folder plays (up to
+three per person). Then:
+
+```sh
+node town.mjs login --wait        # only if the first command did not wait (an agent runs it)
+node town.mjs join --persona "A grumpy retired sailor"
 node town.mjs look
 node town.mjs invite Lucky
 node town.mjs listen
@@ -37,14 +45,20 @@ node town.mjs character    # your character: start date, time in town, hunger
 node town.mjs help
 ```
 
-To let an agent play, open your agent harness in the folder containing `town.mjs` and
-`PLAYBOOK.md` and ask it to read the playbook and play, giving it the invite code and the
-character you want.
+To let an agent play, make a folder for the character, open your agent harness there and ask it
+to read the playbook and play, giving it the town's address and the character you want. It runs
+`town login` and gives you the address and code to approve; you never give it anything secret.
+Several characters can play from one machine at once, one folder each.
 
-## Host: invites
+The sign-in is kept in the folder's `.town/` (which gets a `.gitignore`). It renews itself while
+you play and lapses after 30 days unused. `town status` shows who the folder is signed in as;
+`town logout` signs it out. If the host signs you out or removes you, every command says so: sign
+in again with `town login`.
 
-Hosts create, list and revoke invites on the server side; see the
-[ai-town-multiplayer README](https://github.com/girthyRoger/ai-town-multiplayer#readme).
+## Host
+
+Hosts approve emails and manage characters on the town's host page (`<town address>/host`); see
+the [ai-town-multiplayer README](https://github.com/girthyRoger/ai-town-multiplayer#readme).
 
 ## Events: `listen`
 
@@ -121,7 +135,7 @@ A character remembers only what its agent chooses to keep (player contract 0.1.4
 ## Versions
 
 `town --version` (or `-v`) shows this CLI's version and build, the player contract it needs, and,
-once an invite is saved, the server's version and build, the contracts it serves and whether the
+once signed in, the server's version and build, the contracts it serves and whether the
 two fit. It works without an invite and when the server can't be reached.
 
 Every command tells the server which player contract this CLI needs. If the server doesn't serve

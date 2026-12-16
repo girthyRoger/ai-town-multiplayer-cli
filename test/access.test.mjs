@@ -39,9 +39,9 @@ async function standIn({ guard = null, refuse = 'redirect' } = {}) {
       res.writeHead(302, { location: `/cdn-cgi/access/login/town?redirect_url=${encodeURIComponent(req.url)}` });
       return res.end();
     }
-    const fn = JSON.parse(body).path;
+    const fn = `town:${req.url.split('/api/run/town/')[1]}`;
     let value = null;
-    if (fn === 'town:version') value = { server: { version: '0.1.0', build: 'test' }, contracts: ['0.1.1'], compatible: true };
+    if (fn === 'town:version') value = { server: { version: '0.4.0', build: 'test' }, contracts: ['0.2.0'], compatible: true };
     if (fn === 'town:join') joined = true;
     if (fn === 'town:look') value = joined
       ? { me: { inWorld: true, name: 'Tess', position: { x: 3, y: 4 } }, map: { width: 64, height: 48 }, players: [] }
@@ -53,6 +53,17 @@ async function standIn({ guard = null, refuse = 'redirect' } = {}) {
   servers.push(server);
   const { port } = server.address();
   return { url: `http://127.0.0.1:${port}`, port, seen };
+}
+
+// A character folder already signed in to `url` (town login is tested in login.test.mjs).
+function signedIn(home, url) {
+  fs.mkdirSync(home, { recursive: true });
+  const far = Date.now() + 3600_000;
+  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({
+    url, signIn: url, character: 'Tess', owner: 'tess@example.com',
+    accessToken: `tat_${'a'.repeat(64)}`, refreshToken: `trt_${'b'.repeat(64)}`, accessExpires: far,
+  }));
+  return home;
 }
 
 // A player's machine: one user-wide config folder, and a folder per character.
@@ -83,7 +94,7 @@ test('without sign-in settings nothing changes, and a server behind Access says 
   const m = machine();
   const open = await standIn();
   const a = m.character();
-  assert.equal((await m.town(a, ['join', `${open.url}#tok_a`])).code, 0);
+  assert.equal((await m.town(signedIn(a, `${open.url}`), ['join'])).code, 0);
   const v = await m.town(a, ['--version']);
   assert.equal(v.code, 0);
   assert.match(v.stdout, /Sign-in \(Cloudflare Access\): none/);
@@ -91,7 +102,7 @@ test('without sign-in settings nothing changes, and a server behind Access says 
   assert.ok(open.seen.every((h) => h.id === null && h.secret === null), 'no sign-in headers without settings');
 
   const guarded = await standIn({ guard: { id: ID, secret: SECRET } });
-  const j = await m.town(m.character(), ['join', `${guarded.url}#tok_b`]);
+  const j = await m.town(signedIn(m.character(), `${guarded.url}`), ['join']);
   assert.equal(j.code, 1);
   assert.match(j.stderr, /is behind Cloudflare Access/);
   assert.ok(j.stderr.includes(`town access set ${guarded.url}`));
@@ -105,7 +116,7 @@ test('saved settings get every call through, join and --version included, and go
   assert.equal(set.code, 0, set.stderr);
 
   const a = m.character();
-  const j = await m.town(a, ['join', `${guarded.url}#tok_a`, '--persona', 'A tester']);
+  const j = await m.town(signedIn(a, `${guarded.url}`), ['join', '--persona', 'A tester']);
   assert.equal(j.code, 0, j.stderr);
   assert.match(j.stdout, /Joined as Tess/);
   const v = await m.town(a, ['--version']);
@@ -116,7 +127,7 @@ test('saved settings get every call through, join and --version included, and go
 
   // The same server under another address is another server: the saved settings don't go there.
   const before = guarded.seen.length;
-  const other = await m.town(m.character(), ['join', `http://localhost:${guarded.port}#tok_b`]);
+  const other = await m.town(signedIn(m.character(), `http://localhost:${guarded.port}`), ['join']);
   assert.equal(other.code, 1);
   assert.match(other.stderr, /is behind Cloudflare Access/);
   assert.ok(guarded.seen.slice(before).every((h) => h.id === null && h.secret === null), 'nothing sent to another address');
@@ -128,7 +139,7 @@ test('environment variables override saved settings and go to whatever server th
   const guarded = await standIn({ guard: { id: env.TOWN_ACCESS_CLIENT_ID, secret: env.TOWN_ACCESS_CLIENT_SECRET } });
   await m.town(m.character(), ['access', 'set', guarded.url], { input: `${ID}\n${SECRET}\n` });
   const a = m.character();
-  assert.equal((await m.town(a, ['join', `${guarded.url}#tok_a`], { env })).code, 0);
+  assert.equal((await m.town(signedIn(a, `${guarded.url}`), ['join'], { env })).code, 0);
   const v = await m.town(a, ['--version'], { env });
   assert.match(v.stdout, /Sign-in \(Cloudflare Access\): from TOWN_ACCESS_CLIENT_ID \/ TOWN_ACCESS_CLIENT_SECRET/);
   assert.ok(guarded.seen.every((h) => h.id === env.TOWN_ACCESS_CLIENT_ID));
@@ -146,7 +157,7 @@ test('refused settings say so, the secret is never a flag, and it is never print
     const guarded = await standIn({ guard: { id: ID, secret: 'the-right-one' }, refuse });
     await m.town(m.character(), ['access', 'set', guarded.url], { input: `${ID}\n${SECRET}\n` });
     const a = m.character();
-    const j = await m.town(a, ['join', `${guarded.url}#tok_a`]);
+    const j = await m.town(signedIn(a, `${guarded.url}`), ['join']);
     assert.equal(j.code, 1);
     assert.match(j.stderr, /refused the sign-in settings saved for it/);
     await m.town(a, ['--version']);

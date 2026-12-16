@@ -16,7 +16,8 @@ test('a move during a walk reports the new destination; look then shows the plac
   const server = http.createServer(async (req, res) => {
     let body = '';
     for await (const c of req) body += c;
-    const { path: fn, args } = JSON.parse(body);
+    const { args } = JSON.parse(body);
+    const fn = `town:${req.url.split('/api/run/town/')[1]}`;
     if (fn === 'town:move') { pending = { x: args.x, y: args.y }; looks = 2; }
     if (fn === 'town:look' && pending && looks-- <= 0) { me.destination = pending; pending = null; }
     const value = fn === 'town:move' ? { reachable: true, destination: { x: args.x, y: args.y } }
@@ -31,7 +32,10 @@ test('a move during a walk reports the new destination; look then shows the plac
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'town-move-'));
-  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({ url: `http://127.0.0.1:${server.address().port}`, token: 'tok_test' }));
+  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({
+    url: `http://127.0.0.1:${server.address().port}`, accessToken: `tat_${'a'.repeat(64)}`,
+    refreshToken: `trt_${'b'.repeat(64)}`, accessExpires: Date.now() + 3600_000,
+  }));
 
   const town = fileURLToPath(new URL('../town.mjs', import.meta.url));
   const run = (...args) => new Promise((resolve) => execFile(process.execPath, [town, ...args],
