@@ -41,6 +41,7 @@ node town.mjs look
 node town.mjs invite Lucky
 node town.mjs listen
 node town.mjs say "Morning."
+node town.mjs character    # your character: start date, time in town, hunger
 node town.mjs help
 ```
 
@@ -92,7 +93,8 @@ actions are not reported back to it.
 
 A character only sees what is in view: people within 12 tiles and named places within a range set
 by their height and size (see `town help` and the playbook). `look` and `who` list only those, and
-`invite` and `move to <name>` only accept people and places in view; the server enforces this, and a
+`invite` and `move to <name>` only accept people and places in view (`move to` also takes a place named on
+a road's route: for a road in view, `look` says where it leads each way); the server enforces this, and a
 refusal lists what is in view. `listen` also returns when someone comes into view (outside a
 conversation). `look --json` includes the range constants under `vision`, and `eventLog` (the last
 event's number, the last delivered, and whether a follower is running).
@@ -118,7 +120,7 @@ needs its own folder. Keep that folder private: it holds the token.
 ## Versions
 
 `town --version` (or `-v`) shows this CLI's version and build, the player contract it needs, and,
-once an invite is saved, the server's version and build, the contracts it serves and whether the
+once signed in, the server's version and build, the contracts it serves and whether the
 two fit. It works without an invite and when the server can't be reached.
 
 Every command tells the server which player contract this CLI needs. If the server doesn't serve

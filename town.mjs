@@ -71,18 +71,18 @@ function needState() {
 // needs (the "Versions" section of docs/DESIGN.md in ai-town-multiplayer). Until 1.0 the contract
 // is 0.BREAKING.ADDITION. The contract
 // goes with every call, and the server refuses one it does not serve before doing anything.
-const CLI = { version: '0.3.0', build: 'dev', contract: '0.2.0' };
+const CLI = { version: '0.5.0', build: 'dev', contract: '0.2.0' };
 // Where to get a newer CLI. A placeholder until the CLI has releases.
 const UPDATE_FROM = '<where to get the town CLI: to come>';
 // A version mismatch exits with its own code, so a harness can tell it from any other failure.
 const EXIT_VERSION = 3;
 class VersionMismatch extends Error {}
-function mismatch(update, served) {
+function mismatch(update, served, needed = CLI.contract) {
   // `served` is null for a server from before versions.
   const s = served?.length ? `it serves ${served.join(', ')}` : 'the server is from before versions';
   return new VersionMismatch(update === 'cli'
-    ? `This town's server no longer serves the player contract this CLI uses (this CLI needs ${CLI.contract}; ${s}). Update the town CLI: ${UPDATE_FROM}`
-    : `This CLI needs player contract ${CLI.contract}, which this town's server does not serve yet (${s}). Ask the host to update the server.`);
+    ? `This town's server no longer serves the player contract this CLI uses (this CLI needs ${needed}; ${s}). Update the town CLI: ${UPDATE_FROM}`
+    : `This CLI needs player contract ${needed}, which this town's server does not serve yet (${s}). Ask the host to update the server.`);
 }
 
 // ---------- sign-in for a server behind Cloudflare Access (town-0da.7) ----------
@@ -215,14 +215,14 @@ async function post(url, kind, fn, args, token) {
   if (body.status === 'success') return body.value;
   if (res.status >= 500 && body.status !== 'error') throw new NetErr(`server error HTTP ${res.status}`);
   // The server refused this CLI's contract (structured, so it is never confused with other errors).
-  if (body.errorData?.code === 'CONTRACT_UNSUPPORTED') throw mismatch(body.errorData.update, body.errorData.served);
+  if (body.errorData?.code === 'CONTRACT_UNSUPPORTED') throw mismatch(body.errorData.update, body.errorData.served, args.contract);
   if (body.errorData?.code === 'SIGNIN_EXPIRED') throw new SigninExpired();
   if (body.errorData?.code === 'SIGNED_OUT') throw signedOut();
   // Checked on the whole message, which is never shown as is: Convex puts these on its second line,
   // after "Server Error", and an argument error repeats the arguments, token included.
   const whole = String(body.errorMessage || '');
   // A server from before versions does not know the `contract` argument.
-  if (/extra field `contract`/.test(whole)) throw mismatch('server', null);
+  if (/extra field `contract`/.test(whole)) throw mismatch('server', null, args.contract);
   if (/Could not find (public )?function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
   let msg = typeof body.errorData === 'string' ? body.errorData
     : typeof body.errorData?.message === 'string' ? body.errorData.message
@@ -477,10 +477,15 @@ function movementOf(p) {
   if (!m || m.kind !== 'walking') return 'standing';
   return `walking ${m.heading}${{ towards: ', towards you', away: ', moving away', past: ', passing by' }[m.relative] || ''}`;
 }
+// What a person in view is doing; one who has fainted from hunger (town-3xm.1) does nothing else.
+const doingOf = (p) => (p.fainted ? 'fainted from hunger' : `${statusOf(p)}, ${movementOf(p)}`);
 const playerLine = (p, n = 60) =>
-  `- ${p.name}${p.controlledBy === 'player' ? ' [human player]' : ''} — ${where(p)} ${xy(p.position)}, ${statusOf(p)}, ${movementOf(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
+  `- ${p.name}${p.controlledBy === 'player' ? ' [human player]' : ''} — ${where(p)} ${xy(p.position)}, ${doingOf(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
 const placeLine = (p, n = 80) =>
-  `- ${p.name} (${p.kind}) — ${p.distance < 0.5 ? 'you are here' : where(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
+  `- ${p.name} (${p.kind}) — ${placeWhere(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
+// A place's distance is to its nearest cell (rounded to 0.01). On it: here; on one of its 8
+// neighbouring cells (1 or 1.41 away): next to it, which is where `move to` stops (town-0da.10).
+const placeWhere = (p) => (p.distance < 0.5 ? 'you are here' : p.distance <= 1.5 ? 'you are next to it' : where(p));
 // Pending invites are kept apart from conversations: several invites can wait for my answer, and
 // my own invite can wait for an answer; `conversation` is only mine when I am in it (accepted or
 // talking) or it is my own invite. (The fallbacks read an older server's single `conversation`.)
@@ -517,6 +522,7 @@ const replyWindow = (c) => `You can still reply until you leave, for up to ${c.p
 const leftLines = (v) => (v.left || []).map((l) => `You left the conversation with ${l.with.name}; they can still reply for up to ${l.secondsLeft}s.`);
 function hint(v) {
   if (!v.me.inWorld) return 'Next: town join';
+  if (v.me.fainted) return 'Next: town listen (you are told when you wake) | town character';
   const c = activeConvo(v);
   if (c?.state === 'talking' && c.partnerLeft) return 'Next: town leave -m "<goodbye>" | town leave';
   if (c?.state === 'talking') {
@@ -542,7 +548,7 @@ function endingSummary(e) {
   const w = e.with.name;
   const what = e.reached === 'invited' ? (e.role === 'inviter' ? `your invite to ${w}` : `${w}'s invite`) : `conversation with ${w}`;
   const who = e.by === 'you' ? 'you' : w;
-  const why = { declined: `declined by ${who}`, withdrawn: 'withdrawn', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
+  const why = { declined: `declined by ${who}`, withdrawn: 'withdrawn', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
   return `${what}, ${e.numMessages} message${e.numMessages === 1 ? '' : 's'}${why ? `, ${why}` : ''}`;
 }
 const oneLineStatus = (v) => !v.me.inWorld ? 'You are not in the world.'
@@ -577,6 +583,11 @@ function endingText(e) {
       const who = e.by === 'you' ? 'You are' : `${w} is`;
       return e.role === 'inviter' ? `${who} now in a conversation, so your invite to ${w} was closed.` : `${who} now in a conversation, so ${w}'s invite to you was closed.`;
     }
+    // One of the two fainted from hunger (town-3xm.1).
+    case 'fainted':
+      if (e.by === 'you') return e.reached === 'invited' ? `You fainted, so the invite ${e.role === 'inviter' ? `to ${w}` : `from ${w}`} was closed.` : `You fainted, so the conversation with ${w} ended.`;
+      if (e.reached === 'invited') return e.role === 'inviter' ? `${w} fainted from hunger, so your invite to ${w} was closed.` : `${w} fainted from hunger, so ${w}'s invite to you was closed.`;
+      return `${w} fainted from hunger; the conversation ended.`;
     default: return `The conversation with ${w} ended.`;
   }
 }
@@ -591,7 +602,7 @@ function eventText(e) {
     case 'partnerLeft': return e.secondsLeft > 0 ? `${w} left the conversation. You can still reply until you leave, for up to ${e.secondsLeft}s.` : `${w} left the conversation.`;
     case 'ended': return endingText(e);
     case 'removed': return 'You are no longer in the world (removed for inactivity). Run: town join';
-    case 'inView': return `${w} came into view, ${where(e)} (${statusOf(e)}, ${movementOf(e)}).`;
+    case 'inView': return `${w} came into view, ${where(e)} (${doingOf(e)}).`;
     case 'outOfView': return `${w} went out of view.`;
     case 'arrived': {
       // Named after where `move to` was walking (town-03d).
@@ -599,6 +610,9 @@ function eventText(e) {
       return arrivalText(t && samePos(t, e.destination) ? t : e.destination, e.position);
     }
     case 'stopped': return stoppedText(e.position, e.destination, e.reason);
+    case 'hunger': return e.state === 'starving' ? 'You are starving.' : 'You are hungry.';
+    case 'fainted': return `You have fainted from hunger; you wake in about ${e.wakesIn} s.`;
+    case 'woke': return 'You woke up.';
     default: return `Something happened (${e.kind}).`;
   }
 }
@@ -715,6 +729,7 @@ async function cmdLook() {
   if (!v.me.inWorld) lines.push(`You (${v.me.name}) are not in the world. Run: town join`);
   else {
     lines.push(`You are ${v.me.name} at ${xy(v.me.position)}${v.me.moving ? `, walking to ${xy(v.me.destination)}` : ''}. Map ${v.map.width}x${v.map.height} (x→east, y→south).`);
+    if (v.me.fainted) lines.push("You have fainted from hunger and can't act until you wake (town character says when).");
     lines.push(convoLine(v), ...leftLines(v));
     const c = v.conversation;
     if (c?.messages.length) {
@@ -730,6 +745,20 @@ async function cmdLook() {
   printJSONorText(v, lines.join('\n'));
 }
 
+// A road in view with its route (town-db9): where it leads each way from the point on it nearest
+// you (or from where you stand on it), past the named places in order, to its end. An older server
+// sends no route, and the road is an ordinary place line.
+function wayText(w) {
+  const end = w.to ? w.to.name : w.edge ? `the ${w.edge} edge of the map` : 'its end';
+  const past = w.past?.length ? `past ${nameList(w.past.map((x) => x.name))} ` : '';
+  return `${w.direction ? `${w.direction} ` : ''}${past}to ${end} (${w.length} tile${w.length === 1 ? '' : 's'})`;
+}
+function roadLine(p) {
+  const r = p.route;
+  const at = r.onRoad ? 'you are on it' : `${where(p)} ${xy(r.from)}`;
+  return `- ${p.name} (${p.kind}) — ${at}${r.ways.length ? `: runs ${r.ways.map(wayText).join('; ')}` : ''}`;
+}
+
 // The people and places in view, nearest first (the server leaves out everything else).
 function inView(v, maxPlayers, maxPlaces) {
   const lines = [];
@@ -737,7 +766,7 @@ function inView(v, maxPlayers, maxPlaces) {
   lines.push(people.length ? 'People in view:' : 'Nobody in view.', ...people.map((p) => playerLine(p)));
   if (v.players.length > people.length) lines.push(`  …and ${v.players.length - people.length} more in view (town who)`);
   const places = (v.places || []).slice(0, maxPlaces);
-  lines.push(places.length ? 'Places in view:' : 'No places in view.', ...places.map((p) => placeLine(p)));
+  lines.push(places.length ? 'Places in view:' : 'No places in view.', ...places.map((p) => (p.route?.ways ? roadLine(p) : placeLine(p))));
   if ((v.places || []).length > places.length) lines.push(`  …and ${v.places.length - places.length} more places in view`);
   return lines;
 }
@@ -748,6 +777,29 @@ async function cmdWho() {
   printJSONorText(v.players, v.players.length
     ? `${v.players.length} player(s) in view:\n` + v.players.map((p) => playerLine(p, 200)).join('\n') + '\n' + hint(v)
     : `Nobody in view.\n${hint(v)}`);
+}
+
+// `town character`: the player's own character, which only they are told (town-3xm.1): name, when
+// it first joined, description, time in the town over all visits, then its inner states (for now
+// hunger). Needs contract 0.1.2; an older server gets "ask the host to update the server".
+function duration(ms) {
+  const min = Math.floor(ms / 60000), h = Math.floor(min / 60), d = Math.floor(h / 24);
+  if (min < 1) return 'less than a minute';
+  if (h < 1) return `${min} min`;
+  if (d < 1) return `${h} h ${min % 60} min`;
+  return `${d} d ${h % 24} h`;
+}
+async function cmdCharacter() {
+  const c = await call('query', 'character');
+  const h = c.hunger;
+  printJSONorText(c, [
+    c.name,
+    `Started: ${new Date(c.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} (first joined the town)`,
+    `Description: ${c.description}`,
+    `Time in town: ${duration(c.timeInTown)}`,
+    `Hunger: ${h.value}/100, ${h.state}${h.state === 'fainted' && h.wakesIn != null ? `; wakes in about ${h.wakesIn} s` : ''}`,
+    ...(c.inWorld ? [] : ['You are not in the town now; this is how you left it. Run: town join']),
+  ].join('\n'));
 }
 
 async function cmdMove() {
@@ -975,7 +1027,7 @@ async function cmdStatus() {
   printJSONorText({ configured: true, signedIn: true, stateFile, url: s.url, character: s.character, owner: s.owner, lapses, reachable: !!v, error: err, inWorld: v?.me.inWorld ?? null }, lines.join('\n'));
 }
 
-// town --version: this CLI's version, and with an invite saved, the server's and whether they fit.
+// town --version: this CLI's version, and once signed in, the server's and whether they fit.
 async function cmdVersion() {
   const lines = [`town CLI ${CLI.version} (build ${CLI.build})`, `Player contract: needs ${CLI.contract}`];
   const info = { cli: { ...CLI }, server: null };
@@ -1208,9 +1260,13 @@ Join:    town join [--persona "..."] [--character f1..f8]
                                     after leaving or being removed)
 Look:    town look                  where you are, your conversation, the people and places in view
          town who                   the people in view, with their full descriptions
+         town character             your own character: name, when it first joined, description,
+                                    time in town, and how you are (hunger: fine / hungry / starving
+                                    / fainted). Only you are told this; look never shows it.
          town status                setup check (signed in as? server reachable? in world?)
 Move:    town move <x> <y>          walk to a tile (x→east, y→south)
-         town move to <name>        walk to a player or place you can see (on or next to it);
+         town move to <name>        walk to a player or place you can see, or one named on a
+                                    road's route (on or next to it);
                                     does nothing if you are already there
          town stop
 Talk:    town invite <name>         ask a player you can see to talk (1-on-1)
@@ -1275,17 +1331,24 @@ When your partner leaves, you see it, and anything you send reaches them until y
 What you can see: people within 12 tiles, and places within a range that grows with their
 height and size (a tall windmill or a big forest from far off, a small flat patch only up close).
 Your conversation partner is always in view. Anyone or anything else is not shown at all, and can't
-be invited or walked to by name; a refusal lists what is in view. If nobody is in view, head for a
+be invited or walked to by name (except a place named on a road's route: look shows, for a road in
+view, where it leads each way); a refusal lists what is in view. If nobody is in view, head for a
 place you can see, or pick a tile with "town move <x> <y>", and listen: it tells you when someone
 comes into view.
 A person in view shows what they are doing (free, invited, walking over, talking) and whether they
 stand or walk, e.g. "walking north-east, towards you". Who someone talks with is "someone" if that
-person is out of your view.`;
+person is out of your view.
+
+Hunger: you get hungry as the town runs (about 30 minutes from full to empty). listen tells you
+when you are hungry (50 or below) and starving (25 or below); town character shows the number.
+At 0 you faint where you stand for about 2 minutes: you can't move, talk or be invited, and any
+conversation ends. You wake by yourself, still hungry. Others see you as fainted; nobody sees
+your hunger.`;
 
 const commands = {
   join: cmdJoin, look: cmdLook, who: cmdWho, move: cmdMove, stop: cmdStop, invite: cmdInvite,
   accept: cmdAccept, decline: cmdDecline, reject: cmdDecline, say: cmdSay, leave: cmdLeave, quit: cmdQuit,
-  status: cmdStatus, listen: cmdListen, wait: cmdListen, access: cmdAccess, login: cmdLogin, logout: cmdLogout,
+  status: cmdStatus, character: cmdCharacter, listen: cmdListen, wait: cmdListen, access: cmdAccess, login: cmdLogin, logout: cmdLogout,
   help: async () => out(HELP),
 };
 

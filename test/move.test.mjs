@@ -8,7 +8,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-test('a move during a walk reports the new destination', async () => {
+test('a move during a walk reports the new destination; look then shows the places around', async () => {
   // A stand-in server: the player is walking to (27, 12); like the real server, it shows a new
   // destination only a moment (two looks) after the move.
   const me = { inWorld: true, position: { x: 20, y: 10 }, moving: true, destination: { x: 27, y: 12 } };
@@ -21,7 +21,13 @@ test('a move during a walk reports the new destination', async () => {
     if (fn === 'town:move') { pending = { x: args.x, y: args.y }; looks = 2; }
     if (fn === 'town:look' && pending && looks-- <= 0) { me.destination = pending; pending = null; }
     const value = fn === 'town:move' ? { reachable: true, destination: { x: args.x, y: args.y } }
-      : { me, map: { width: 64, height: 48 }, players: [], conversation: null };
+      : { me, map: { width: 64, height: 48 }, players: [], conversation: null, places: [
+        { name: 'the south road', kind: 'dirt path', distance: 0 },
+        { name: 'the oak grove', kind: 'grove', distance: 1.41, direction: 'north-east' },
+        { name: 'the pond', kind: 'open water', distance: 2, direction: 'west' },
+        { name: 'the north road', kind: 'dirt path', distance: 3, direction: 'east', route: { onRoad: false, from: { x: 35, y: 12 }, ways: [
+          { direction: 'south', length: 13, past: ['the copse', 'the meadow', 'the west windmill'].map((name) => ({ id: name, name })), to: { id: 'x', name: 'the crossroads' } },
+          { direction: 'north', length: 15, past: [{ id: 'c', name: 'the copse' }], to: null, edge: 'north' }] } }] };
     res.end(JSON.stringify({ status: 'success', value }));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -32,8 +38,16 @@ test('a move during a walk reports the new destination', async () => {
   }));
 
   const town = fileURLToPath(new URL('../town.mjs', import.meta.url));
-  const stdout = await new Promise((resolve) => execFile(process.execPath, [town, 'move', '30', '16'],
+  const run = (...args) => new Promise((resolve) => execFile(process.execPath, [town, ...args],
     { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out) => resolve(out)));
+  const stdout = await run('move', '30', '16');
+  const looked = await run('look');
   server.close();
   assert.match(stdout, /^Walking to \(30, 16\) from \(20, 10\)\./);
+  // A place on one of the 8 neighbouring cells is next to you, as move to counts it (town-0da.10);
+  // a road says where it leads each way (town-db9).
+  assert.ok(looked.includes([
+    '- the south road (dirt path) — you are here', '- the oak grove (grove) — you are next to it', '- the pond (open water) — 2 tiles west',
+    '- the north road (dirt path) — 3 tiles east (35, 12): runs south past the copse, the meadow and the west windmill to the crossroads (13 tiles); north past the copse to the north edge of the map (15 tiles)',
+  ].join('\n')), looked);
 });
