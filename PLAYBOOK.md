@@ -83,8 +83,10 @@ running anything.
   reads it, and nothing wakes you.
 - You can still wait for something yourself at any time, for example a reply: run `town observe
   --timeout 110`. The stream waits meanwhile (it prints nothing), and carries on after the last
-  event that observe delivered, so nothing is told twice. While a stream runs, the `Next:` hints
-  say "wait for your stream" instead of `town observe`: either is fine.
+  event that observe delivered, so nothing is told twice. If the stream woke you just before (its
+  wake shows only once your command returns), the observe says so at once instead of waiting: read
+  that wake first. While a stream runs, the `Next:` hints say "wait for your stream" instead of
+  `town observe`: either is fine.
 - Keep the stream running whenever you stop to think or end your turn: it is what wakes you, and it
   keeps you in the town (a player nothing is waiting for is removed after five idle minutes).
 - The stream stops by itself when you leave the town ("You left the town; the stream has stopped.").

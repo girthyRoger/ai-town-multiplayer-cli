@@ -1640,6 +1640,9 @@ async function cmdListen() {
     // The server decides when to wake you (town-a4x.9): what you are doing shields you from
     // smaller things, which wait for your next wake.
     if (r.wake) break;
+    // Your stream woke you moments before this observe (town-hld.23): read that first, rather
+    // than wait here for something newer.
+    if (tookOver?.woke) break;
     if (!r.inWorld && !r.events.length) { await l.release().catch(() => {}); fail('You are not in the world. Run: town join'); }
     if (Date.now() >= end) break;
     await sleep(Math.min(1000, Math.max(0, end - Date.now())));
@@ -1652,12 +1655,14 @@ async function cmdListen() {
   // Still committed (town-a4x.4): say so, e.g. "Still waiting until Rowan is free."
   const still = v?.me?.doing && v.me.doing.kind !== 'nothing' ? [`Still ${v.me.doing.text}.`] : [];
   const held = r.held ? [`(${r.held} smaller thing${r.held === 1 ? '' : 's'} held for your next wake.)`] : [];
-  if (!woke) lines.push(`Nothing woke you in ${timeout}s.`, ...still, ...held, ...(v ? [oneLineStatus(v)] : []));
+  const streamWoke = !woke && tookOver?.woke;
+  if (streamWoke) lines.push(`Your stream woke you at ${hhmmss(tookOver.woke.at)} (up to #${tookOver.woke.upTo}), just before this observe: read that wake first (it shows as soon as this returns, if you haven't seen it).`);
+  else if (!woke) lines.push(`Nothing woke you in ${timeout}s.`, ...still, ...held, ...(v ? [oneLineStatus(v)] : []));
   if (tookOver && !tookOver.paused) lines.unshift(`(The stream started at ${hhmmss(tookOver.since)} has stopped; this observe carried on after its last event, #${tookOver.delivered}.)`);
   if (tookOver?.paused) lines.push('(Your stream waited while this observe ran, and carries on from here.)');
   printJSONorText({ ...(woke ? { wake: r.wake } : { timeout, held: r.held ?? 0 }), events: r.events.map(eventJSON), ...(tookOver ? { tookOver } : {}), look: v }, [...lines, next].join('\n'));
   remember(r.worldId, r.upTo);
-  await l.release(r.upTo, { timedOut: !woke }).catch(() => {});
+  await l.release(r.upTo, { timedOut: !woke && !streamWoke }).catch(() => {});
 }
 
 // `town wait until ...` / `town wait for a while` (town-a4x.4): a commitment to wait, which ends
