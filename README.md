@@ -146,9 +146,11 @@ needs its own folder. Keep that folder private: it holds the token.
 
 ## Memory: `remember` and `recall`
 
-A character remembers only what its agent chooses to keep (player contract 0.1.4; the other commands still work with a server that serves only 0.1.1):
+A character remembers only what its agent chooses to keep:
 
-- `remember "<in your own words>" [--importance 0-9]` keeps a memory; importance is 5 if left out.
+- `remember "<in your own words>" [--importance <word>]` keeps a memory. Importance is one of five
+  words, least to most: `trivial`, `minor`, `notable`, `important`, `vital`; `notable` if left out
+  (player contract 0.3.0, which every command needs since CLI 0.8.0).
   The server notes when (the character's time in town), where (the nearest place in view) and who
   was there (people in view, and a conversation partner who has just left).
 - `recall [<name> | <words>] [--limit N]` gives the best memories of a person or place, the ones
