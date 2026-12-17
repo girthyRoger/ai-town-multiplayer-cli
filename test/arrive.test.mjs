@@ -24,7 +24,8 @@ test('arriving at a bush stripped on the way says it is bare and points to one w
     if (fn === 'listen' && !args.done) {
       const events = delivered ? [] : [{ seq: 6, at: Date.now(), kind: 'arrived', position: { x: 24, y: 41 }, destination: { x: 24, y: 41 }, wakes: true }];
       delivered = true;
-      value = { status: 'ok', events, upTo: 6, worldId: 'w1', inWorld: true, more: false };
+      // Observing on contract 0.4, events come in a wake (town-a4x.9).
+      value = { status: 'ok', events, upTo: 6, worldId: 'w1', inWorld: true, more: false, ...(events.length ? { wake: { reasons: ['activityEnded'], why: events, more: [], heard: [], talking: [] } } : {}) };
     }
     if (fn === 'look') value = { me, map: { width: 64, height: 48 }, players: [], conversation: null, places: [], things };
     res.end(JSON.stringify({ status: 'success', value }));

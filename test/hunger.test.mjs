@@ -31,7 +31,8 @@ test('town character shows the character; eat starts eating; listen tells hunger
         name: 'Tess', startedAt: Date.UTC(2026, 11, 14, 9), description: 'A tester', timeInTown: 135 * 60000, inWorld: true,
         hunger: { value: 0, state: 'fainted', wakesIn: 95 },
       },
-      'town:listen': { status: 'ok', events, inWorld: false, worldId: 'w', upTo: events.length },
+      // Observing on contract 0.4, events come in a wake (town-a4x.9).
+      'town:listen': { status: 'ok', events, inWorld: false, worldId: 'w', upTo: events.length, wake: { reasons: ['breakThrough'], why: events, more: [], heard: [], talking: [] } },
       'town:eat': { thingId: 'bush:3', kind: 'berry bush', already: false },
     }[fn] ?? null;
     res.end(JSON.stringify({ status: 'success', value }));
@@ -56,9 +57,9 @@ test('town character shows the character; eat starts eating; listen tells hunger
     'Hunger: 0/100, fainted; wakes in about 95 s', '',
   ].join('\n'));
   // Every command needs contract 0.3.0 (memory importance as words, town-w80.6), town eat included.
-  assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.3.0', '0.3.0', '0.3.0']);
+  assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.4.0', '0.4.0', '0.4.0']);
   assert.match(ate, /^You start eating at the berry bush\. You'll stop when you're full, the bush is bare, or you move\./);
-  assert.deepEqual(listened.split('\n').slice(0, 7).map((l) => l.replace(/^#\d+ \[[\d:]+\] /, '')), [
+  assert.deepEqual(listened.split('\n').filter((l) => /^\s+#\d+ /.test(l)).map((l) => l.trim().replace(/^#\d+ \[[\d:]+\] /, '')), [
     'You are hungry.', 'You are starving.', 'Rosa fainted from hunger; the conversation ended.',
     'You have fainted from hunger; you wake in about 120 s.', 'You woke up.',
     'The bush is bare; you stop eating (hunger: fine).', "You're full and stop eating.",

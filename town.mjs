@@ -74,8 +74,10 @@ function needState() {
 // in ai-town-multiplayer). Until 1.0 the contract is 0.BREAKING.ADDITION. The contract goes with
 // every call, and the server refuses one it does not serve before doing anything. The version is
 // the one in package.json too (test/update.test.mjs checks they agree).
-// Contract 0.3.0 gives memory importance as one of five words (town-w80.6); every command needs it.
-const CLI = { version: '0.7.1', build: 'dev', contract: '0.3.0' };
+// Contract 0.3.0 gives memory importance as one of five words (town-w80.6). Contract 0.4.0 (epic
+// town-a4x) tells needs as bands (fine, hungry, lonely...) with no numbers or timers, adds the
+// social need, and offers what can be done with each person and thing; every command needs it.
+const CLI = { version: '0.8.0', build: 'dev', contract: '0.4.0' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -487,6 +489,11 @@ function where(p) {
 // A person in view: the server gives their conversation state and role (inviter / invitee).
 function statusOf(p) {
   if (p.status === 'free') return 'free';
+  // In a group (town-a4x.8): everyone else in it that you can see, and how many more.
+  if (p.group && p.status === 'talking') {
+    const more = p.group.others ? [`${p.group.others} other${p.group.others === 1 ? '' : 's'}`] : [];
+    return `talking with ${nameList([...p.group.names, ...more])}`;
+  }
   const w = p.withName ? ` ${p.withName}` : '';
   if (p.status === 'invited') return p.role === 'inviter' ? `inviting${w}` : `invited by${w}`;
   // A state this CLI does not know (from a newer server): a general line, not the raw value.
@@ -499,8 +506,9 @@ function movementOf(p) {
 }
 // What a person in view is doing; one who has fainted from hunger (town-3xm.1) does nothing else.
 const doingOf = (p) => (p.fainted ? 'fainted from hunger' : `${statusOf(p)}, ${movementOf(p)}`);
+// What can be done with them now (town-a4x.3: people are smart objects too), e.g. "(invite)".
 const playerLine = (p, n = 60) =>
-  `- ${p.name}${p.controlledBy === 'player' ? ' [human player]' : ''} — ${where(p)} ${xy(p.position)}, ${doingOf(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
+  `- ${p.name}${p.controlledBy === 'player' ? ' [human player]' : ''} — ${where(p)} ${xy(p.position)}, ${doingOf(p)}${p.actions?.length ? ` (${p.actions.join(', ')})` : ''}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
 const placeLine = (p, n = 80) =>
   `- ${p.name} (${p.kind}) — ${placeWhere(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
 // A place's distance is to its nearest cell (rounded to 0.01). On it: here; on one of its 8
@@ -533,38 +541,54 @@ function convoLine(v) {
   const w = c.with.name;
   if (c.state === 'accepted') return c.role === 'inviter' ? `${w} accepted your invite; walking to each other.` : `You accepted ${w}'s invite; walking to each other.`;
   if (c.state === 'talking' && c.partnerLeft) return `${w} left the conversation. ${replyWindow(c)}`;
-  if (c.state === 'talking') return `Talking with ${w}.${c.typingName && c.typingName !== v.me.name ? ` (${c.typingName} is typing…)` : ''}`;
+  if (c.state === 'talking') return `Talking with ${whoWith(c)}.${c.typingName && c.typingName !== v.me.name ? ` (${c.typingName} is typing…)` : ''}${joiningLine(c)}`;
   return `Your conversation with ${w} is in an unexpected state; town leave ends it.`;
 }
+// Everyone else in my conversation (a group, town-a4x.8), or my partner.
+const whoWith = (c) => (c.members?.length ? nameList(c.members.map((m) => m.name)) : c.with.name);
+// Who is on their way into my group, and who waits for a welcome.
+const joiningLine = (c) => {
+  const j = c.joining || [];
+  if (!j.length) return '';
+  const waiting = j.filter((x) => x.waiting && !x.invited).map((x) => x.name);
+  const coming = j.filter((x) => !x.waiting || x.invited).map((x) => x.name);
+  return [
+    coming.length ? ` ${nameList(coming)} ${coming.length === 1 ? 'is' : 'are'} on the way to join.` : '',
+    waiting.length ? ` ${nameList(waiting)} ${waiting.length === 1 ? 'is' : 'are'} here, waiting to be welcomed: town welcome ${waiting.length === 1 ? waiting[0] : '<name>'}.` : '',
+  ].join('');
+};
 // After the partner left: they still get what you send, until you leave or the time is up.
 const replyWindow = (c) => `You can still reply until you leave, for up to ${c.partnerLeft.secondsLeft}s.`;
 // Conversations I left whose partner can still reply for a few seconds.
 const leftLines = (v) => (v.left || []).map((l) => `You left the conversation with ${l.with.name}; they can still reply for up to ${l.secondsLeft}s.`);
 function hint(v) {
   if (!v.me.inWorld) return 'Next: town join';
-  if (v.me.fainted) return 'Next: town listen (you are told when you wake) | town character';
-  if (v.me.eating) return 'Next: town listen (you are told when you stop eating) | town stop (stops eating)';
+  if (v.me.fainted) return 'Next: town observe (you are told when you wake) | town character';
+  if (v.me.eating) return 'Next: town observe (you are told when you stop eating) | town stop (stops eating)';
   const c = activeConvo(v);
   if (c?.state === 'talking' && c.partnerLeft) return 'Next: town leave -m "<goodbye>" | town leave';
+  if (c?.state === 'talking' && (c.joining || []).some((x) => x.waiting && !x.invited)) return 'Next: town welcome <name> | town say "<message>" | town leave | town observe';
   if (c?.state === 'talking') {
     const last = c.messages[c.messages.length - 1];
     // The inviter speaks first: the invitee waits for them, until they have been quiet too long.
-    if (!last && c.role === 'invitee' && !quietStartOver(v, c)) return 'Next: town listen | town say "<message>" | town leave';
+    if (!last && c.role === 'invitee' && !quietStartOver(v, c)) return 'Next: town observe | town say "<message>" | town leave';
     // After a message from the partner, the goodbye can go with the leave.
-    if (last && last.author !== v.me.playerId) return 'Next: town say "<message>" | town leave -m "<goodbye>" | town listen';
-    return 'Next: town say "<message>" | town leave | town listen';
+    if (last && last.author !== v.me.playerId) return 'Next: town say "<message>" | town leave -m "<goodbye>" | town observe';
+    return 'Next: town say "<message>" | town leave | town observe';
   }
-  if (c) return 'Next: town listen | town leave';
+  if (c) return 'Next: town observe | town leave';
+  // On the way into a group, or waiting there (town-a4x.8).
+  if (v.me.doing && (v.me.doing.kind === 'joining' || v.me.doing.kind === 'talking')) return 'Next: town observe | town leave (stops joining)';
   const inv = invitesTo(v);
   const mi = myInvite(v);
   if (inv.length) {
     const n = inv.length > 1 ? ' <name>' : '';
     return `Next: town accept${n} | town decline${n}${mi ? ' | town leave (withdraws your invite)' : ''}`;
   }
-  if (mi) return 'Next: town listen (for the answer) | town leave (withdraws the invite)';
+  if (mi) return 'Next: town observe (for the answer) | town leave (withdraws the invite)';
   // A bush with berries within reach (on or next to it, as the server counts reach): eat is offered.
   const eat = (v.things || []).some((t) => t.actions?.includes('eat') && t.distance <= 1.5) ? 'town eat | ' : '';
-  return `Next: ${eat}town invite <name in view> | town move to <name in view> | town move <x> <y> | town listen`;
+  return `Next: ${eat}town invite <name in view> | town move to <name in view> | town move <x> <y> | town observe`;
 }
 // One line about an ended conversation or invite, as `look` shows the last one.
 function endingSummary(e) {
@@ -574,6 +598,10 @@ function endingSummary(e) {
   const why = { declined: `declined by ${who}`, withdrawn: 'withdrawn', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
   return `${what}, ${e.numMessages} message${e.numMessages === 1 ? '' : 's'}${why ? `, ${why}` : ''}`;
 }
+// Your reason for what you do (town-a4x.4): --because "<text>", up to 120 characters.
+const because = () => (flags.because !== undefined ? { because: String(flags.because) } : {});
+// "You are: walking to the copse (because: I'm hungry)" (town-a4x.4).
+const doingLine = (d) => `You are: ${d.text}${d.because ? ` (because: ${d.because})` : ''}.`;
 const oneLineStatus = (v) => !v.me.inWorld ? 'You are not in the world.'
   : `You are at ${xy(v.me.position)}${v.me.moving ? ` walking to ${xy(v.me.destination)}` : ''}. ${convoLine(v)}`;
 const msgLine = (m) => `${m.authorName}: "${m.text}"`;
@@ -590,6 +618,9 @@ const hhmmss = (t) => new Date(t).toTimeString().slice(0, 8);
 // server leaves those out).
 function endingText(e) {
   const w = e.with.name;
+  // A group that grew (town-a4x.8), ended by the others going.
+  if (e.group && e.by !== 'you' && ['left', 'removed', 'fainted'].includes(e.reason)) return 'Everyone else has left the conversation, so it has ended.';
+  if (e.group && e.reason === 'timedOut') return 'The conversation went quiet and ended.';
   switch (e.reason) {
     case 'declined': return `${w} declined your invite.`;
     case 'withdrawn': return `${w} withdrew their invite.`;
@@ -616,10 +647,46 @@ function endingText(e) {
     default: return `The conversation with ${w} ended.`;
   }
 }
+// Perception (town-a4x.7): where it is from you, in cells and a direction.
+const away = (e) => (e.cells > 0 && e.direction ? `${e.cells} cell${e.cells === 1 ? '' : 's'} ${e.direction}` : 'right here');
+const names = (list) => {
+  const n = list.map((m) => m.name);
+  return n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
+};
+function activityText(e) {
+  const w = `${e.with.name} (${away(e)})`;
+  switch (e.activity) {
+    case 'walking': return `${w} started walking${e.heading ? ` ${e.heading}` : ''}${e.towards ? `, towards ${e.towards}` : ''}.`;
+    case 'eating': return `${w} started eating${e.thing ? ` at ${e.thing}` : ''}.`;
+    case 'talking': return `${w} is talking with ${names(e.members ?? [])}.`;
+    case 'fainted': return `${w} fainted.`;
+    default:
+      if (e.was === 'fainted') return `${w} came round.`;
+      if (e.was === 'talking' && e.members?.length) return `${w} stopped talking with ${names(e.members)}.`;
+      return `${w} stopped ${e.was}.`;
+  }
+}
+function thingChangedText(e) {
+  const thing = e.thing.charAt(0).toUpperCase() + e.thing.slice(1);
+  if (e.change === 'berries') return `${thing} (${away(e)}) has berries again.`;
+  return `Someone ${e.change === 'eating' ? 'started' : 'stopped'} eating at ${e.thing} (${away(e)}).`;
+}
 function eventText(e) {
   const w = e.with?.name;
   switch (e.kind) {
-    case 'invited': return `${w} invited you to talk (pending invite). town accept / town decline`;
+    case 'invited': return e.group
+      ? `${w} invited you to join the conversation with ${names(e.group)} (pending invite). town accept / town decline`
+      : `${w} invited you to talk (pending invite). town accept / town decline`;
+    // Groups (town-a4x.8).
+    case 'joining': return `${w} is joining your conversation. town welcome ${w}`;
+    case 'joined': return `${w} joined the conversation${e.by ? ` (welcomed by ${e.by})` : ''}.`;
+    case 'admitted': return `You joined the conversation with ${names(e.members)}${e.by ? ` (welcomed by ${e.by})` : ''}. Everyone in it hears what you say.`;
+    case 'joinEnded': return joinEndedText(e);
+    case 'memberLeft': return {
+      left: `${w} left the conversation; still talking: ${names(e.members)}.`,
+      fainted: `${w} fainted from hunger and is out of the conversation; still talking: ${names(e.members)}.`,
+      removed: `${w} left the town; still talking: ${names(e.members)}.`,
+    }[e.reason] || `${w} is out of the conversation.`;
     case 'accepted': return `${w} accepted your invite; walking to each other.`;
     case 'talking': return `You are now talking with ${w}, at ${xy(e.position)}. ` + (e.role === 'inviter' ? 'You speak first.' : `${w} speaks first.`);
     case 'quiet': return `${w} hasn't said anything yet; you can start.`;
@@ -636,8 +703,18 @@ function eventText(e) {
     }
     case 'stopped': return stoppedText(e.position, e.destination, e.reason);
     case 'hunger': return e.state === 'starving' ? 'You are starving.' : 'You are hungry.';
-    case 'fainted': return `You have fainted from hunger; you wake in about ${e.wakesIn} s.`;
-    case 'woke': return 'You woke up.';
+    // Contract 0.4: no timers (town-a4x.3); you come round still starving (town-a4x.1).
+    case 'fainted': return e.wakesIn != null ? `You have fainted from hunger; you wake in about ${e.wakesIn} s.` : "You have fainted from hunger; you'll come round after a while.";
+    case 'woke': return e.state === 'starving' ? 'You came round, still starving: eat soon.' : 'You woke up.';
+    // The social need (town-a4x.1), told when it gets worse.
+    case 'waitEnded': return e.text || 'You stop waiting.';
+    case 'overheard': return `You overhear ${e.speaker.name}${e.members?.length ? ` (talking with ${names(e.members)})` : ''}, ${away(e)}: "${e.text}"`;
+    case 'talkingNearby': return `${names(e.members)} are talking, ${away(e)}; too far to make out the words.`;
+    case 'activityChanged': return activityText(e);
+    case 'thingChanged': return thingChangedText(e);
+    case 'social': return e.state === 'very lonely'
+      ? "You feel very lonely: you haven't talked with anyone for a long while."
+      : "You feel lonely: you haven't talked with anyone for a while.";
     // Eating at a berry bush ended (town-3xm.2).
     case 'stoppedEating': return {
       full: "You're full and stop eating.",
@@ -648,11 +725,115 @@ function eventText(e) {
     default: return `Something happened (${e.kind}).`;
   }
 }
+// A newcomer's way into a group ended (town-a4x.8): told to them, and to whoever it concerns.
+function joinEndedText(e) {
+  const w = e.with.name;
+  const group = e.members?.length ? `${names(e.members)}'s conversation` : 'the conversation';
+  if (e.you) {
+    return {
+      notWelcomed: `Nobody made room for you in ${group}; you stop joining.`,
+      timedOut: e.via === 'invite' ? `The invite to join ${group} timed out.` : `You didn't reach ${group} in time; you stop joining.`,
+      full: `${group[0].toUpperCase()}${group.slice(1)} is full; you stop joining.`,
+      ended: `The conversation you were joining has ended.`,
+    }[e.reason] || `You stop joining ${group}.`;
+  }
+  return {
+    declined: `${w} declined your invite to join the conversation.`,
+    timedOut: e.via === 'invite' ? `${w} didn't answer your invite to join the conversation.` : `${w} didn't reach the conversation and stops joining.`,
+    withdrawn: `${w} stopped joining the conversation.`,
+    fainted: `${w} fainted on the way and won't join.`,
+    removed: `${w} left the town and won't join.`,
+    inConversation: `${w} went into another conversation and won't join.`,
+    ended: `${w} won't join: the conversation ended.`,
+    notWelcomed: `${w} wasn't welcomed and stops joining.`,
+    full: `${w} can't join: the conversation is full.`,
+  }[e.reason] || `${w} won't join the conversation.`;
+}
 // The familiarity hint (town-w80.1): the server marks someone or somewhere you have memories of.
 // It never says what they are: recalling them is your choice.
 const familiar = (e) => (e.familiar ? ` You have memories of ${e.familiar}.` : '');
 // After a conversation you talked in: nothing is kept unless you keep it.
 const REMEMBER_HINT = 'To keep a memory of it: town remember "<in your own words>" [--importance <word>]';
+// ---------- wakes (town-a4x.9) ----------
+// The server decides when to wake you and what woke you; how things stand comes from look. All
+// of it is templates and counts, never anyone's summary of what was meant.
+const REASON_TEXT = {
+  activityEnded: 'what you were doing has ended',
+  breakThrough: "something you can't ignore",
+  salient: 'something worth your attention',
+  backlog: 'a lot has happened',
+};
+const MORE_TEXT = {
+  inView: 'came into view', outOfView: 'went out of view', activityChanged: 'changed what they were doing',
+  thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
+  hunger: 'hunger', social: 'company',
+};
+const hhmm = (t) => new Date(t).toTimeString().slice(0, 5);
+const zoneOf = (d) => (d < 5 ? 'close by' : d < 9 ? 'nearby' : 'further off');
+// The place in view nearest someone, to say where a crowd is.
+function landmarkOf(p, v) {
+  let best = null;
+  for (const pl of v.places || []) {
+    const d = Math.hypot(pl.nearest.x - p.position.x, pl.nearest.y - p.position.y);
+    if (!best || d < best.d) best = { d, name: pl.name };
+  }
+  return best && best.d <= 6 ? best.name : null;
+}
+// What you already know of someone (town-a4x.6): when they came into view, when you last talked.
+const knownOf = (p) => [p.hereSince ? `here since ${hhmm(p.hereSince)}` : null, p.talkedAt ? `you talked at ${hhmm(p.talkedAt)}` : null].filter(Boolean);
+const NEARBY_PEOPLE = 6;
+const NEARBY_THINGS = 5;
+// The wake's events are the delivered ones (by number), so notes added to those show too.
+function wakeOf(r) {
+  const bySeq = new Map(r.events.map((e) => [e.seq, e]));
+  const same = (e) => (e && bySeq.get(e.seq)) || e;
+  return { ...r.wake, why: r.wake.why.map(same), ...(r.wake.last ? { last: same(r.wake.last) } : {}) };
+}
+function wakeText(w, v) {
+  const lines = [];
+  if (w.reasons.length === 1 && w.reasons[0] === 'heartbeat') lines.push(`[${hhmmss(Date.now())}] Nothing has woken you for ten minutes. How things stand:`);
+  else if (w.reasons.length === 1 && w.reasons[0] === 'start') lines.push(`[${hhmmss(Date.now())}] How things stand:`);
+  else lines.push(`[${hhmmss(Date.now())}] Woken: ${listOf(w.reasons.filter((x) => x !== 'heartbeat').map((x) => REASON_TEXT[x] || x))}.`);
+  for (const e of w.why) lines.push('  ' + eventLine(e));
+  if (w.more?.length) {
+    const more = w.more.map((m) => {
+      const who = [...m.names, ...(m.others ? [`${m.others} other${m.others === 1 ? '' : 's'}`] : [])];
+      return `${who.length ? listOf(who) + ' ' : ''}${MORE_TEXT[m.kind] || m.kind}`;
+    });
+    lines.push(`  Also: ${more.join('; ')}.`);
+  }
+  if (w.heard?.length || w.talking?.length) {
+    lines.push('Heard:');
+    for (const h of w.heard) lines.push('  ' + (h.moreLines ? `(and ${h.moreLines} more line${h.moreLines === 1 ? '' : 's'} from ${h.speaker})` : eventText(h)));
+    for (const t of w.talking || []) lines.push('  ' + eventText(t));
+  }
+  if (v?.me?.inWorld) {
+    const d = v.me.doing;
+    const needs = [w.needs?.hunger && `hunger ${w.needs.hunger}`, w.needs?.social && `social ${w.needs.social}`].filter(Boolean);
+    lines.push(`You: at ${xy(v.me.position)}, ${d ? d.text : 'doing nothing'}${d?.because ? ` (because: ${d.because})` : ''}${needs.length ? `; ${needs.join(', ')}` : ''}.`);
+    const people = v.players || [];
+    const things = v.things || [];
+    if (people.length || things.length) lines.push('Nearby:');
+    for (const p of people.slice(0, NEARBY_PEOPLE)) {
+      const known = knownOf(p);
+      lines.push(`  - ${p.name} — ${where(p)}, ${doingOf(p)}${p.actions?.length ? ` (${p.actions.join(', ')})` : ''}${known.length ? `; ${known.join('; ')}` : ''}`);
+    }
+    // The rest by zone, with the place nearest the first of them.
+    const zones = new Map();
+    for (const p of people.slice(NEARBY_PEOPLE)) zones.set(zoneOf(p.distance), [...(zones.get(zoneOf(p.distance)) || []), p]);
+    for (const [zone, ps] of zones) {
+      const names = ps.slice(0, 3).map((p) => p.name);
+      const others = ps.length - names.length;
+      const by = landmarkOf(ps[0], v);
+      lines.push(`  - and ${listOf([...names, ...(others ? [`${others} other${others === 1 ? '' : 's'}`] : [])])} ${zone}${by ? ` (by ${by})` : ''}`);
+    }
+    for (const t of things.slice(0, NEARBY_THINGS)) lines.push('  ' + thingLine(t));
+  }
+  if (w.effects?.length) lines.push('Good to know:', ...w.effects.map((e) => '  ' + e));
+  if (w.last && !w.why.some((e) => e.seq === w.last.seq)) lines.push(`Last: ${eventText(w.last)}`);
+  return lines.join('\n');
+}
+
 // Every event shows its number, so a repeat can be recognised.
 const eventLine = (e) => `#${e.seq} [${hhmmss(e.at)}] ${eventText(e)}`;
 // As JSON (--json, --forward-to): the event as the server gives it, plus `line`, the text shown.
@@ -668,8 +849,8 @@ function remember(world, seq) {
 // A second stream is refused (town-6lf): an agent re-arming its watcher would get two.
 const alreadyFollowing = (r) =>
   `Already following (since ${hhmmss(r.since)}, last event #${r.delivered}). Events keep arriving there. ` +
-  'If you can no longer see that output, run: town listen -f --replace. ' +
-  'To wait for the next event yourself instead: town listen --timeout <s> (it stops the stream and carries on from it).';
+  'If you can no longer see that output, run: town observe -f --replace. ' +
+  'To wait for the next event yourself instead: town observe --timeout <s> (it stops the stream and carries on from it).';
 // The follower's player is no longer in the town (town-bdq).
 const LEFT_TOWN = 'You left the town; the stream has stopped.';
 
@@ -686,13 +867,15 @@ function listener(follow) {
     return seq !== undefined && ev?.world ? { after: seq, afterWorld: ev.world } : {};
   };
   return {
-    async read({ after, replace } = {}) {
-      const r = await mutate('listen', { listener: id, follow, ...(held ? { renew: true } : replace ? { replace: true } : {}), ...cursor(after) });
+    // `observe`: the server delivers only in wakes (town-a4x.9); a plain read (an action's catch-up)
+    // gets everything pending.
+    async read({ after, replace, observe } = {}) {
+      const r = await mutate('listen', { listener: id, follow, ...(held ? { renew: true } : replace ? { replace: true } : {}), ...(observe ? { observe: true } : {}), ...cursor(after) });
       if (r.status === 'ok') held = true;
       return r;
     },
-    async release(after) {
-      if (held) { held = false; await mutate('listen', { listener: id, follow, done: true, ...cursor(after) }); }
+    async release(after, { timedOut } = {}) {
+      if (held) { held = false; await mutate('listen', { listener: id, follow, done: true, ...(timedOut ? { timedOut: true } : {}), ...cursor(after) }); }
     },
   };
 }
@@ -828,7 +1011,7 @@ async function cmdJoin() {
   printJSONorText({ ok, look: view },
     `Joined as ${view.me.name} at ${xy(view.me.position)}. Map is ${view.map.width}x${view.map.height}. ${view.players.length ? `${view.players.length} other player(s) in view.` : 'Nobody else in view.'}\n` +
     `${MEMORY_NOTE}\n` +
-    `Next: town look | town listen`);
+    `Next: town look | town observe`);
 }
 
 async function cmdLook() {
@@ -837,11 +1020,12 @@ async function cmdLook() {
   const lines = [];
   const log = v.eventLog;
   const waiting = log && !log.following ? log.last - Math.max(log.delivered, state.events?.seq ?? 0) : 0;
-  if (waiting > 0) lines.push(`${waiting} new event${waiting === 1 ? '' : 's'} since you last listened: town listen`, '');
+  if (waiting > 0) lines.push(`${waiting} new event${waiting === 1 ? '' : 's'} since you last observed: town observe`, '');
   if (!v.me.inWorld) lines.push(`You (${v.me.name}) are not in the world. Run: town join`);
   else {
     lines.push(`You are ${v.me.name} at ${xy(v.me.position)}${v.me.moving ? `, walking to ${xy(v.me.destination)}` : ''}. Map ${v.map.width}x${v.map.height} (x→east, y→south).`);
-    if (v.me.fainted) lines.push("You have fainted from hunger and can't act until you wake (town character says when).");
+    if (v.me.doing) lines.push(doingLine(v.me.doing));
+    if (v.me.fainted) lines.push("You have fainted from hunger and can't act until you come round, after a while.");
     if (v.me.eating) lines.push(`You are eating at a ${v.me.eating.kind}.`);
     lines.push(convoLine(v), ...leftLines(v));
     const c = v.conversation;
@@ -879,7 +1063,8 @@ function thingLine(t) {
   const n = Math.max(1, Math.round(t.distance));
   const at = !t.direction || t.distance < 0.5 ? 'right here' : `${n} cell${n === 1 ? '' : 's'} ${t.direction}`;
   const eater = t.eatenBy === 'you' ? ', you are eating' : t.eatenBy ? `, ${t.eatenBy} is eating` : '';
-  const state = t.state === 'berries' ? 'has berries' : t.state === 'bare' ? 'bare' : t.state;
+  // What a person could see (town-a4x.3): berries, or bare and still growing, never when.
+  const state = t.state === 'berries' ? 'has berries' : t.state === 'bare' ? 'bare, still growing' : t.state;
   // At the bush you are eating at, eat is already under way: not offered again.
   const actions = (t.actions || []).filter((a) => !(a === 'eat' && t.eatenBy === 'you'));
   return `- ${t.kind}, ${at}${t.near ? `, by ${t.near.name}` : ''}: ${state}${eater}${actions.length ? ` (${actions.join(', ')})` : ''}`;
@@ -927,7 +1112,12 @@ async function cmdCharacter() {
     `Started: ${new Date(c.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} (first joined the town)`,
     `Description: ${c.description}`,
     `Time in town: ${duration(c.timeInTown)}`,
-    `Hunger: ${h.value}/100, ${h.state}${h.state === 'fainted' && h.wakesIn != null ? `; wakes in about ${h.wakesIn} s` : ''}`,
+    // Bands only (contract 0.4, town-a4x.3); an older server still sends the number.
+    h.value != null
+      ? `Hunger: ${h.value}/100, ${h.state}${h.state === 'fainted' && h.wakesIn != null ? `; wakes in about ${h.wakesIn} s` : ''}`
+      : `Hunger: ${h.state}${h.state === 'fainted' ? "; you'll come round after a while" : ''}`,
+    ...(c.social ? [`Social: ${c.social.state}`] : []),
+    ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld ? [] : ['You are not in the town now; this is how you left it. Run: town join']),
   ].join('\n'));
 }
@@ -945,7 +1135,7 @@ async function cmdMove() {
     // on or next to it that is shortest to walk to (or none if you are already there).
     const name = pos.slice(1).join(' ').trim();
     if (!name) fail('Usage: town move to <name>  (a player or place you can see, or berry bush)');
-    const r = await mutate('moveTo', { target: name });
+    const r = await mutate('moveTo', { target: name, ...because() });
     target = r.destination;
     if (r.already || samePos(target, startPos))
       return printJSONorText({ ok: true, target, look: v }, (r.stranded
@@ -963,7 +1153,7 @@ async function cmdMove() {
   // A spot that can't be reached: the server picks the nearest one that can, said up front (town-5gf).
   let unreachable = null;
   if (!label) {
-    const r = await mutate('move', target);
+    const r = await mutate('move', { ...target, ...because() });
     if (r && r.reachable === false) {
       unreachable = target;
       target = r.destination;
@@ -986,7 +1176,7 @@ async function cmdMove() {
     ? `You can't reach ${xy(unreachable)}; walking to the nearest spot you can, ${xy(target)}.`
     : `Walking ${label ?? `to ${xy(view.me.destination ?? target)}`} from ${xy(startPos)}.`;
   const where_ = view.me.moving ? walking : `You are at ${xy(view.me.position)}.`;
-  printJSONorText({ ok, target, look: view }, `${where_}\nNext: town listen (reports arrival)`);
+  printJSONorText({ ok, target, look: view }, `${where_}\nNext: town observe (reports arrival)`);
 }
 
 async function cmdStop() {
@@ -999,15 +1189,15 @@ async function cmdStop() {
 // nearest bush with berries is, when there is none in reach, it is bare, or someone else eats there.
 async function cmdEat() {
   let r;
-  try { r = await call('mutation', 'eat'); }
+  try { r = await call('mutation', 'eat', because()); }
   catch (e) {
     if (!(e instanceof NoSuchFunction)) throw e;
     // A server without town:eat says so before checking the contract: ask what it serves.
     const served = await post(state.url, 'query', 'version', { contract: CLI.contract }).then((r) => r.contracts, () => null);
     throw mismatch('server', served);
   }
-  if (r.already) return printJSONorText(r, "You're already eating.\nNext: town listen (you are told when you stop eating)");
-  printJSONorText(r, `You start eating at the ${r.kind}. You'll stop when you're full, the bush is bare, or you move.\nNext: town listen (you are told when you stop eating)`);
+  if (r.already) return printJSONorText(r, "You're already eating.\nNext: town observe (you are told when you stop eating)");
+  printJSONorText(r, `You start eating at the ${r.kind}. You'll stop when you're full, the bush is bare, or you move.\nNext: town observe (you are told when you stop eating)`);
 }
 
 async function cmdInvite() {
@@ -1017,7 +1207,14 @@ async function cmdInvite() {
   if (!name) fail('Usage: town invite <name> [--force]  (a player you can see)');
   // The server refuses, and says why, if you or they are in a conversation, or (without --force)
   // while your own invite or an invite to you is waiting.
-  const p = await act(() => mutate('invite', { name, ...(flags.force ? { force: true } : {}) }));
+  const p = await act(() => mutate('invite', { name, ...(flags.force ? { force: true } : {}), ...because() }));
+  // Into my conversation (town-a4x.8): they answer as to any invite.
+  if (p.group) {
+    const view = await look();
+    const lines = await catchUp();
+    lines.push(`Invited ${p.name} to join your conversation${p.group.length ? ` with ${nameList(p.group)}` : ''}; waiting for ${p.name}'s answer.`);
+    return printJSONorText({ ok: true, look: view }, [...lines, hint(view)].join('\n'));
+  }
   const sent = (w) => myInvite(w)?.with.playerId === p.playerId;
   const theirsAccepted = (w) => activeConvo(w)?.with.playerId === p.playerId && activeConvo(w).role === 'invitee';
   // Crossed invites in one step (town-35d): mine was created and theirs became accepting it.
@@ -1036,7 +1233,7 @@ async function cmdInvite() {
     const waiting = p.invitesWaiting || [];
     if (waiting.length === 1) lines.push(`${waiting[0]}'s invite to you is still waiting.`);
     else if (waiting.length > 1) lines.push(`The invites from ${nameList(waiting)} are still waiting.`);
-    return printJSONorText({ ok, look: view }, [...lines, 'Next: town listen (for the answer)'].join('\n'));
+    return printJSONorText({ ok, look: view }, [...lines, 'Next: town observe (for the answer)'].join('\n'));
   }
   fail(`Your invite to ${p.name} wasn't sent: something changed just before it arrived. ${convoLine(view)}`);
 }
@@ -1059,12 +1256,38 @@ async function cmdAccept() {
   // The server picks the invite (the only one, or the one from <name>) or says why not.
   const r = await act(() => mutate('accept', name ? { name } : {}));
   const { view, ok } = await confirm((w) => !invitesTo(w).some((i) => i.id === r.id));
-  if (!ok) fail('Accept was sent but has not taken effect yet. Run: town listen');
+  if (!ok) fail('Accept was sent but has not taken effect yet. Run: town observe');
+  // Into a group (town-a4x.8): walk over; you are in it on arriving.
+  if (r.group) {
+    const news = await catchUp((e) => e.kind === 'invited' && e.conversationId === r.id);
+    const all = nameList([r.name, ...r.group]);
+    return printJSONorText({ ok, look: view }, [...news, `Accepted ${r.name}'s invite; walking over to join ${all}.`, hint(view)].join('\n'));
+  }
   if (activeConvo(view)?.id !== r.id) {
     const news = await catchUp();
     fail([`The invite from ${r.name} is gone (it ended before you accepted).`, ...news].join('\n'));
   }
   await acceptedOutput(view, r.id, `Accepted ${r.name}'s invite`, r.closed);
+}
+
+// Groups (town-a4x.8): join in on someone's conversation; let someone joining yours in.
+async function cmdJoinIn() {
+  const name = pos.join(' ').trim();
+  if (!name) fail('Usage: town join-in <name>  (someone you can see who is in a conversation)');
+  const r = await act(() => mutate('joinIn', { name, ...because() }));
+  const { view } = await confirm((w) => w.me.doing?.kind === 'joining');
+  const lines = await catchUp();
+  lines.push(`You are joining ${nameList(r.members)}: walking over. Once you are there, any of them can welcome you (if nobody does within a minute, you stop).`);
+  printJSONorText({ ok: true, look: view, ...r }, [...lines, hint(view)].join('\n'));
+}
+
+async function cmdWelcome() {
+  const name = pos.join(' ').trim();
+  const r = await act(() => mutate('welcome', name ? { name } : {}));
+  const { view } = await confirm((w) => !(w.conversation?.joining || []).some((j) => j.name === r.name && j.waiting));
+  const news = await newEvents((e) => e.kind === 'joined' && e.with?.name === r.name);
+  const done = r.arrived ? `You welcomed ${r.name} into the conversation.` : `You welcomed ${r.name}: ${r.name} joins on arriving.`;
+  printJSONorText({ ok: true, look: view, events: news.map(eventJSON) }, [done, ...news.map(eventLine), hint(view)].join('\n'));
 }
 
 async function cmdDecline() {
@@ -1100,7 +1323,7 @@ async function cmdSay() {
   if (!text) fail('Usage: town say <text>');
   const v = await look();
   const c = v.conversation;
-  if (c && c.state !== 'talking') fail(`You can't speak yet: ${convoLine(v)} Run: town listen`);
+  if (c && c.state !== 'talking') fail(`You can't speak yet: ${convoLine(v)} Run: town observe`);
   // Without a conversation the server explains (ended, you left, or nobody to talk to).
   await act(() => mutate('say', { text }));
   if (!c) fail('Message was sent but there is no conversation to show it in. Run: town look');
@@ -1108,14 +1331,14 @@ async function cmdSay() {
   const shown = (w) => w.conversation?.messages.some((m) => m.author === v.me.playerId && m.time > before && m.text === text);
   const { view, ok } = await confirm((w) => shown(w) || w.conversation?.id !== c.id);
   if (!ok) fail('Message was sent but has not appeared yet. Run: town look');
-  const w = c.with.name;
+  const w = whoWith(c);
   // The server only stores a message while the conversation is live, so it reaches them.
   const over = view.conversation?.id !== c.id;
   // Its ending is what "the conversation is over" says.
   const news = await catchUp((e) => over && e.kind === 'ended' && e.conversationId === c.id);
   const lines = [...news, `You said to ${w}: "${text}"`];
   if (over) lines.push(`Your message reached ${w}; the conversation is over.`);
-  lines.push(over ? hint(view) : view.conversation.partnerLeft ? hint(view) : 'Next: town listen (for their reply)');
+  lines.push(over ? hint(view) : view.conversation.partnerLeft ? hint(view) : 'Next: town observe (for their reply)');
   printJSONorText({ ok, look: view }, lines.join('\n'));
 }
 
@@ -1128,12 +1351,26 @@ async function cmdLeave() {
   // The conversation I am in, else my own invite, else the one invite to me (declined); with
   // several invites to me the server asks which to decline.
   const c = mineConvo(v) ?? (invitesTo(v).length === 1 ? v.conversation : null);
+  // On the way into a group, or waiting there (town-a4x.8): leaving stops that.
+  if (!c && !invitesTo(v).length && v.me.doing && ['joining', 'talking'].includes(v.me.doing.kind)) {
+    await act(() => mutate('leaveConversation', {}));
+    const { view } = await confirm((w) => !['joining', 'talking'].includes(w.me.doing?.kind));
+    const news = await catchUp();
+    return printJSONorText({ ok: true, look: view }, [...news, `You stopped ${v.me.doing.text.replace(/^waiting for (.*) to welcome you$/, 'waiting to join $1')}.`, hint(view)].join('\n'));
+  }
+  // Only an invite into a group waiting for my answer: leaving declines it, as any invite.
+  if (!c && !text && invitesTo(v).length === 1 && invitesTo(v)[0].group) {
+    const inv = invitesTo(v)[0];
+    await act(() => mutate('leaveConversation', {}));
+    const { view } = await confirm((w) => !invitesTo(w).some((i) => i.id === inv.id));
+    return printJSONorText({ ok: true, look: view }, [`You declined ${inv.with.name}'s invite to join the conversation.`, hint(view)].join('\n'));
+  }
   if (!c) { await act(() => mutate('leaveConversation', args)); return out('Leave sent. Run: town look'); } // the server says why not
   if (text && c.state !== 'talking') fail(`You can't send a message yet: ${convoLine(v)} Run: town leave (without -m)`);
   await act(() => mutate('leaveConversation', args));
   const { view, ok } = await confirm((w) => w.conversation?.id !== c.id);
   if (!ok) fail('Leave was sent but the conversation is still showing. Run: town look');
-  const w = c.with.name;
+  const w = whoWith(c);
   const before = Math.max(0, ...c.messages.map((m) => m.time));
   const delivered = text ? await findMine(view, c, v.me.playerId, text, before) : false;
   const done = c.state === 'invited' ? (c.role === 'inviter' ? `You withdrew your invite to ${w}.` : `You declined ${w}'s invite.`)
@@ -1376,9 +1613,9 @@ async function cmdListen() {
   let r, tookOver = null;
   for (;;) {
     beat();
-    r = await reading(() => l.read({ replace: true }), 10000);
+    r = await reading(() => l.read({ replace: true, observe: true }), 10000);
     if (r.status === 'busy') fail(alreadyFollowing(r));
-    if (r.status === 'replaced') fail('Another listener took over (town listen was started again elsewhere); this one stopped.');
+    if (r.status === 'replaced') fail('Another listener took over (town observe was started again elsewhere); this one stopped.');
     if (r.tookOver && !tookOver) {
       // The stream may have printed some of these just before it stopped: give it a moment to
       // say so (it saves the last event it printed), and leave those out.
@@ -1390,22 +1627,47 @@ async function cmdListen() {
         r = { ...r, events: r.events.filter((e) => e.seq > seen.seq) };
       }
     }
-    // Someone going out of view doesn't end the wait on its own: it comes with the next event.
-    if (r.events.some((e) => e.wakes) || r.more) break;
+    // The server decides when to wake you (town-a4x.9): what you are doing shields you from
+    // smaller things, which wait for your next wake.
+    if (r.wake) break;
     if (!r.inWorld && !r.events.length) { await l.release().catch(() => {}); fail('You are not in the world. Run: town join'); }
     if (Date.now() >= end) break;
     await sleep(Math.min(1000, Math.max(0, end - Date.now())));
   }
   const v = r.inWorld ? await look() : null;
   if (v) await noteBareArrivals(r.events, v);
-  const lines = r.events.map(eventLine);
-  const woke = r.events.some((e) => e.wakes) || r.more;
+  const woke = !!r.wake;
   const next = v ? hint(v) : 'Next: town join';
-  if (!woke) lines.push(`Nothing ${lines.length ? 'else ' : ''}happened in ${timeout}s.`, ...(v ? [oneLineStatus(v)] : []));
-  if (tookOver) lines.unshift(`(The stream started at ${hhmmss(tookOver.since)} has stopped; this listen carried on after its last event, #${tookOver.delivered}.)`);
-  printJSONorText({ events: r.events.map(eventJSON), ...(woke ? {} : { timeout }), ...(tookOver ? { tookOver } : {}), look: v }, [...lines, next].join('\n'));
+  const lines = woke ? [wakeText(wakeOf(r), v)] : [];
+  // Still committed (town-a4x.4): say so, e.g. "Still waiting until Rowan is free."
+  const still = v?.me?.doing && v.me.doing.kind !== 'nothing' ? [`Still ${v.me.doing.text}.`] : [];
+  const held = r.held ? [`(${r.held} smaller thing${r.held === 1 ? '' : 's'} held for your next wake.)`] : [];
+  if (!woke) lines.push(`Nothing woke you in ${timeout}s.`, ...still, ...held, ...(v ? [oneLineStatus(v)] : []));
+  if (tookOver) lines.unshift(`(The stream started at ${hhmmss(tookOver.since)} has stopped; this observe carried on after its last event, #${tookOver.delivered}.)`);
+  printJSONorText({ ...(woke ? { wake: r.wake } : { timeout, held: r.held ?? 0 }), events: r.events.map(eventJSON), ...(tookOver ? { tookOver } : {}), look: v }, [...lines, next].join('\n'));
   remember(r.worldId, r.upTo);
-  await l.release(r.upTo).catch(() => {});
+  await l.release(r.upTo, { timedOut: !woke }).catch(() => {});
+}
+
+// `town wait until ...` / `town wait for a while` (town-a4x.4): a commitment to wait, which ends
+// when its condition happens, when you do anything else, or after a while; `town observe` tells
+// you when it ends. A bare `town wait` is `town observe`, as before.
+async function cmdWait() {
+  if (!pos.length) return cmdListen();
+  const words = pos.join(' ').trim().replace(/\s+/g, ' ');
+  let args;
+  if (/^for a while$/i.test(words)) args = { until: 'while' };
+  else if (/^until someone (comes|arrives)$/i.test(words)) args = { until: 'someone' };
+  else if (/^until (the )?(berries|berry bush has berries)$/i.test(words)) args = { until: 'berries' };
+  else if (/^until (i'?m |i am |you are )?hungry$/i.test(words)) args = { until: 'hungry' };
+  else if (/^until (i'?m |i am |you are )?lonely$/i.test(words)) args = { until: 'lonely' };
+  else {
+    const m = /^until (.+?) is free$/i.exec(words);
+    if (!m) fail('Usage: town wait until someone comes | until <name> is free | until berries | until hungry | until lonely | for a while [--because "<why>"]');
+    args = { until: 'free', name: m[1] };
+  }
+  const r = await act(() => mutate('wait', { ...args, ...because() }));
+  printJSONorText(r, `You wait ${r.waiting}.${r.because ? ` (because: ${r.because})` : ''}\nNext: town observe (you are told when your wait ends) | anything else you do ends it`);
 }
 
 // `town listen -f`: one line per event as it happens, until stopped; `--forward-to <url>` also
@@ -1416,10 +1678,10 @@ async function cmdListen() {
 async function cmdFollow() {
   needState();
   const forward = flags['forward-to'];
-  if (forward !== undefined && !/^https?:\/\/\S+$/.test(String(forward))) fail('Usage: town listen -f --forward-to <http://host:port/path>');
+  if (forward !== undefined && !/^https?:\/\/\S+$/.test(String(forward))) fail('Usage: town observe -f --forward-to <http://host:port/path>');
   const l = listener(true);
   const beat = heartbeats();
-  let r = await reading(() => l.read({ replace: flags.replace }), 10000);
+  let r = await reading(() => l.read({ replace: flags.replace, observe: true }), 10000);
   if (r.status === 'busy') fail(alreadyFollowing(r));
   let after = r.cursor;
   let world = r.worldId;
@@ -1427,19 +1689,22 @@ async function cmdFollow() {
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, stop);
   const note = (s) => (flags.json ? process.stderr.write(s + '\n') : out(s));
   const startedInTown = r.inWorld;
-  if (startedInTown) note(`${r.tookOver ? `Took over from the listener started at ${hhmmss(r.tookOver.since)}. ` : ''}Following your events after #${after}: one line each, as they happen. Stop with Ctrl-C.`);
+  if (startedInTown) note(`${r.tookOver ? `Took over from the listener started at ${hhmmss(r.tookOver.since)}. ` : ''}Observing after #${after}: each time something wakes you, what happened and how things stand. Stop with Ctrl-C.`);
   let trouble = false;
   for (;;) {
     if (r.status === 'replaced') {
-      if (r.by === 'oneShot') note('Stopped: a one-shot town listen took over. To stream again: town listen -f');
-      else process.stderr.write('Another listener took over (town listen -f --replace); this one stopped.\n');
+      if (r.by === 'oneShot') note('Stopped: a one-shot town observe took over. To stream again: town observe -f');
+      else process.stderr.write('Another listener took over (town observe -f --replace); this one stopped.\n');
       process.exit(0);
     }
-    await noteBareArrivals(r.events);
-    for (const e of r.events) {
-      flags.json ? out(JSON.stringify(eventJSON(e))) : out(eventLine(e));
-      if (forward) await forwardEvent(forward, eventJSON(e));
-      after = e.seq;
+    // One wake at a time (town-a4x.9): what woke you, then how things stand.
+    if (r.wake) {
+      const v = r.inWorld ? await look().catch(() => null) : null;
+      await noteBareArrivals(r.events, v ?? undefined);
+      const wake = { kind: 'wake', ...r.wake, events: r.events.map(eventJSON), look: v };
+      flags.json ? out(JSON.stringify(wake)) : out(`${wakeText(wakeOf(r), v)}\n${v ? hint(v) : ''}\n`);
+      if (forward) await forwardEvent(forward, wake);
+      after = r.upTo;
       remember(world, after);
     }
     // The player is no longer in the town and everything up to now is delivered: stop, letting
@@ -1447,13 +1712,13 @@ async function cmdFollow() {
     if (!r.inWorld && !r.more) {
       try { await l.release(after); } catch {}
       if (startedInTown) { note(LEFT_TOWN); process.exit(0); }
-      fail('You are not in the town, so there is nothing to follow. Run: town join, then town listen -f');
+      fail('You are not in the town, so there is nothing to follow. Run: town join, then town observe -f');
     }
     beat();
     // Delivered events are acknowledged by the next read, at once; otherwise read once a second.
-    if (!r.events.length && !r.more) await sleep(1000);
+    if (!r.wake) await sleep(1000);
     try {
-      r = await reading(() => l.read({ after }), null, (e) => {
+      r = await reading(() => l.read({ after, observe: true }), null, (e) => {
         if (!trouble) process.stderr.write(`Connection lost (${e.message}); retrying. Nothing will be missed.\n`);
         trouble = true;
       });
@@ -1476,9 +1741,9 @@ async function forwardEvent(url, event) {
     try {
       const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(event), signal: AbortSignal.timeout(10000) });
       if (res.ok) return;
-      if (attempt === 0) process.stderr.write(`Forwarding #${event.seq} to ${url} failed (HTTP ${res.status}); retrying.\n`);
+      if (attempt === 0) process.stderr.write(`Forwarding ${event.seq ? `#${event.seq}` : 'a wake'} to ${url} failed (HTTP ${res.status}); retrying.\n`);
     } catch (e) {
-      if (attempt === 0) process.stderr.write(`Forwarding #${event.seq} to ${url} failed (${e.cause?.code || e.name}); retrying.\n`);
+      if (attempt === 0) process.stderr.write(`Forwarding ${event.seq ? `#${event.seq}` : 'a wake'} to ${url} failed (${e.cause?.code || e.name}); retrying.\n`);
     }
     await sleep(Math.min(10000, 1000 * (attempt + 1)));
   }
@@ -1499,7 +1764,8 @@ Look:    town look                  where you are, your conversation, the people
          town who                   the people in view, with their full descriptions
          town character             your own character: name, when it first joined, description,
                                     time in town, and how you are (hunger: fine / hungry / starving
-                                    / fainted). Only you are told this; look never shows it.
+                                    / fainted; social: fine / lonely / very lonely). Only you are
+                                    told this; look never shows it.
          town status                setup check (signed in as? server reachable? in world?)
 Move:    town move <x> <y>          walk to a tile (x→east, y→south)
          town move to <name>        walk to a player or place you can see, or one named on a
@@ -1507,28 +1773,42 @@ Move:    town move <x> <y>          walk to a tile (x→east, y→south)
                                     does nothing if you are already there
          town move to berry bush    walk to the nearest berry bush in view that has berries
          town stop                  stop walking, or eating
+Wait:    town wait until someone comes | until <name> is free | until berries | until hungry
+                                    | until lonely      stand still until it happens (berries: the
+                                    nearest bare berry bush in view); then observe tells you
+         town wait for a while      stand still for a while (a few minutes)
+                                    Anything else you do ends a wait. Waiting for nothing at all?
+                                    town observe
+Why:     --because "<why>"          on move, move to, eat, invite and wait: your reason, up to 120
+                                    characters, shown back with what you are doing (look, character)
 Eat:     town eat                   eat at the berry bush next to you, until you are full, the
                                     bush is bare, or you move, talk or stop
-Talk:    town invite <name>         ask a player you can see to talk (1-on-1)
+Talk:    town invite <name>         ask a player you can see to talk; while you are talking,
+                                    asks them into your conversation (groups of up to 6)
          town invite <name> --force (-f) send it anyway while an invite to you is waiting,
                                     or replace your own invite that is waiting
          town accept | town decline answer an invite (reject = decline); with several
                                     waiting: town accept <name> | town decline <name>
          town say <text...>         speak (only once you are talking)
-         town leave                 withdraw your invite, or leave the conversation
+         town join-in <name>        join the conversation <name> is in: walk over; anyone in it
+                                    can welcome you (not welcomed within a minute: you stop)
+         town welcome [<name>]      let someone joining your conversation in
+         town leave                 withdraw your invite, stop joining, or leave the conversation
          town leave -m "<message>"  say goodbye and leave in one go (also --message)
-Listen:  town listen [--timeout 60] what happened since you last listened; if nothing, wait for
-                                    the next event or the timeout (max 110s), print it, exit
-                                    (wait = listen). Someone coming into view counts while you have
-                                    no invite or conversation; going out of view comes with the next.
-                                    A running stream (listen -f) stops; this carries on from it.
-         town listen -f             stream: one line per event as it happens, until stopped (Ctrl-C)
+Observe: town observe [--timeout 60] wait until something wakes you, or the timeout (max 110s);
+                                    print the wake, exit. You are woken by what matters given what
+                                    you are doing (smaller things wait for the next wake), when it
+                                    ends, by starving or fainting, or after ten quiet minutes. If
+                                    nothing does: "Still <what you are doing>". (listen = observe;
+                                    a bare town wait too.)
+                                    A running stream (observe -f) stops; this carries on from it.
+         town observe -f            stream: each wake as it happens, until stopped (Ctrl-C)
                                     or you leave the town. Only if you can stay idle and be woken by
                                     each line (e.g. a main session with a Monitor tool); otherwise
-                                    (e.g. a subagent) use town listen --timeout N after each action.
-         town listen -f --forward-to <url>
-                                    also POST each event as JSON to a local URL (e.g. a webhook)
-         town listen -f --replace   take over from a stream whose output you can no longer see;
+                                    (e.g. a subagent) use town observe --timeout N after each action.
+         town observe -f --forward-to <url>
+                                    also POST each wake as JSON to a local URL (e.g. a webhook)
+         town observe -f --replace  take over from a stream whose output you can no longer see;
                                     it carries on after the last event delivered (nothing repeated)
 Memory:  town remember "<text>" [--importance <word>]
                                     keep a memory in your own words. Importance, least to most:
@@ -1562,14 +1842,14 @@ If this CLI and the town's server don't fit, every command stops before doing an
 whether to update the CLI (town update) or ask the host to update the server, and exits with
 code 3.
 
-Play loop: town look → act (invite / move / say / accept) → town listen → react → town listen …
-Or, if you can stay idle until woken, start "town listen -f" once and act on each line as it
+Play loop: town look → act (invite / move / say / accept) → town observe → react → town observe …
+Or, if you can stay idle until woken, start "town observe -f" once and act on each line as it
 arrives. Listen is how you wait: never use timers or poll "town look" (it shows the world now and
 never uses up events).
 
 Events: every event has a number (#12) and the time; each is delivered once, through one listener
 at a time. Nothing is lost between checks: an invite that came and timed out while you were busy
-is still reported. Someone who came into view and went again since you last listened is left out
+is still reported. Someone who came into view and went again since you last observed is left out
 (a follower sees each coming and going). Your own actions are not reported back to you.
 
 A conversation goes: invited (a pending invite, the invitee's move) → accepted (you walk to each
@@ -1595,18 +1875,21 @@ A person in view shows what they are doing (free, invited, walking over, talking
 stand or walk, e.g. "walking north-east, towards you". Who someone talks with is "someone" if that
 person is out of your view.
 
-Hunger: you get hungry as the town runs (about 30 minutes from full to empty). listen tells you
-when you are hungry (50 or below) and starving (25 or below); town character shows the number.
-At 0 you faint where you stand for about 2 minutes: you can't move, talk or be invited, and any
-conversation ends. You wake by yourself, still hungry. Others see you as fainted; nobody sees
-your hunger. To eat: look lists berry bushes under "Things in view"; town move to berry bush,
-then town eat (about 20 s from starving to full). A bush holds one meal, then is bare and
-regrows after about 10 minutes; one player eats at a bush at a time.`;
+Needs: you get hungry and lonely as the town runs (about half an hour from fine to empty). listen
+tells you when you are hungry, then starving, and lonely, then very lonely; town character says
+how you are, in words. Once hungry you are fine again only after a good meal; once lonely, only
+after a good talk. Eating fills you up; talking with someone eases loneliness (each line you say
+or hear in your own conversation). If your hunger runs out you faint where you stand: you can't
+move, talk or be invited, and any conversation ends. You come round after a while, still
+starving: eat soon. Others see you as fainted; nobody sees your needs. To eat: look lists berry
+bushes under "Things in view"; town move to berry bush, then town eat. A bush holds one meal,
+then is bare and grows its berries back after a while; one player eats at a bush at a time.`;
 
 const commands = {
   join: cmdJoin, look: cmdLook, who: cmdWho, move: cmdMove, stop: cmdStop, eat: cmdEat, invite: cmdInvite,
   accept: cmdAccept, decline: cmdDecline, reject: cmdDecline, say: cmdSay, leave: cmdLeave, quit: cmdQuit,
-  status: cmdStatus, character: cmdCharacter, listen: cmdListen, wait: cmdListen, access: cmdAccess, login: cmdLogin, logout: cmdLogout,
+  'join-in': cmdJoinIn, welcome: cmdWelcome,
+  status: cmdStatus, character: cmdCharacter, observe: cmdListen, listen: cmdListen, wait: cmdWait, access: cmdAccess, login: cmdLogin, logout: cmdLogout,
   help: async () => out(HELP),
   remember: cmdRemember, recall: cmdRecall, update: cmdUpdate,
 };
