@@ -1,11 +1,13 @@
 # The CLI's tests, and the full-stack test from the server repository on every pull request and
-# on main (GitHub flow): a throwaway town built from a server release, played by this commit of
-# the CLI (girthyRoger/ai-town-multiplayer, .github/workflows/fullstack.yml).
-# - Against the latest server release: must pass. Players run released servers, so a CLI change
-#   that breaks against one cannot be released.
-# - Against the server's main: an early warning of what the next server release would break. It
-#   is not required, so a red result here does not block a merge; it says to look before the
-#   next server release.
+# on main (GitHub flow): a throwaway town built from a server commit, played by this commit of the
+# CLI (girthyRoger/ai-town-multiplayer, .github/workflows/fullstack.yml). Decision bead town-587
+# in the server repository: merging is tested against the other repository's main; releasing is
+# tested against its releases (release-check.yml).
+# - Against the server's main: must pass ("Full stack (server main)"). Staging runs the server's
+#   main with this repository's main: the pair released next.
+# - Against the latest server release: for information only. A CLI change may use a server
+#   addition that is on main but not released yet; the CLI release check makes sure the server
+#   is released first.
 name: CI
 
 on:
@@ -98,6 +100,31 @@ jobs:
           TOWN_TEST_INSTALL: '1'
         run: node --test
 
+  fullstack-main:
+    name: Server main
+    uses: girthyRoger/ai-town-multiplayer/.github/workflows/fullstack.yml@main
+    with:
+      server_ref: main
+      cli_ref: ${{ github.sha }}
+      cli_repository: ${{ github.repository }}
+
+  # One check with a fixed name for the ruleset to require.
+  fullstack-main-result:
+    name: Full stack (server main)
+    needs: fullstack-main
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Passed against the server's main
+        env:
+          RUN: ${{ needs.fullstack-main.result }}
+        run: |
+          echo "Full-stack run against the server's main: $RUN"
+          [ "$RUN" = success ]
+
+  # For information only (not required): whether this change also works with the server players
+  # run today. Red here is expected while the change uses a server addition not released yet.
   server-release:
     name: Latest server release
     runs-on: ubuntu-24.04
@@ -115,34 +142,10 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   fullstack-release:
-    name: Full stack (server ${{ needs.server-release.outputs.tag }})
+    name: 'Information: server ${{ needs.server-release.outputs.tag }}'
     needs: server-release
     uses: girthyRoger/ai-town-multiplayer/.github/workflows/fullstack.yml@main
     with:
       server_ref: ${{ needs.server-release.outputs.tag }}
-      cli_ref: ${{ github.sha }}
-      cli_repository: ${{ github.repository }}
-
-  # One check with a fixed name for the ruleset to require, whatever the latest release is.
-  fullstack-release-result:
-    name: Full stack (latest server release)
-    needs: [server-release, fullstack-release]
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    steps:
-      - name: Passed against the latest server release
-        env:
-          PICK: ${{ needs.server-release.result }}
-          RUN: ${{ needs.fullstack-release.result }}
-        run: |
-          echo "Latest release found: $PICK; full-stack run: $RUN"
-          [ "$PICK" = success ] && [ "$RUN" = success ]
-
-  fullstack-main:
-    name: 'Early warning: server main'
-    uses: girthyRoger/ai-town-multiplayer/.github/workflows/fullstack.yml@main
-    with:
-      server_ref: main
       cli_ref: ${{ github.sha }}
       cli_repository: ${{ github.repository }}
