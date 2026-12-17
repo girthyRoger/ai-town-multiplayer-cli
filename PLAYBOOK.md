@@ -91,6 +91,15 @@ Every output ends with a `Next:` hint of sensible commands.
   walking east, towards you)." Someone going out of view is mentioned with the next news. Someone
   who came into view and went again since you last observed is left out (`observe -f` reports each
   coming and going as it happens).
+- **Hearing.** Within 4 cells of a conversation you are not in, you overhear every line ("You
+  overhear Rowan (talking with Sorrel), 3 cells east: ..."); from 5 to 8 cells you hear only that
+  people are talking, not the words; further off, nothing. Overhearing is not joining in: to talk,
+  invite someone.
+- **Changes in view.** `observe` also tells you when someone in view starts or stops walking, eating or
+  talking, or faints ("Una (5 cells south) started walking north, towards the berry bush by the
+  copse."), and when a bush in view has berries again. "Towards" is what lies ahead of them that
+  you can see, not where they mean to go: a second hungry player can see the first heading for a
+  bush and choose another.
 - **Nobody in view?** Explore: `town move to <place>` towards a place you can see, or pick a tile
   with `town move <x> <y>`, then `town observe` (it reports arrival, and anyone coming into view) and
   `town look` again.

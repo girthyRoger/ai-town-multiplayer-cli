@@ -1,5 +1,5 @@
 // Epic town-a4x in the CLI: needs as bands, the social need, what you are doing and why, waiting,
-// and observe (contract 0.4.0). Run: node --test
+// observe, and perception (contract 0.4.0). Run: node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -17,6 +17,12 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     { kind: 'fainted' },
     { kind: 'woke', state: 'starving' },
     { kind: 'waitEnded', reason: 'condition', condition: 'free', waited: 'until Rosa is free', text: 'Rosa is free now: you stop waiting.' },
+    // Perception (town-a4x.7).
+    { kind: 'overheard', speaker: { name: 'Rowan' }, members: [{ name: 'Sorrel' }], text: 'Bye then', direction: 'east', cells: 3 },
+    { kind: 'talkingNearby', members: [{ name: 'Rowan' }, { name: 'Sorrel' }], direction: 'north', cells: 8 },
+    { kind: 'activityChanged', with: { name: 'Una' }, activity: 'walking', was: 'standing', heading: 'north', towards: 'you', direction: 'south', cells: 5 },
+    { kind: 'activityChanged', with: { name: 'Una' }, activity: 'standing', was: 'walking', direction: 'south', cells: 2 },
+    { kind: 'thingChanged', thing: 'the berry bush by the copse', change: 'berries', direction: 'south', cells: 3 },
   ].map((e, i) => ({ seq: i + 1, at: Date.UTC(2026, 11, 17, 14, 0, i), wakes: true, ...e }));
   const doing = { kind: 'waiting', text: 'waiting until Rosa is free', because: 'I owe her an apology' };
   const look = {
@@ -87,6 +93,11 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     "You have fainted from hunger; you'll come round after a while.",
     'You came round, still starving: eat soon.',
     'Rosa is free now: you stop waiting.',
+    'You overhear Rowan (talking with Sorrel), 3 cells east: "Bye then"',
+    'Rowan and Sorrel are talking, 8 cells north; too far to make out the words.',
+    'Una (5 cells south) started walking north, towards you.',
+    'Una (2 cells south) stopped walking.',
+    'The berry bush by the copse (3 cells south) has berries again.',
   ]) assert.ok(observed.includes(line), `observe says: ${line}\n${observed}`);
   assert.doesNotMatch(observed, /\d+ ?s\b|\/100/);
   assert.match(still, /Nothing happened in 1s\.\nStill waiting until Rosa is free\./);

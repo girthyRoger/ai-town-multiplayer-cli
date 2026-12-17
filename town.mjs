@@ -623,6 +623,30 @@ function endingText(e) {
     default: return `The conversation with ${w} ended.`;
   }
 }
+// Perception (town-a4x.7): where it is from you, in cells and a direction.
+const away = (e) => (e.cells > 0 && e.direction ? `${e.cells} cell${e.cells === 1 ? '' : 's'} ${e.direction}` : 'right here');
+const names = (list) => {
+  const n = list.map((m) => m.name);
+  return n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
+};
+function activityText(e) {
+  const w = `${e.with.name} (${away(e)})`;
+  switch (e.activity) {
+    case 'walking': return `${w} started walking${e.heading ? ` ${e.heading}` : ''}${e.towards ? `, towards ${e.towards}` : ''}.`;
+    case 'eating': return `${w} started eating${e.thing ? ` at ${e.thing}` : ''}.`;
+    case 'talking': return `${w} is talking with ${names(e.members ?? [])}.`;
+    case 'fainted': return `${w} fainted.`;
+    default:
+      if (e.was === 'fainted') return `${w} came round.`;
+      if (e.was === 'talking' && e.members?.length) return `${w} stopped talking with ${names(e.members)}.`;
+      return `${w} stopped ${e.was}.`;
+  }
+}
+function thingChangedText(e) {
+  const thing = e.thing.charAt(0).toUpperCase() + e.thing.slice(1);
+  if (e.change === 'berries') return `${thing} (${away(e)}) has berries again.`;
+  return `Someone ${e.change === 'eating' ? 'started' : 'stopped'} eating at ${e.thing} (${away(e)}).`;
+}
 function eventText(e) {
   const w = e.with?.name;
   switch (e.kind) {
@@ -648,6 +672,10 @@ function eventText(e) {
     case 'woke': return e.state === 'starving' ? 'You came round, still starving: eat soon.' : 'You woke up.';
     // The social need (town-a4x.1), told when it gets worse.
     case 'waitEnded': return e.text || 'You stop waiting.';
+    case 'overheard': return `You overhear ${e.speaker.name}${e.members?.length ? ` (talking with ${names(e.members)})` : ''}, ${away(e)}: "${e.text}"`;
+    case 'talkingNearby': return `${names(e.members)} are talking, ${away(e)}; too far to make out the words.`;
+    case 'activityChanged': return activityText(e);
+    case 'thingChanged': return thingChangedText(e);
     case 'social': return e.state === 'very lonely'
       ? "You feel very lonely: you haven't talked with anyone for a long while."
       : "You feel lonely: you haven't talked with anyone for a while.";
