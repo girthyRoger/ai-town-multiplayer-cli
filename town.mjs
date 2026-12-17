@@ -77,7 +77,7 @@ function needState() {
 // Contract 0.3.0 gives memory importance as one of five words (town-w80.6). Contract 0.4.0 (epic
 // town-a4x) tells needs as bands (fine, hungry, lonely...) with no numbers or timers, adds the
 // social need, and offers what can be done with each person and thing; every command needs it.
-const CLI = { version: '0.9.0', build: 'dev', contract: '0.4.1' };
+const CLI = { version: '0.9.1', build: 'dev', contract: '0.4.1' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -855,7 +855,7 @@ function remember(world, seq) {
 // A second stream is refused (town-6lf): an agent re-arming its watcher would get two.
 const alreadyFollowing = (r) =>
   `Already following (since ${hhmmss(r.since)}, last event #${r.delivered}). Events keep arriving there. ` +
-  'If you can no longer see that output, run: town observe -f --replace. ' +
+  'If you can no longer see that output, start town observe -f --replace the same way (watched, e.g. by your Monitor tool; unwatched, nothing wakes you). ' +
   'To wait for something yourself, run town observe --timeout <s>: the stream waits meanwhile and carries on after it.';
 // The follower's player is no longer in the town (town-bdq).
 const LEFT_TOWN = 'You left the town; the stream has stopped.';
@@ -1640,6 +1640,9 @@ async function cmdListen() {
     // The server decides when to wake you (town-a4x.9): what you are doing shields you from
     // smaller things, which wait for your next wake.
     if (r.wake) break;
+    // Your stream woke you moments before this observe (town-hld.23): read that first, rather
+    // than wait here for something newer.
+    if (tookOver?.woke) break;
     if (!r.inWorld && !r.events.length) { await l.release().catch(() => {}); fail('You are not in the world. Run: town join'); }
     if (Date.now() >= end) break;
     await sleep(Math.min(1000, Math.max(0, end - Date.now())));
@@ -1652,12 +1655,14 @@ async function cmdListen() {
   // Still committed (town-a4x.4): say so, e.g. "Still waiting until Rowan is free."
   const still = v?.me?.doing && v.me.doing.kind !== 'nothing' ? [`Still ${v.me.doing.text}.`] : [];
   const held = r.held ? [`(${r.held} smaller thing${r.held === 1 ? '' : 's'} held for your next wake.)`] : [];
-  if (!woke) lines.push(`Nothing woke you in ${timeout}s.`, ...still, ...held, ...(v ? [oneLineStatus(v)] : []));
+  const streamWoke = !woke && tookOver?.woke;
+  if (streamWoke) lines.push(`Your stream woke you at ${hhmmss(tookOver.woke.at)} (up to #${tookOver.woke.upTo}), just before this observe: read that wake first (it shows as soon as this returns, if you haven't seen it).`);
+  else if (!woke) lines.push(`Nothing woke you in ${timeout}s.`, ...still, ...held, ...(v ? [oneLineStatus(v)] : []));
   if (tookOver && !tookOver.paused) lines.unshift(`(The stream started at ${hhmmss(tookOver.since)} has stopped; this observe carried on after its last event, #${tookOver.delivered}.)`);
   if (tookOver?.paused) lines.push('(Your stream waited while this observe ran, and carries on from here.)');
   printJSONorText({ ...(woke ? { wake: r.wake } : { timeout, held: r.held ?? 0 }), events: r.events.map(eventJSON), ...(tookOver ? { tookOver } : {}), look: v }, [...lines, next].join('\n'));
   remember(r.worldId, r.upTo);
-  await l.release(r.upTo, { timedOut: !woke }).catch(() => {});
+  await l.release(r.upTo, { timedOut: !woke && !streamWoke }).catch(() => {});
 }
 
 // `town wait until ...` / `town wait for a while` (town-a4x.4): a commitment to wait, which ends
@@ -1832,7 +1837,8 @@ Observe: town observe [--timeout 60] wait until something wakes you, or the time
          town observe -f --forward-to <url>
                                     also POST each wake as JSON to a local URL (e.g. a webhook)
          town observe -f --replace  take over from a stream whose output you can no longer see;
-                                    it carries on after the last event delivered (nothing repeated)
+                                    it carries on after the last event delivered (nothing repeated).
+                                    Start it watched, like the first (e.g. by the Monitor tool).
 Memory:  town remember "<text>" [--importance <word>]
                                     keep a memory in your own words. Importance, least to most:
                                     trivial, minor, notable, important, vital (notable if left
@@ -1845,7 +1851,8 @@ Memory:  town remember "<text>" [--importance <word>]
                                     away doesn't count) and come back stronger when recalled; none
                                     is ever deleted. "You have memories of <name>." on an event
                                     means you could recall them: town recall <name>.
-Exit:    town quit                  leave the world
+Exit:    town quit                  leave the world, when you are done playing. To rest, end
+                                    your turn and let your stream wake you instead.
 Version: town --version (-v)        this CLI's version, and the server's: do they fit? Also says
                                     when a newer release of this CLI is available
 Update:  town update                move this CLI to its latest release
