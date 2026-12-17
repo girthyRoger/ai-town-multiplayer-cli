@@ -31,7 +31,8 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     map: { width: 20, height: 20 },
     vision: {},
     players: [
-      { playerId: 'p:2', name: 'Moss', kind: 'player', controlledBy: 'player', description: '', position: { x: 6, y: 4 }, distance: 2, direction: 'east', status: 'free', movement: { kind: 'standing' }, actions: ['invite'] },
+      { playerId: 'p:2', name: 'Moss', kind: 'player', controlledBy: 'player', description: '', position: { x: 6, y: 4 }, distance: 2, direction: 'east', status: 'free', movement: { kind: 'standing' }, actions: ['invite'],
+        hereSince: Date.UTC(2026, 11, 17, 13, 58), talkedAt: Date.UTC(2026, 11, 17, 13, 40) },
     ],
     places: [],
     things: [{ id: 'bush:1', kind: 'berry bush', state: 'bare', distance: 3, direction: 'north', nearest: { x: 4, y: 1 }, near: null, actions: [], cells: [[4, 1]] }],
@@ -50,9 +51,22 @@ test('needs are words, never numbers; you are told what you are doing and why; w
         name: 'Tess', startedAt: Date.UTC(2026, 11, 14, 9), description: 'A tester', timeInTown: 60000, inWorld: true,
         hunger: { state: 'hungry' }, social: { state: 'lonely' }, doing,
       },
+      // Observing on contract 0.4: a wake (town-a4x.9), or nothing, with what is held.
       'town:listen': quiet
-        ? { status: 'ok', events: [], inWorld: true, worldId: 'w', upTo: events.length, more: false }
-        : { status: 'ok', events, inWorld: true, worldId: 'w', upTo: events.length, more: false },
+        ? { status: 'ok', events: [], inWorld: true, worldId: 'w', upTo: events.length, more: false, held: 2 }
+        : {
+            status: 'ok', events, inWorld: true, worldId: 'w', upTo: events.length, more: false,
+            wake: {
+              reasons: ['activityEnded', 'salient'],
+              why: events.filter((e) => !['overheard', 'talkingNearby'].includes(e.kind)),
+              more: [{ kind: 'inView', names: ['Clover'], others: 2 }],
+              heard: [...events.filter((e) => e.kind === 'overheard'), { speaker: 'Rowan', moreLines: 3 }],
+              talking: events.filter((e) => e.kind === 'talkingNearby'),
+              last: events.find((e) => e.kind === 'waitEnded'),
+              needs: { hunger: 'hungry' },
+              effects: ['A berry bush with berries feeds you.'],
+            },
+          },
       'town:look': look,
       'town:wait': { waiting: 'until Rosa is free', because: 'I owe her an apology' },
     }[fn] ?? null;
@@ -100,7 +114,18 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     'The berry bush by the copse (3 cells south) has berries again.',
   ]) assert.ok(observed.includes(line), `observe says: ${line}\n${observed}`);
   assert.doesNotMatch(observed, /\d+ ?s\b|\/100/);
-  assert.match(still, /Nothing happened in 1s\.\nStill waiting until Rosa is free\./);
+  assert.match(still, /Nothing woke you in 1s\.\nStill waiting until Rosa is free\.\n\(2 smaller things held for your next wake\.\)/);
+  // The wake: why, the rest by kind, what was heard, you, nearby with what you know, effects.
+  for (const line of [
+    'Woken: what you were doing has ended and something worth your attention.',
+    '  Also: Clover and 2 others came into view.',
+    'Heard:',
+    '  (and 3 more lines from Rowan)',
+    'You: at (4, 4), waiting until Rosa is free (because: I owe her an apology); hunger hungry.',
+    '  - Moss — 2 tiles east, free, standing (invite); here since 13:58; you talked at 13:40',
+    '  - berry bush, 3 cells north: bare, still growing',
+    'Good to know:',
+  ]) assert.ok(observed.includes(line), `the wake says: ${line}\n${observed}`);
   assert.match(looked, /You are: waiting until Rosa is free \(because: I owe her an apology\)\./);
   assert.match(looked, /- Moss \[human player\] — .*\(invite\)/);
   assert.match(looked, /- berry bush, 3 cells north: bare, still growing/);

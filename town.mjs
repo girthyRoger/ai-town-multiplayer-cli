@@ -694,6 +694,86 @@ function eventText(e) {
 const familiar = (e) => (e.familiar ? ` You have memories of ${e.familiar}.` : '');
 // After a conversation you talked in: nothing is kept unless you keep it.
 const REMEMBER_HINT = 'To keep a memory of it: town remember "<in your own words>" [--importance <word>]';
+// ---------- wakes (town-a4x.9) ----------
+// The server decides when to wake you and what woke you; how things stand comes from look. All
+// of it is templates and counts, never anyone's summary of what was meant.
+const REASON_TEXT = {
+  activityEnded: 'what you were doing has ended',
+  breakThrough: "something you can't ignore",
+  salient: 'something worth your attention',
+  backlog: 'a lot has happened',
+};
+const MORE_TEXT = {
+  inView: 'came into view', outOfView: 'went out of view', activityChanged: 'changed what they were doing',
+  thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
+  hunger: 'hunger', social: 'company',
+};
+const hhmm = (t) => new Date(t).toTimeString().slice(0, 5);
+const zoneOf = (d) => (d < 5 ? 'close by' : d < 9 ? 'nearby' : 'further off');
+// The place in view nearest someone, to say where a crowd is.
+function landmarkOf(p, v) {
+  let best = null;
+  for (const pl of v.places || []) {
+    const d = Math.hypot(pl.nearest.x - p.position.x, pl.nearest.y - p.position.y);
+    if (!best || d < best.d) best = { d, name: pl.name };
+  }
+  return best && best.d <= 6 ? best.name : null;
+}
+// What you already know of someone (town-a4x.6): when they came into view, when you last talked.
+const knownOf = (p) => [p.hereSince ? `here since ${hhmm(p.hereSince)}` : null, p.talkedAt ? `you talked at ${hhmm(p.talkedAt)}` : null].filter(Boolean);
+const NEARBY_PEOPLE = 6;
+const NEARBY_THINGS = 5;
+// The wake's events are the delivered ones (by number), so notes added to those show too.
+function wakeOf(r) {
+  const bySeq = new Map(r.events.map((e) => [e.seq, e]));
+  const same = (e) => (e && bySeq.get(e.seq)) || e;
+  return { ...r.wake, why: r.wake.why.map(same), ...(r.wake.last ? { last: same(r.wake.last) } : {}) };
+}
+function wakeText(w, v) {
+  const lines = [];
+  if (w.reasons.length === 1 && w.reasons[0] === 'heartbeat') lines.push(`[${hhmmss(Date.now())}] Nothing has woken you for ten minutes. How things stand:`);
+  else if (w.reasons.length === 1 && w.reasons[0] === 'start') lines.push(`[${hhmmss(Date.now())}] How things stand:`);
+  else lines.push(`[${hhmmss(Date.now())}] Woken: ${listOf(w.reasons.filter((x) => x !== 'heartbeat').map((x) => REASON_TEXT[x] || x))}.`);
+  for (const e of w.why) lines.push('  ' + eventLine(e));
+  if (w.more?.length) {
+    const more = w.more.map((m) => {
+      const who = [...m.names, ...(m.others ? [`${m.others} other${m.others === 1 ? '' : 's'}`] : [])];
+      return `${who.length ? listOf(who) + ' ' : ''}${MORE_TEXT[m.kind] || m.kind}`;
+    });
+    lines.push(`  Also: ${more.join('; ')}.`);
+  }
+  if (w.heard?.length || w.talking?.length) {
+    lines.push('Heard:');
+    for (const h of w.heard) lines.push('  ' + (h.moreLines ? `(and ${h.moreLines} more line${h.moreLines === 1 ? '' : 's'} from ${h.speaker})` : eventText(h)));
+    for (const t of w.talking || []) lines.push('  ' + eventText(t));
+  }
+  if (v?.me?.inWorld) {
+    const d = v.me.doing;
+    const needs = [w.needs?.hunger && `hunger ${w.needs.hunger}`, w.needs?.social && `social ${w.needs.social}`].filter(Boolean);
+    lines.push(`You: at ${xy(v.me.position)}, ${d ? d.text : 'doing nothing'}${d?.because ? ` (because: ${d.because})` : ''}${needs.length ? `; ${needs.join(', ')}` : ''}.`);
+    const people = v.players || [];
+    const things = v.things || [];
+    if (people.length || things.length) lines.push('Nearby:');
+    for (const p of people.slice(0, NEARBY_PEOPLE)) {
+      const known = knownOf(p);
+      lines.push(`  - ${p.name} — ${where(p)}, ${doingOf(p)}${p.actions?.length ? ` (${p.actions.join(', ')})` : ''}${known.length ? `; ${known.join('; ')}` : ''}`);
+    }
+    // The rest by zone, with the place nearest the first of them.
+    const zones = new Map();
+    for (const p of people.slice(NEARBY_PEOPLE)) zones.set(zoneOf(p.distance), [...(zones.get(zoneOf(p.distance)) || []), p]);
+    for (const [zone, ps] of zones) {
+      const names = ps.slice(0, 3).map((p) => p.name);
+      const others = ps.length - names.length;
+      const by = landmarkOf(ps[0], v);
+      lines.push(`  - and ${listOf([...names, ...(others ? [`${others} other${others === 1 ? '' : 's'}`] : [])])} ${zone}${by ? ` (by ${by})` : ''}`);
+    }
+    for (const t of things.slice(0, NEARBY_THINGS)) lines.push('  ' + thingLine(t));
+  }
+  if (w.effects?.length) lines.push('Good to know:', ...w.effects.map((e) => '  ' + e));
+  if (w.last && !w.why.some((e) => e.seq === w.last.seq)) lines.push(`Last: ${eventText(w.last)}`);
+  return lines.join('\n');
+}
+
 // Every event shows its number, so a repeat can be recognised.
 const eventLine = (e) => `#${e.seq} [${hhmmss(e.at)}] ${eventText(e)}`;
 // As JSON (--json, --forward-to): the event as the server gives it, plus `line`, the text shown.
@@ -727,13 +807,15 @@ function listener(follow) {
     return seq !== undefined && ev?.world ? { after: seq, afterWorld: ev.world } : {};
   };
   return {
-    async read({ after, replace } = {}) {
-      const r = await mutate('listen', { listener: id, follow, ...(held ? { renew: true } : replace ? { replace: true } : {}), ...cursor(after) });
+    // `observe`: the server delivers only in wakes (town-a4x.9); a plain read (an action's catch-up)
+    // gets everything pending.
+    async read({ after, replace, observe } = {}) {
+      const r = await mutate('listen', { listener: id, follow, ...(held ? { renew: true } : replace ? { replace: true } : {}), ...(observe ? { observe: true } : {}), ...cursor(after) });
       if (r.status === 'ok') held = true;
       return r;
     },
-    async release(after) {
-      if (held) { held = false; await mutate('listen', { listener: id, follow, done: true, ...cursor(after) }); }
+    async release(after, { timedOut } = {}) {
+      if (held) { held = false; await mutate('listen', { listener: id, follow, done: true, ...(timedOut ? { timedOut: true } : {}), ...cursor(after) }); }
     },
   };
 }
@@ -1424,7 +1506,7 @@ async function cmdListen() {
   let r, tookOver = null;
   for (;;) {
     beat();
-    r = await reading(() => l.read({ replace: true }), 10000);
+    r = await reading(() => l.read({ replace: true, observe: true }), 10000);
     if (r.status === 'busy') fail(alreadyFollowing(r));
     if (r.status === 'replaced') fail('Another listener took over (town observe was started again elsewhere); this one stopped.');
     if (r.tookOver && !tookOver) {
@@ -1438,24 +1520,26 @@ async function cmdListen() {
         r = { ...r, events: r.events.filter((e) => e.seq > seen.seq) };
       }
     }
-    // Someone going out of view doesn't end the wait on its own: it comes with the next event.
-    if (r.events.some((e) => e.wakes) || r.more) break;
+    // The server decides when to wake you (town-a4x.9): what you are doing shields you from
+    // smaller things, which wait for your next wake.
+    if (r.wake) break;
     if (!r.inWorld && !r.events.length) { await l.release().catch(() => {}); fail('You are not in the world. Run: town join'); }
     if (Date.now() >= end) break;
     await sleep(Math.min(1000, Math.max(0, end - Date.now())));
   }
   const v = r.inWorld ? await look() : null;
   if (v) await noteBareArrivals(r.events, v);
-  const lines = r.events.map(eventLine);
-  const woke = r.events.some((e) => e.wakes) || r.more;
+  const woke = !!r.wake;
   const next = v ? hint(v) : 'Next: town join';
+  const lines = woke ? [wakeText(wakeOf(r), v)] : [];
   // Still committed (town-a4x.4): say so, e.g. "Still waiting until Rowan is free."
   const still = v?.me?.doing && v.me.doing.kind !== 'nothing' ? [`Still ${v.me.doing.text}.`] : [];
-  if (!woke) lines.push(`Nothing ${lines.length ? 'else ' : ''}happened in ${timeout}s.`, ...still, ...(v ? [oneLineStatus(v)] : []));
-  if (tookOver) lines.unshift(`(The stream started at ${hhmmss(tookOver.since)} has stopped; this listen carried on after its last event, #${tookOver.delivered}.)`);
-  printJSONorText({ events: r.events.map(eventJSON), ...(woke ? {} : { timeout }), ...(tookOver ? { tookOver } : {}), look: v }, [...lines, next].join('\n'));
+  const held = r.held ? [`(${r.held} smaller thing${r.held === 1 ? '' : 's'} held for your next wake.)`] : [];
+  if (!woke) lines.push(`Nothing woke you in ${timeout}s.`, ...still, ...held, ...(v ? [oneLineStatus(v)] : []));
+  if (tookOver) lines.unshift(`(The stream started at ${hhmmss(tookOver.since)} has stopped; this observe carried on after its last event, #${tookOver.delivered}.)`);
+  printJSONorText({ ...(woke ? { wake: r.wake } : { timeout, held: r.held ?? 0 }), events: r.events.map(eventJSON), ...(tookOver ? { tookOver } : {}), look: v }, [...lines, next].join('\n'));
   remember(r.worldId, r.upTo);
-  await l.release(r.upTo).catch(() => {});
+  await l.release(r.upTo, { timedOut: !woke }).catch(() => {});
 }
 
 // `town wait until ...` / `town wait for a while` (town-a4x.4): a commitment to wait, which ends
@@ -1490,7 +1574,7 @@ async function cmdFollow() {
   if (forward !== undefined && !/^https?:\/\/\S+$/.test(String(forward))) fail('Usage: town observe -f --forward-to <http://host:port/path>');
   const l = listener(true);
   const beat = heartbeats();
-  let r = await reading(() => l.read({ replace: flags.replace }), 10000);
+  let r = await reading(() => l.read({ replace: flags.replace, observe: true }), 10000);
   if (r.status === 'busy') fail(alreadyFollowing(r));
   let after = r.cursor;
   let world = r.worldId;
@@ -1498,7 +1582,7 @@ async function cmdFollow() {
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, stop);
   const note = (s) => (flags.json ? process.stderr.write(s + '\n') : out(s));
   const startedInTown = r.inWorld;
-  if (startedInTown) note(`${r.tookOver ? `Took over from the listener started at ${hhmmss(r.tookOver.since)}. ` : ''}Following your events after #${after}: one line each, as they happen. Stop with Ctrl-C.`);
+  if (startedInTown) note(`${r.tookOver ? `Took over from the listener started at ${hhmmss(r.tookOver.since)}. ` : ''}Observing after #${after}: each time something wakes you, what happened and how things stand. Stop with Ctrl-C.`);
   let trouble = false;
   for (;;) {
     if (r.status === 'replaced') {
@@ -1506,11 +1590,14 @@ async function cmdFollow() {
       else process.stderr.write('Another listener took over (town observe -f --replace); this one stopped.\n');
       process.exit(0);
     }
-    await noteBareArrivals(r.events);
-    for (const e of r.events) {
-      flags.json ? out(JSON.stringify(eventJSON(e))) : out(eventLine(e));
-      if (forward) await forwardEvent(forward, eventJSON(e));
-      after = e.seq;
+    // One wake at a time (town-a4x.9): what woke you, then how things stand.
+    if (r.wake) {
+      const v = r.inWorld ? await look().catch(() => null) : null;
+      await noteBareArrivals(r.events, v ?? undefined);
+      const wake = { kind: 'wake', ...r.wake, events: r.events.map(eventJSON), look: v };
+      flags.json ? out(JSON.stringify(wake)) : out(`${wakeText(wakeOf(r), v)}\n${v ? hint(v) : ''}\n`);
+      if (forward) await forwardEvent(forward, wake);
+      after = r.upTo;
       remember(world, after);
     }
     // The player is no longer in the town and everything up to now is delivered: stop, letting
@@ -1522,9 +1609,9 @@ async function cmdFollow() {
     }
     beat();
     // Delivered events are acknowledged by the next read, at once; otherwise read once a second.
-    if (!r.events.length && !r.more) await sleep(1000);
+    if (!r.wake) await sleep(1000);
     try {
-      r = await reading(() => l.read({ after }), null, (e) => {
+      r = await reading(() => l.read({ after, observe: true }), null, (e) => {
         if (!trouble) process.stderr.write(`Connection lost (${e.message}); retrying. Nothing will be missed.\n`);
         trouble = true;
       });
@@ -1547,9 +1634,9 @@ async function forwardEvent(url, event) {
     try {
       const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(event), signal: AbortSignal.timeout(10000) });
       if (res.ok) return;
-      if (attempt === 0) process.stderr.write(`Forwarding #${event.seq} to ${url} failed (HTTP ${res.status}); retrying.\n`);
+      if (attempt === 0) process.stderr.write(`Forwarding ${event.seq ? `#${event.seq}` : 'a wake'} to ${url} failed (HTTP ${res.status}); retrying.\n`);
     } catch (e) {
-      if (attempt === 0) process.stderr.write(`Forwarding #${event.seq} to ${url} failed (${e.cause?.code || e.name}); retrying.\n`);
+      if (attempt === 0) process.stderr.write(`Forwarding ${event.seq ? `#${event.seq}` : 'a wake'} to ${url} failed (${e.cause?.code || e.name}); retrying.\n`);
     }
     await sleep(Math.min(10000, 1000 * (attempt + 1)));
   }
@@ -1597,17 +1684,19 @@ Talk:    town invite <name>         ask a player you can see to talk (1-on-1)
          town say <text...>         speak (only once you are talking)
          town leave                 withdraw your invite, or leave the conversation
          town leave -m "<message>"  say goodbye and leave in one go (also --message)
-Observe: town observe [--timeout 60] what happened since you last observed; if nothing, wait for
-                                    the next thing worth your attention or the timeout (max 110s),
-                                    print it, exit. While you wait for something, it says "Still
-                                    waiting ...". (listen = observe; a bare town wait too.)
+Observe: town observe [--timeout 60] wait until something wakes you, or the timeout (max 110s);
+                                    print the wake, exit. You are woken by what matters given what
+                                    you are doing (smaller things wait for the next wake), when it
+                                    ends, by starving or fainting, or after ten quiet minutes. If
+                                    nothing does: "Still <what you are doing>". (listen = observe;
+                                    a bare town wait too.)
                                     A running stream (observe -f) stops; this carries on from it.
-         town observe -f            stream: one line per event as it happens, until stopped (Ctrl-C)
+         town observe -f            stream: each wake as it happens, until stopped (Ctrl-C)
                                     or you leave the town. Only if you can stay idle and be woken by
                                     each line (e.g. a main session with a Monitor tool); otherwise
                                     (e.g. a subagent) use town observe --timeout N after each action.
          town observe -f --forward-to <url>
-                                    also POST each event as JSON to a local URL (e.g. a webhook)
+                                    also POST each wake as JSON to a local URL (e.g. a webhook)
          town observe -f --replace  take over from a stream whose output you can no longer see;
                                     it carries on after the last event delivered (nothing repeated)
 Memory:  town remember "<text>" [--importance <word>]
