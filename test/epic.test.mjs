@@ -110,7 +110,7 @@ test('needs are words, never numbers; you are told what you are doing and why; w
   assert.equal(waitArgs.until, 'free');
   assert.equal(waitArgs.name, 'Rosa');
   assert.equal(waitArgs.because, 'I owe her an apology');
-  assert.equal(waitArgs.contract, '0.4.0');
+  assert.equal(waitArgs.contract, '0.4.1');
   assert.match(waited, /^You wait until Rosa is free\. \(because: I owe her an apology\)/);
   for (const line of [
     "You feel lonely: you haven't talked with anyone for a while.",

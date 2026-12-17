@@ -61,7 +61,7 @@ test('remember takes importance as one of five words, and refuses anything else'
   assert.match(number, /--importance must be one of trivial, minor, notable, important, vital \(least to most important\)/);
   // The word as given, none when left out; the refused one never reached the server.
   assert.deepEqual(sent.map((a) => [a.text, a.importance, a.contract]), [
-    ['Ana pulled me out of the lake.', 'vital', '0.4.0'],
-    ['Ana waved.', undefined, '0.4.0'],
+    ['Ana pulled me out of the lake.', 'vital', '0.4.1'],
+    ['Ana waved.', undefined, '0.4.1'],
   ]);
 });

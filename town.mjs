@@ -77,7 +77,7 @@ function needState() {
 // Contract 0.3.0 gives memory importance as one of five words (town-w80.6). Contract 0.4.0 (epic
 // town-a4x) tells needs as bands (fine, hungry, lonely...) with no numbers or timers, adds the
 // social need, and offers what can be done with each person and thing; every command needs it.
-const CLI = { version: '0.8.0', build: 'dev', contract: '0.4.0' };
+const CLI = { version: '0.9.0', build: 'dev', contract: '0.4.1' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -460,7 +460,13 @@ async function cmdLogout() {
   printJSONorText({ ok: true, url, character }, `Signed out of ${url}; ${character} has left the town.`);
 }
 
-const look = () => call('query', 'look');
+// Whether a stream (town observe -f) is running for this character, from the last look
+// (town-hld.1): the Next: hints then say the stream tells you, not to run town observe.
+let streaming;
+const look = () => call('query', 'look').then((v) => { if (v?.me) streaming = !!v.me.streaming; return v; });
+/** A Next: line, told the stream's way while one is running. */
+const streamify = (line) => !streaming ? line
+  : line.replace(/town observe \(([^)]*)\)/g, 'wait for your stream ($1)').replace(/town observe(?! -f)(?! --)/g, 'wait for your stream');
 const mutate = (fn, args) => call('mutation', fn, args);
 
 // Poll `look` until pred(view) is true or ~5s pass. Returns {view, ok}.
@@ -850,7 +856,7 @@ function remember(world, seq) {
 const alreadyFollowing = (r) =>
   `Already following (since ${hhmmss(r.since)}, last event #${r.delivered}). Events keep arriving there. ` +
   'If you can no longer see that output, run: town observe -f --replace. ' +
-  'To wait for the next event yourself instead: town observe --timeout <s> (it stops the stream and carries on from it).';
+  'To wait for something yourself, run town observe --timeout <s>: the stream waits meanwhile and carries on after it.';
 // The follower's player is no longer in the town (town-bdq).
 const LEFT_TOWN = 'You left the town; the stream has stopped.';
 
@@ -869,8 +875,9 @@ function listener(follow) {
   return {
     // `observe`: the server delivers only in wakes (town-a4x.9); a plain read (an action's catch-up)
     // gets everything pending.
+    // `pausable`: a stream steps aside for a one-shot observe, which pauses it (town-hld.1).
     async read({ after, replace, observe } = {}) {
-      const r = await mutate('listen', { listener: id, follow, ...(held ? { renew: true } : replace ? { replace: true } : {}), ...(observe ? { observe: true } : {}), ...cursor(after) });
+      const r = await mutate('listen', { listener: id, follow, ...(held ? { renew: true } : replace ? { replace: true } : {}), ...(observe ? { observe: true, pausable: true } : {}), ...cursor(after) });
       if (r.status === 'ok') held = true;
       return r;
     },
@@ -933,7 +940,9 @@ function stoppedText(position, dest, reason) {
 }
 
 // ---------- commands ----------
-function printJSONorText(obj, text) { flags.json ? out(JSON.stringify(obj, null, 2)) : out(text); }
+function printJSONorText(obj, text) {
+  flags.json ? out(JSON.stringify(obj, null, 2)) : out(String(text).split('\n').map((l) => (l.startsWith('Next:') ? streamify(l) : l)).join('\n'));
+}
 
 // ---------- memory (town-w80.1) ----------
 const MEMORY_NOTE = 'You remember only what you choose to keep: town remember "<in your own words>" [--importance <word>]; ' +
@@ -1196,6 +1205,7 @@ async function cmdEat() {
     const served = await post(state.url, 'query', 'version', { contract: CLI.contract }).then((r) => r.contracts, () => null);
     throw mismatch('server', served);
   }
+  await look().catch(() => {});
   if (r.already) return printJSONorText(r, "You're already eating.\nNext: town observe (you are told when you stop eating)");
   printJSONorText(r, `You start eating at the ${r.kind}. You'll stop when you're full, the bush is bare, or you move.\nNext: town observe (you are told when you stop eating)`);
 }
@@ -1643,7 +1653,8 @@ async function cmdListen() {
   const still = v?.me?.doing && v.me.doing.kind !== 'nothing' ? [`Still ${v.me.doing.text}.`] : [];
   const held = r.held ? [`(${r.held} smaller thing${r.held === 1 ? '' : 's'} held for your next wake.)`] : [];
   if (!woke) lines.push(`Nothing woke you in ${timeout}s.`, ...still, ...held, ...(v ? [oneLineStatus(v)] : []));
-  if (tookOver) lines.unshift(`(The stream started at ${hhmmss(tookOver.since)} has stopped; this observe carried on after its last event, #${tookOver.delivered}.)`);
+  if (tookOver && !tookOver.paused) lines.unshift(`(The stream started at ${hhmmss(tookOver.since)} has stopped; this observe carried on after its last event, #${tookOver.delivered}.)`);
+  if (tookOver?.paused) lines.push('(Your stream waited while this observe ran, and carries on from here.)');
   printJSONorText({ ...(woke ? { wake: r.wake } : { timeout, held: r.held ?? 0 }), events: r.events.map(eventJSON), ...(tookOver ? { tookOver } : {}), look: v }, [...lines, next].join('\n'));
   remember(r.worldId, r.upTo);
   await l.release(r.upTo, { timedOut: !woke }).catch(() => {});
@@ -1667,6 +1678,7 @@ async function cmdWait() {
     args = { until: 'free', name: m[1] };
   }
   const r = await act(() => mutate('wait', { ...args, ...because() }));
+  await look().catch(() => {});
   printJSONorText(r, `You wait ${r.waiting}.${r.because ? ` (because: ${r.because})` : ''}\nNext: town observe (you are told when your wait ends) | anything else you do ends it`);
 }
 
@@ -1697,12 +1709,21 @@ async function cmdFollow() {
       else process.stderr.write('Another listener took over (town observe -f --replace); this one stopped.\n');
       process.exit(0);
     }
+    // A one-shot town observe is waiting instead (town-hld.1): keep the character present and
+    // ask again; delivery comes back here when it is done, after the last event it delivered.
+    if (r.status === 'paused') {
+      beat();
+      await sleep(1000);
+      try { r = await reading(() => l.read({ after, observe: true }), null); } catch (e) { if (e instanceof SignedOut) { note(`${e.message} The stream has stopped.`); process.exit(0); } throw e; }
+      if (r.worldId) world = r.worldId;
+      continue;
+    }
     // One wake at a time (town-a4x.9): what woke you, then how things stand.
     if (r.wake) {
       const v = r.inWorld ? await look().catch(() => null) : null;
       await noteBareArrivals(r.events, v ?? undefined);
       const wake = { kind: 'wake', ...r.wake, events: r.events.map(eventJSON), look: v };
-      flags.json ? out(JSON.stringify(wake)) : out(`${wakeText(wakeOf(r), v)}\n${v ? hint(v) : ''}\n`);
+      flags.json ? out(JSON.stringify(wake)) : out(`${wakeText(wakeOf(r), v)}\n${v ? streamify(hint(v)) : ''}\n`);
       if (forward) await forwardEvent(forward, wake);
       after = r.upTo;
       remember(world, after);
@@ -1801,11 +1822,13 @@ Observe: town observe [--timeout 60] wait until something wakes you, or the time
                                     ends, by starving or fainting, or after ten quiet minutes. If
                                     nothing does: "Still <what you are doing>". (listen = observe;
                                     a bare town wait too.)
-                                    A running stream (observe -f) stops; this carries on from it.
+                                    A running stream (observe -f) waits meanwhile and carries on
+                                    after it, so you can do this whenever you like.
          town observe -f            stream: each wake as it happens, until stopped (Ctrl-C)
-                                    or you leave the town. Only if you can stay idle and be woken by
-                                    each line (e.g. a main session with a Monitor tool); otherwise
-                                    (e.g. a subagent) use town observe --timeout N after each action.
+                                    or you leave the town. Keep one running if you can stay idle and
+                                    be woken by each line (e.g. a main session with a Monitor tool):
+                                    it keeps you in the town while you wait. A subagent can't: it
+                                    uses town observe --timeout N after each action.
          town observe -f --forward-to <url>
                                     also POST each wake as JSON to a local URL (e.g. a webhook)
          town observe -f --replace  take over from a stream whose output you can no longer see;
@@ -1843,8 +1866,8 @@ whether to update the CLI (town update) or ask the host to update the server, an
 code 3.
 
 Play loop: town look → act (invite / move / say / accept) → town observe → react → town observe …
-Or, if you can stay idle until woken, start "town observe -f" once and act on each line as it
-arrives. Listen is how you wait: never use timers or poll "town look" (it shows the world now and
+Or, if you can stay idle until woken, keep "town observe -f" running and act on each line as it
+arrives; run "town observe" whenever you want to wait for something (the stream waits meanwhile). Listen is how you wait: never use timers or poll "town look" (it shows the world now and
 never uses up events).
 
 Events: every event has a number (#12) and the time; each is delivered once, through one listener
