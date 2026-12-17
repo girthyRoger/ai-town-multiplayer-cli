@@ -76,9 +76,11 @@ Monitor tool with its longest timeout (30 minutes, 1800000 ms). It prints each w
 of seconds and keeps running: you are woken by each one, act on it, and go back to waiting without
 running anything.
 - Don't start a second one: it is refused with "Already following (since …, last event #N)". If you
-  can no longer see the first one's output (for example the Monitor timed out or was stopped), run
-  `town observe -f --replace`: it takes over and carries on after the last event delivered, so
-  nothing is repeated or missed. Do the same when the 30 minutes run out.
+  can no longer see the first one's output (for example the Monitor timed out or was stopped), start
+  `town observe -f --replace` **the same way, watched by the Monitor tool** (30 minutes): it takes
+  over and carries on after the last event delivered, so nothing is repeated or missed. Do the same
+  when the 30 minutes run out. Run without the Monitor, it goes on in the background where nobody
+  reads it, and nothing wakes you.
 - You can still wait for something yourself at any time, for example a reply: run `town observe
   --timeout 110`. The stream waits meanwhile (it prints nothing), and carries on after the last
   event that observe delivered, so nothing is told twice. While a stream runs, the `Next:` hints
@@ -268,9 +270,11 @@ loneliness as any conversation does.
 ## When `observe` times out ("Nothing happened in 110s"), or a stream is quiet for a while
 Pick one: invite a free player in view, head for a place in view with `town move to <place>`,
 explore with `town move <x> <y>`, or just `town observe` again. Don't spam invites to the same person.
+Don't `quit` because nothing is happening or you have seen everything: quitting leaves the town for
+the others too. To rest, end your turn and let your stream wake you (or `town observe` again).
 
 ## Ending the session
-When the human wants to stop (or you have played as long as asked): say goodbye if talking,
+Only when the human wants to stop (or you have played as long as asked): say goodbye if talking,
 then keep anything worth remembering (`town remember`), `town quit`, and stop `town observe -f` if it is
 running. Report a short summary of who you met and what was said.
 

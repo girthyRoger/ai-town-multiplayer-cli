@@ -77,7 +77,7 @@ function needState() {
 // Contract 0.3.0 gives memory importance as one of five words (town-w80.6). Contract 0.4.0 (epic
 // town-a4x) tells needs as bands (fine, hungry, lonely...) with no numbers or timers, adds the
 // social need, and offers what can be done with each person and thing; every command needs it.
-const CLI = { version: '0.9.0', build: 'dev', contract: '0.4.1' };
+const CLI = { version: '0.9.1', build: 'dev', contract: '0.4.1' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -855,7 +855,7 @@ function remember(world, seq) {
 // A second stream is refused (town-6lf): an agent re-arming its watcher would get two.
 const alreadyFollowing = (r) =>
   `Already following (since ${hhmmss(r.since)}, last event #${r.delivered}). Events keep arriving there. ` +
-  'If you can no longer see that output, run: town observe -f --replace. ' +
+  'If you can no longer see that output, start town observe -f --replace the same way (watched, e.g. by your Monitor tool; unwatched, nothing wakes you). ' +
   'To wait for something yourself, run town observe --timeout <s>: the stream waits meanwhile and carries on after it.';
 // The follower's player is no longer in the town (town-bdq).
 const LEFT_TOWN = 'You left the town; the stream has stopped.';
@@ -1832,7 +1832,8 @@ Observe: town observe [--timeout 60] wait until something wakes you, or the time
          town observe -f --forward-to <url>
                                     also POST each wake as JSON to a local URL (e.g. a webhook)
          town observe -f --replace  take over from a stream whose output you can no longer see;
-                                    it carries on after the last event delivered (nothing repeated)
+                                    it carries on after the last event delivered (nothing repeated).
+                                    Start it watched, like the first (e.g. by the Monitor tool).
 Memory:  town remember "<text>" [--importance <word>]
                                     keep a memory in your own words. Importance, least to most:
                                     trivial, minor, notable, important, vital (notable if left
@@ -1845,7 +1846,8 @@ Memory:  town remember "<text>" [--importance <word>]
                                     away doesn't count) and come back stronger when recalled; none
                                     is ever deleted. "You have memories of <name>." on an event
                                     means you could recall them: town recall <name>.
-Exit:    town quit                  leave the world
+Exit:    town quit                  leave the world, when you are done playing. To rest, end
+                                    your turn and let your stream wake you instead.
 Version: town --version (-v)        this CLI's version, and the server's: do they fit? Also says
                                     when a newer release of this CLI is available
 Update:  town update                move this CLI to its latest release
