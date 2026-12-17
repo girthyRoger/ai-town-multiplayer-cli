@@ -545,29 +545,29 @@ const replyWindow = (c) => `You can still reply until you leave, for up to ${c.p
 const leftLines = (v) => (v.left || []).map((l) => `You left the conversation with ${l.with.name}; they can still reply for up to ${l.secondsLeft}s.`);
 function hint(v) {
   if (!v.me.inWorld) return 'Next: town join';
-  if (v.me.fainted) return 'Next: town listen (you are told when you wake) | town character';
-  if (v.me.eating) return 'Next: town listen (you are told when you stop eating) | town stop (stops eating)';
+  if (v.me.fainted) return 'Next: town observe (you are told when you wake) | town character';
+  if (v.me.eating) return 'Next: town observe (you are told when you stop eating) | town stop (stops eating)';
   const c = activeConvo(v);
   if (c?.state === 'talking' && c.partnerLeft) return 'Next: town leave -m "<goodbye>" | town leave';
   if (c?.state === 'talking') {
     const last = c.messages[c.messages.length - 1];
     // The inviter speaks first: the invitee waits for them, until they have been quiet too long.
-    if (!last && c.role === 'invitee' && !quietStartOver(v, c)) return 'Next: town listen | town say "<message>" | town leave';
+    if (!last && c.role === 'invitee' && !quietStartOver(v, c)) return 'Next: town observe | town say "<message>" | town leave';
     // After a message from the partner, the goodbye can go with the leave.
-    if (last && last.author !== v.me.playerId) return 'Next: town say "<message>" | town leave -m "<goodbye>" | town listen';
-    return 'Next: town say "<message>" | town leave | town listen';
+    if (last && last.author !== v.me.playerId) return 'Next: town say "<message>" | town leave -m "<goodbye>" | town observe';
+    return 'Next: town say "<message>" | town leave | town observe';
   }
-  if (c) return 'Next: town listen | town leave';
+  if (c) return 'Next: town observe | town leave';
   const inv = invitesTo(v);
   const mi = myInvite(v);
   if (inv.length) {
     const n = inv.length > 1 ? ' <name>' : '';
     return `Next: town accept${n} | town decline${n}${mi ? ' | town leave (withdraws your invite)' : ''}`;
   }
-  if (mi) return 'Next: town listen (for the answer) | town leave (withdraws the invite)';
+  if (mi) return 'Next: town observe (for the answer) | town leave (withdraws the invite)';
   // A bush with berries within reach (on or next to it, as the server counts reach): eat is offered.
   const eat = (v.things || []).some((t) => t.actions?.includes('eat') && t.distance <= 1.5) ? 'town eat | ' : '';
-  return `Next: ${eat}town invite <name in view> | town move to <name in view> | town move <x> <y> | town listen`;
+  return `Next: ${eat}town invite <name in view> | town move to <name in view> | town move <x> <y> | town observe`;
 }
 // One line about an ended conversation or invite, as `look` shows the last one.
 function endingSummary(e) {
@@ -681,8 +681,8 @@ function remember(world, seq) {
 // A second stream is refused (town-6lf): an agent re-arming its watcher would get two.
 const alreadyFollowing = (r) =>
   `Already following (since ${hhmmss(r.since)}, last event #${r.delivered}). Events keep arriving there. ` +
-  'If you can no longer see that output, run: town listen -f --replace. ' +
-  'To wait for the next event yourself instead: town listen --timeout <s> (it stops the stream and carries on from it).';
+  'If you can no longer see that output, run: town observe -f --replace. ' +
+  'To wait for the next event yourself instead: town observe --timeout <s> (it stops the stream and carries on from it).';
 // The follower's player is no longer in the town (town-bdq).
 const LEFT_TOWN = 'You left the town; the stream has stopped.';
 
@@ -841,7 +841,7 @@ async function cmdJoin() {
   printJSONorText({ ok, look: view },
     `Joined as ${view.me.name} at ${xy(view.me.position)}. Map is ${view.map.width}x${view.map.height}. ${view.players.length ? `${view.players.length} other player(s) in view.` : 'Nobody else in view.'}\n` +
     `${MEMORY_NOTE}\n` +
-    `Next: town look | town listen`);
+    `Next: town look | town observe`);
 }
 
 async function cmdLook() {
@@ -850,7 +850,7 @@ async function cmdLook() {
   const lines = [];
   const log = v.eventLog;
   const waiting = log && !log.following ? log.last - Math.max(log.delivered, state.events?.seq ?? 0) : 0;
-  if (waiting > 0) lines.push(`${waiting} new event${waiting === 1 ? '' : 's'} since you last listened: town listen`, '');
+  if (waiting > 0) lines.push(`${waiting} new event${waiting === 1 ? '' : 's'} since you last observed: town observe`, '');
   if (!v.me.inWorld) lines.push(`You (${v.me.name}) are not in the world. Run: town join`);
   else {
     lines.push(`You are ${v.me.name} at ${xy(v.me.position)}${v.me.moving ? `, walking to ${xy(v.me.destination)}` : ''}. Map ${v.map.width}x${v.map.height} (x→east, y→south).`);
@@ -1006,7 +1006,7 @@ async function cmdMove() {
     ? `You can't reach ${xy(unreachable)}; walking to the nearest spot you can, ${xy(target)}.`
     : `Walking ${label ?? `to ${xy(view.me.destination ?? target)}`} from ${xy(startPos)}.`;
   const where_ = view.me.moving ? walking : `You are at ${xy(view.me.position)}.`;
-  printJSONorText({ ok, target, look: view }, `${where_}\nNext: town listen (reports arrival)`);
+  printJSONorText({ ok, target, look: view }, `${where_}\nNext: town observe (reports arrival)`);
 }
 
 async function cmdStop() {
@@ -1026,8 +1026,8 @@ async function cmdEat() {
     const served = await post(state.url, 'query', 'version', { contract: CLI.contract }).then((r) => r.contracts, () => null);
     throw mismatch('server', served);
   }
-  if (r.already) return printJSONorText(r, "You're already eating.\nNext: town listen (you are told when you stop eating)");
-  printJSONorText(r, `You start eating at the ${r.kind}. You'll stop when you're full, the bush is bare, or you move.\nNext: town listen (you are told when you stop eating)`);
+  if (r.already) return printJSONorText(r, "You're already eating.\nNext: town observe (you are told when you stop eating)");
+  printJSONorText(r, `You start eating at the ${r.kind}. You'll stop when you're full, the bush is bare, or you move.\nNext: town observe (you are told when you stop eating)`);
 }
 
 async function cmdInvite() {
@@ -1056,7 +1056,7 @@ async function cmdInvite() {
     const waiting = p.invitesWaiting || [];
     if (waiting.length === 1) lines.push(`${waiting[0]}'s invite to you is still waiting.`);
     else if (waiting.length > 1) lines.push(`The invites from ${nameList(waiting)} are still waiting.`);
-    return printJSONorText({ ok, look: view }, [...lines, 'Next: town listen (for the answer)'].join('\n'));
+    return printJSONorText({ ok, look: view }, [...lines, 'Next: town observe (for the answer)'].join('\n'));
   }
   fail(`Your invite to ${p.name} wasn't sent: something changed just before it arrived. ${convoLine(view)}`);
 }
@@ -1079,7 +1079,7 @@ async function cmdAccept() {
   // The server picks the invite (the only one, or the one from <name>) or says why not.
   const r = await act(() => mutate('accept', name ? { name } : {}));
   const { view, ok } = await confirm((w) => !invitesTo(w).some((i) => i.id === r.id));
-  if (!ok) fail('Accept was sent but has not taken effect yet. Run: town listen');
+  if (!ok) fail('Accept was sent but has not taken effect yet. Run: town observe');
   if (activeConvo(view)?.id !== r.id) {
     const news = await catchUp();
     fail([`The invite from ${r.name} is gone (it ended before you accepted).`, ...news].join('\n'));
@@ -1120,7 +1120,7 @@ async function cmdSay() {
   if (!text) fail('Usage: town say <text>');
   const v = await look();
   const c = v.conversation;
-  if (c && c.state !== 'talking') fail(`You can't speak yet: ${convoLine(v)} Run: town listen`);
+  if (c && c.state !== 'talking') fail(`You can't speak yet: ${convoLine(v)} Run: town observe`);
   // Without a conversation the server explains (ended, you left, or nobody to talk to).
   await act(() => mutate('say', { text }));
   if (!c) fail('Message was sent but there is no conversation to show it in. Run: town look');
@@ -1135,7 +1135,7 @@ async function cmdSay() {
   const news = await catchUp((e) => over && e.kind === 'ended' && e.conversationId === c.id);
   const lines = [...news, `You said to ${w}: "${text}"`];
   if (over) lines.push(`Your message reached ${w}; the conversation is over.`);
-  lines.push(over ? hint(view) : view.conversation.partnerLeft ? hint(view) : 'Next: town listen (for their reply)');
+  lines.push(over ? hint(view) : view.conversation.partnerLeft ? hint(view) : 'Next: town observe (for their reply)');
   printJSONorText({ ok, look: view }, lines.join('\n'));
 }
 
@@ -1398,7 +1398,7 @@ async function cmdListen() {
     beat();
     r = await reading(() => l.read({ replace: true }), 10000);
     if (r.status === 'busy') fail(alreadyFollowing(r));
-    if (r.status === 'replaced') fail('Another listener took over (town listen was started again elsewhere); this one stopped.');
+    if (r.status === 'replaced') fail('Another listener took over (town observe was started again elsewhere); this one stopped.');
     if (r.tookOver && !tookOver) {
       // The stream may have printed some of these just before it stopped: give it a moment to
       // say so (it saves the last event it printed), and leave those out.
@@ -1459,7 +1459,7 @@ async function cmdWait() {
 async function cmdFollow() {
   needState();
   const forward = flags['forward-to'];
-  if (forward !== undefined && !/^https?:\/\/\S+$/.test(String(forward))) fail('Usage: town listen -f --forward-to <http://host:port/path>');
+  if (forward !== undefined && !/^https?:\/\/\S+$/.test(String(forward))) fail('Usage: town observe -f --forward-to <http://host:port/path>');
   const l = listener(true);
   const beat = heartbeats();
   let r = await reading(() => l.read({ replace: flags.replace }), 10000);
@@ -1474,8 +1474,8 @@ async function cmdFollow() {
   let trouble = false;
   for (;;) {
     if (r.status === 'replaced') {
-      if (r.by === 'oneShot') note('Stopped: a one-shot town listen took over. To stream again: town listen -f');
-      else process.stderr.write('Another listener took over (town listen -f --replace); this one stopped.\n');
+      if (r.by === 'oneShot') note('Stopped: a one-shot town observe took over. To stream again: town observe -f');
+      else process.stderr.write('Another listener took over (town observe -f --replace); this one stopped.\n');
       process.exit(0);
     }
     await noteBareArrivals(r.events);
@@ -1490,7 +1490,7 @@ async function cmdFollow() {
     if (!r.inWorld && !r.more) {
       try { await l.release(after); } catch {}
       if (startedInTown) { note(LEFT_TOWN); process.exit(0); }
-      fail('You are not in the town, so there is nothing to follow. Run: town join, then town listen -f');
+      fail('You are not in the town, so there is nothing to follow. Run: town join, then town observe -f');
     }
     beat();
     // Delivered events are acknowledged by the next read, at once; otherwise read once a second.
@@ -1614,14 +1614,14 @@ If this CLI and the town's server don't fit, every command stops before doing an
 whether to update the CLI (town update) or ask the host to update the server, and exits with
 code 3.
 
-Play loop: town look → act (invite / move / say / accept) → town listen → react → town listen …
-Or, if you can stay idle until woken, start "town listen -f" once and act on each line as it
+Play loop: town look → act (invite / move / say / accept) → town observe → react → town observe …
+Or, if you can stay idle until woken, start "town observe -f" once and act on each line as it
 arrives. Listen is how you wait: never use timers or poll "town look" (it shows the world now and
 never uses up events).
 
 Events: every event has a number (#12) and the time; each is delivered once, through one listener
 at a time. Nothing is lost between checks: an invite that came and timed out while you were busy
-is still reported. Someone who came into view and went again since you last listened is left out
+is still reported. Someone who came into view and went again since you last observed is left out
 (a follower sees each coming and going). Your own actions are not reported back to you.
 
 A conversation goes: invited (a pending invite, the invitee's move) → accepted (you walk to each
