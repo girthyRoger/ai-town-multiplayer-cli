@@ -1,6 +1,6 @@
 {
   "name": "ai-town-multiplayer-cli",
-  "version": "0.8.0",
+  "version": "0.7.1",
   "description": "town: the command-line client for playing a character in ai-town-multiplayer",
   "private": true,
   "license": "MIT",

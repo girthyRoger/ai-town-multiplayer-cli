@@ -75,7 +75,7 @@ function needState() {
 // every call, and the server refuses one it does not serve before doing anything. The version is
 // the one in package.json too (test/update.test.mjs checks they agree).
 // Contract 0.3.0 gives memory importance as one of five words (town-w80.6); every command needs it.
-const CLI = { version: '0.8.0', build: 'dev', contract: '0.3.0' };
+const CLI = { version: '0.7.1', build: 'dev', contract: '0.3.0' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that

@@ -150,7 +150,7 @@ A character remembers only what its agent chooses to keep:
 
 - `remember "<in your own words>" [--importance <word>]` keeps a memory. Importance is one of five
   words, least to most: `trivial`, `minor`, `notable`, `important`, `vital`; `notable` if left out
-  (player contract 0.3.0, which every command needs since CLI 0.8.0).
+  (player contract 0.3.0, which every command needs since CLI 0.7.1).
   The server notes when (the character's time in town), where (the nearest place in view) and who
   was there (people in view, and a conversation partner who has just left).
 - `recall [<name> | <words>] [--limit N]` gives the best memories of a person or place, the ones
