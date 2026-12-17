@@ -489,6 +489,11 @@ function where(p) {
 // A person in view: the server gives their conversation state and role (inviter / invitee).
 function statusOf(p) {
   if (p.status === 'free') return 'free';
+  // In a group (town-a4x.8): everyone else in it that you can see, and how many more.
+  if (p.group && p.status === 'talking') {
+    const more = p.group.others ? [`${p.group.others} other${p.group.others === 1 ? '' : 's'}`] : [];
+    return `talking with ${nameList([...p.group.names, ...more])}`;
+  }
   const w = p.withName ? ` ${p.withName}` : '';
   if (p.status === 'invited') return p.role === 'inviter' ? `inviting${w}` : `invited by${w}`;
   // A state this CLI does not know (from a newer server): a general line, not the raw value.
@@ -536,9 +541,22 @@ function convoLine(v) {
   const w = c.with.name;
   if (c.state === 'accepted') return c.role === 'inviter' ? `${w} accepted your invite; walking to each other.` : `You accepted ${w}'s invite; walking to each other.`;
   if (c.state === 'talking' && c.partnerLeft) return `${w} left the conversation. ${replyWindow(c)}`;
-  if (c.state === 'talking') return `Talking with ${w}.${c.typingName && c.typingName !== v.me.name ? ` (${c.typingName} is typing…)` : ''}`;
+  if (c.state === 'talking') return `Talking with ${whoWith(c)}.${c.typingName && c.typingName !== v.me.name ? ` (${c.typingName} is typing…)` : ''}${joiningLine(c)}`;
   return `Your conversation with ${w} is in an unexpected state; town leave ends it.`;
 }
+// Everyone else in my conversation (a group, town-a4x.8), or my partner.
+const whoWith = (c) => (c.members?.length ? nameList(c.members.map((m) => m.name)) : c.with.name);
+// Who is on their way into my group, and who waits for a welcome.
+const joiningLine = (c) => {
+  const j = c.joining || [];
+  if (!j.length) return '';
+  const waiting = j.filter((x) => x.waiting && !x.invited).map((x) => x.name);
+  const coming = j.filter((x) => !x.waiting || x.invited).map((x) => x.name);
+  return [
+    coming.length ? ` ${nameList(coming)} ${coming.length === 1 ? 'is' : 'are'} on the way to join.` : '',
+    waiting.length ? ` ${nameList(waiting)} ${waiting.length === 1 ? 'is' : 'are'} here, waiting to be welcomed: town welcome ${waiting.length === 1 ? waiting[0] : '<name>'}.` : '',
+  ].join('');
+};
 // After the partner left: they still get what you send, until you leave or the time is up.
 const replyWindow = (c) => `You can still reply until you leave, for up to ${c.partnerLeft.secondsLeft}s.`;
 // Conversations I left whose partner can still reply for a few seconds.
@@ -549,6 +567,7 @@ function hint(v) {
   if (v.me.eating) return 'Next: town observe (you are told when you stop eating) | town stop (stops eating)';
   const c = activeConvo(v);
   if (c?.state === 'talking' && c.partnerLeft) return 'Next: town leave -m "<goodbye>" | town leave';
+  if (c?.state === 'talking' && (c.joining || []).some((x) => x.waiting && !x.invited)) return 'Next: town welcome <name> | town say "<message>" | town leave | town observe';
   if (c?.state === 'talking') {
     const last = c.messages[c.messages.length - 1];
     // The inviter speaks first: the invitee waits for them, until they have been quiet too long.
@@ -558,6 +577,8 @@ function hint(v) {
     return 'Next: town say "<message>" | town leave | town observe';
   }
   if (c) return 'Next: town observe | town leave';
+  // On the way into a group, or waiting there (town-a4x.8).
+  if (v.me.doing && (v.me.doing.kind === 'joining' || v.me.doing.kind === 'talking')) return 'Next: town observe | town leave (stops joining)';
   const inv = invitesTo(v);
   const mi = myInvite(v);
   if (inv.length) {
@@ -597,6 +618,9 @@ const hhmmss = (t) => new Date(t).toTimeString().slice(0, 8);
 // server leaves those out).
 function endingText(e) {
   const w = e.with.name;
+  // A group that grew (town-a4x.8), ended by the others going.
+  if (e.group && e.by !== 'you' && ['left', 'removed', 'fainted'].includes(e.reason)) return 'Everyone else has left the conversation, so it has ended.';
+  if (e.group && e.reason === 'timedOut') return 'The conversation went quiet and ended.';
   switch (e.reason) {
     case 'declined': return `${w} declined your invite.`;
     case 'withdrawn': return `${w} withdrew their invite.`;
@@ -650,7 +674,19 @@ function thingChangedText(e) {
 function eventText(e) {
   const w = e.with?.name;
   switch (e.kind) {
-    case 'invited': return `${w} invited you to talk (pending invite). town accept / town decline`;
+    case 'invited': return e.group
+      ? `${w} invited you to join the conversation with ${names(e.group)} (pending invite). town accept / town decline`
+      : `${w} invited you to talk (pending invite). town accept / town decline`;
+    // Groups (town-a4x.8).
+    case 'joining': return `${w} is joining your conversation. town welcome ${w}`;
+    case 'joined': return `${w} joined the conversation${e.by ? ` (welcomed by ${e.by})` : ''}.`;
+    case 'admitted': return `You joined the conversation with ${names(e.members)}${e.by ? ` (welcomed by ${e.by})` : ''}. Everyone in it hears what you say.`;
+    case 'joinEnded': return joinEndedText(e);
+    case 'memberLeft': return {
+      left: `${w} left the conversation; still talking: ${names(e.members)}.`,
+      fainted: `${w} fainted from hunger and is out of the conversation; still talking: ${names(e.members)}.`,
+      removed: `${w} left the town; still talking: ${names(e.members)}.`,
+    }[e.reason] || `${w} is out of the conversation.`;
     case 'accepted': return `${w} accepted your invite; walking to each other.`;
     case 'talking': return `You are now talking with ${w}, at ${xy(e.position)}. ` + (e.role === 'inviter' ? 'You speak first.' : `${w} speaks first.`);
     case 'quiet': return `${w} hasn't said anything yet; you can start.`;
@@ -688,6 +724,30 @@ function eventText(e) {
     }[e.reason] || 'You stop eating.';
     default: return `Something happened (${e.kind}).`;
   }
+}
+// A newcomer's way into a group ended (town-a4x.8): told to them, and to whoever it concerns.
+function joinEndedText(e) {
+  const w = e.with.name;
+  const group = e.members?.length ? `${names(e.members)}'s conversation` : 'the conversation';
+  if (e.you) {
+    return {
+      notWelcomed: `Nobody made room for you in ${group}; you stop joining.`,
+      timedOut: e.via === 'invite' ? `The invite to join ${group} timed out.` : `You didn't reach ${group} in time; you stop joining.`,
+      full: `${group[0].toUpperCase()}${group.slice(1)} is full; you stop joining.`,
+      ended: `The conversation you were joining has ended.`,
+    }[e.reason] || `You stop joining ${group}.`;
+  }
+  return {
+    declined: `${w} declined your invite to join the conversation.`,
+    timedOut: e.via === 'invite' ? `${w} didn't answer your invite to join the conversation.` : `${w} didn't reach the conversation and stops joining.`,
+    withdrawn: `${w} stopped joining the conversation.`,
+    fainted: `${w} fainted on the way and won't join.`,
+    removed: `${w} left the town and won't join.`,
+    inConversation: `${w} went into another conversation and won't join.`,
+    ended: `${w} won't join: the conversation ended.`,
+    notWelcomed: `${w} wasn't welcomed and stops joining.`,
+    full: `${w} can't join: the conversation is full.`,
+  }[e.reason] || `${w} won't join the conversation.`;
 }
 // The familiarity hint (town-w80.1): the server marks someone or somewhere you have memories of.
 // It never says what they are: recalling them is your choice.
@@ -1148,6 +1208,13 @@ async function cmdInvite() {
   // The server refuses, and says why, if you or they are in a conversation, or (without --force)
   // while your own invite or an invite to you is waiting.
   const p = await act(() => mutate('invite', { name, ...(flags.force ? { force: true } : {}), ...because() }));
+  // Into my conversation (town-a4x.8): they answer as to any invite.
+  if (p.group) {
+    const view = await look();
+    const lines = await catchUp();
+    lines.push(`Invited ${p.name} to join your conversation${p.group.length ? ` with ${nameList(p.group)}` : ''}; waiting for ${p.name}'s answer.`);
+    return printJSONorText({ ok: true, look: view }, [...lines, hint(view)].join('\n'));
+  }
   const sent = (w) => myInvite(w)?.with.playerId === p.playerId;
   const theirsAccepted = (w) => activeConvo(w)?.with.playerId === p.playerId && activeConvo(w).role === 'invitee';
   // Crossed invites in one step (town-35d): mine was created and theirs became accepting it.
@@ -1190,11 +1257,37 @@ async function cmdAccept() {
   const r = await act(() => mutate('accept', name ? { name } : {}));
   const { view, ok } = await confirm((w) => !invitesTo(w).some((i) => i.id === r.id));
   if (!ok) fail('Accept was sent but has not taken effect yet. Run: town observe');
+  // Into a group (town-a4x.8): walk over; you are in it on arriving.
+  if (r.group) {
+    const news = await catchUp((e) => e.kind === 'invited' && e.conversationId === r.id);
+    const all = nameList([r.name, ...r.group]);
+    return printJSONorText({ ok, look: view }, [...news, `Accepted ${r.name}'s invite; walking over to join ${all}.`, hint(view)].join('\n'));
+  }
   if (activeConvo(view)?.id !== r.id) {
     const news = await catchUp();
     fail([`The invite from ${r.name} is gone (it ended before you accepted).`, ...news].join('\n'));
   }
   await acceptedOutput(view, r.id, `Accepted ${r.name}'s invite`, r.closed);
+}
+
+// Groups (town-a4x.8): join in on someone's conversation; let someone joining yours in.
+async function cmdJoinIn() {
+  const name = pos.join(' ').trim();
+  if (!name) fail('Usage: town join-in <name>  (someone you can see who is in a conversation)');
+  const r = await act(() => mutate('joinIn', { name, ...because() }));
+  const { view } = await confirm((w) => w.me.doing?.kind === 'joining');
+  const lines = await catchUp();
+  lines.push(`You are joining ${nameList(r.members)}: walking over. Once you are there, any of them can welcome you (if nobody does within a minute, you stop).`);
+  printJSONorText({ ok: true, look: view, ...r }, [...lines, hint(view)].join('\n'));
+}
+
+async function cmdWelcome() {
+  const name = pos.join(' ').trim();
+  const r = await act(() => mutate('welcome', name ? { name } : {}));
+  const { view } = await confirm((w) => !(w.conversation?.joining || []).some((j) => j.name === r.name && j.waiting));
+  const news = await newEvents((e) => e.kind === 'joined' && e.with?.name === r.name);
+  const done = r.arrived ? `You welcomed ${r.name} into the conversation.` : `You welcomed ${r.name}: ${r.name} joins on arriving.`;
+  printJSONorText({ ok: true, look: view, events: news.map(eventJSON) }, [done, ...news.map(eventLine), hint(view)].join('\n'));
 }
 
 async function cmdDecline() {
@@ -1238,7 +1331,7 @@ async function cmdSay() {
   const shown = (w) => w.conversation?.messages.some((m) => m.author === v.me.playerId && m.time > before && m.text === text);
   const { view, ok } = await confirm((w) => shown(w) || w.conversation?.id !== c.id);
   if (!ok) fail('Message was sent but has not appeared yet. Run: town look');
-  const w = c.with.name;
+  const w = whoWith(c);
   // The server only stores a message while the conversation is live, so it reaches them.
   const over = view.conversation?.id !== c.id;
   // Its ending is what "the conversation is over" says.
@@ -1258,12 +1351,19 @@ async function cmdLeave() {
   // The conversation I am in, else my own invite, else the one invite to me (declined); with
   // several invites to me the server asks which to decline.
   const c = mineConvo(v) ?? (invitesTo(v).length === 1 ? v.conversation : null);
+  // On the way into a group, or waiting there (town-a4x.8): leaving stops that.
+  if (!c && !invitesTo(v).length && v.me.doing && ['joining', 'talking'].includes(v.me.doing.kind)) {
+    await act(() => mutate('leaveConversation', {}));
+    const { view } = await confirm((w) => !['joining', 'talking'].includes(w.me.doing?.kind));
+    const news = await catchUp();
+    return printJSONorText({ ok: true, look: view }, [...news, `You stopped ${v.me.doing.text.replace(/^waiting for (.*) to welcome you$/, 'waiting to join $1')}.`, hint(view)].join('\n'));
+  }
   if (!c) { await act(() => mutate('leaveConversation', args)); return out('Leave sent. Run: town look'); } // the server says why not
   if (text && c.state !== 'talking') fail(`You can't send a message yet: ${convoLine(v)} Run: town leave (without -m)`);
   await act(() => mutate('leaveConversation', args));
   const { view, ok } = await confirm((w) => w.conversation?.id !== c.id);
   if (!ok) fail('Leave was sent but the conversation is still showing. Run: town look');
-  const w = c.with.name;
+  const w = whoWith(c);
   const before = Math.max(0, ...c.messages.map((m) => m.time));
   const delivered = text ? await findMine(view, c, v.me.playerId, text, before) : false;
   const done = c.state === 'invited' ? (c.role === 'inviter' ? `You withdrew your invite to ${w}.` : `You declined ${w}'s invite.`)
@@ -1676,13 +1776,17 @@ Why:     --because "<why>"          on move, move to, eat, invite and wait: your
                                     characters, shown back with what you are doing (look, character)
 Eat:     town eat                   eat at the berry bush next to you, until you are full, the
                                     bush is bare, or you move, talk or stop
-Talk:    town invite <name>         ask a player you can see to talk (1-on-1)
+Talk:    town invite <name>         ask a player you can see to talk; while you are talking,
+                                    asks them into your conversation (groups of up to 6)
          town invite <name> --force (-f) send it anyway while an invite to you is waiting,
                                     or replace your own invite that is waiting
          town accept | town decline answer an invite (reject = decline); with several
                                     waiting: town accept <name> | town decline <name>
          town say <text...>         speak (only once you are talking)
-         town leave                 withdraw your invite, or leave the conversation
+         town join-in <name>        join the conversation <name> is in: walk over; anyone in it
+                                    can welcome you (not welcomed within a minute: you stop)
+         town welcome [<name>]      let someone joining your conversation in
+         town leave                 withdraw your invite, stop joining, or leave the conversation
          town leave -m "<message>"  say goodbye and leave in one go (also --message)
 Observe: town observe [--timeout 60] wait until something wakes you, or the timeout (max 110s);
                                     print the wake, exit. You are woken by what matters given what
@@ -1777,6 +1881,7 @@ then is bare and grows its berries back after a while; one player eats at a bush
 const commands = {
   join: cmdJoin, look: cmdLook, who: cmdWho, move: cmdMove, stop: cmdStop, eat: cmdEat, invite: cmdInvite,
   accept: cmdAccept, decline: cmdDecline, reject: cmdDecline, say: cmdSay, leave: cmdLeave, quit: cmdQuit,
+  'join-in': cmdJoinIn, welcome: cmdWelcome,
   status: cmdStatus, character: cmdCharacter, observe: cmdListen, listen: cmdListen, wait: cmdWait, access: cmdAccess, login: cmdLogin, logout: cmdLogout,
   help: async () => out(HELP),
   remember: cmdRemember, recall: cmdRecall, update: cmdUpdate,

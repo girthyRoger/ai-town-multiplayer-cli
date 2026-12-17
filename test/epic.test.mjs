@@ -23,6 +23,15 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     { kind: 'activityChanged', with: { name: 'Una' }, activity: 'walking', was: 'standing', heading: 'north', towards: 'you', direction: 'south', cells: 5 },
     { kind: 'activityChanged', with: { name: 'Una' }, activity: 'standing', was: 'walking', direction: 'south', cells: 2 },
     { kind: 'thingChanged', thing: 'the berry bush by the copse', change: 'berries', direction: 'south', cells: 3 },
+    // Groups (town-a4x.8).
+    { kind: 'invited', with: { name: 'Ada' }, group: [{ name: 'Ben' }, { name: 'Cy' }] },
+    { kind: 'joining', with: { name: 'Cy' } },
+    { kind: 'joined', with: { name: 'Cy' }, members: [{ name: 'Ben' }], by: 'you' },
+    { kind: 'admitted', with: { name: 'Tess' }, members: [{ name: 'Ada' }, { name: 'Ben' }], by: 'Ben' },
+    { kind: 'joinEnded', with: { name: 'Tess' }, you: true, via: 'joinIn', reason: 'notWelcomed', members: [{ name: 'Ada' }, { name: 'Ben' }] },
+    { kind: 'joinEnded', with: { name: 'Dee' }, you: false, via: 'invite', reason: 'declined', members: [{ name: 'Ada' }] },
+    { kind: 'memberLeft', with: { name: 'Dee' }, reason: 'left', members: [{ name: 'Ada' }, { name: 'Ben' }] },
+    { kind: 'ended', with: { name: 'Ben' }, reason: 'left', by: 'them', reached: 'talking', group: true },
   ].map((e, i) => ({ seq: i + 1, at: Date.UTC(2026, 11, 17, 14, 0, i), wakes: true, ...e }));
   const doing = { kind: 'waiting', text: 'waiting until Rosa is free', because: 'I owe her an apology' };
   const look = {
@@ -33,6 +42,8 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     players: [
       { playerId: 'p:2', name: 'Moss', kind: 'player', controlledBy: 'player', description: '', position: { x: 6, y: 4 }, distance: 2, direction: 'east', status: 'free', movement: { kind: 'standing' }, actions: ['invite'],
         hereSince: Date.UTC(2026, 11, 17, 13, 58), talkedAt: Date.UTC(2026, 11, 17, 13, 40) },
+      { playerId: 'p:3', name: 'Rowan', kind: 'player', controlledBy: 'player', description: '', position: { x: 4, y: 8 }, distance: 4, direction: 'south', status: 'talking', withName: 'Sorrel', movement: { kind: 'standing' }, actions: ['join-in'],
+        group: { names: ['Sorrel'], others: 1 } },
     ],
     places: [],
     things: [{ id: 'bush:1', kind: 'berry bush', state: 'bare', distance: 3, direction: 'north', nearest: { x: 4, y: 1 }, near: null, actions: [], cells: [[4, 1]] }],
@@ -112,6 +123,14 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     'Una (5 cells south) started walking north, towards you.',
     'Una (2 cells south) stopped walking.',
     'The berry bush by the copse (3 cells south) has berries again.',
+    'Ada invited you to join the conversation with Ben and Cy (pending invite). town accept / town decline',
+    'Cy is joining your conversation. town welcome Cy',
+    'Cy joined the conversation (welcomed by you).',
+    'You joined the conversation with Ada and Ben (welcomed by Ben). Everyone in it hears what you say.',
+    "Nobody made room for you in Ada and Ben's conversation; you stop joining.",
+    'Dee declined your invite to join the conversation.',
+    'Dee left the conversation; still talking: Ada and Ben.',
+    'Everyone else has left the conversation, so it has ended.',
   ]) assert.ok(observed.includes(line), `observe says: ${line}\n${observed}`);
   assert.doesNotMatch(observed, /\d+ ?s\b|\/100/);
   assert.match(still, /Nothing woke you in 1s\.\nStill waiting until Rosa is free\.\n\(2 smaller things held for your next wake\.\)/);
@@ -123,6 +142,7 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     '  (and 3 more lines from Rowan)',
     'You: at (4, 4), waiting until Rosa is free (because: I owe her an apology); hunger hungry.',
     '  - Moss — 2 tiles east, free, standing (invite); here since 13:58; you talked at 13:40',
+    '  - Rowan — 4 tiles south, talking with Sorrel and 1 other, standing (join-in)',
     '  - berry bush, 3 cells north: bare, still growing',
     'Good to know:',
   ]) assert.ok(observed.includes(line), `the wake says: ${line}\n${observed}`);
