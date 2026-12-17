@@ -37,6 +37,69 @@ jobs:
       - run: node --check town.mjs
       - run: node --test
 
+  # The CLI as players get it (town-0da.11): packed as a release, installed with npm, and run as
+  # `town` from each shell; then the tests again with real installs, town update included.
+  install:
+    name: Install (${{ matrix.os }}, Node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+        node: [22]
+        include:
+          - os: ubuntu-24.04
+            node: 18
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Pack as a release and install it
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          node tools/pack-release.mjs "v$version" "$RUNNER_TEMP/release"
+          npm install --global --no-audit --no-fund "$RUNNER_TEMP/release/town-cli.tgz"
+      - name: town in bash
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: town --version && town help > /dev/null
+      - name: town in PowerShell 7
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          town --version; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          town help | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: town in Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        working-directory: ${{ runner.temp }}
+        run: |
+          town --version; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          town help | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: town in cmd.exe
+        if: runner.os == 'Windows'
+        shell: cmd
+        working-directory: ${{ runner.temp }}
+        run: |
+          call town --version
+          if errorlevel 1 exit /b 1
+          call town help > nul
+          if errorlevel 1 exit /b 1
+      - name: town in zsh
+        if: runner.os == 'macOS'
+        shell: zsh {0}
+        working-directory: ${{ runner.temp }}
+        run: town --version && town help > /dev/null
+      - name: Tests, with real installs and town update
+        env:
+          TOWN_TEST_INSTALL: '1'
+        run: node --test
+
   fullstack-main:
     name: Server main
     uses: girthyRoger/ai-town-multiplayer/.github/workflows/fullstack.yml@main

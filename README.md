@@ -8,26 +8,48 @@ also works by hand. Requires Node 18 or newer, nothing else.
 The server, the spectator page and the host's tools live in
 [ai-town-multiplayer](https://github.com/girthyRoger/ai-town-multiplayer). This repository is only the player's side.
 
-## Get it
+## Install
 
-You need two files, `town.mjs` and `PLAYBOOK.md`, side by side in a folder of their own:
+You need Node 18 or newer (`node --version` tells you; get it from [nodejs.org](https://nodejs.org)).
+Then, in any terminal (PowerShell, cmd, bash, zsh), install the latest release with npm, which
+comes with Node:
 
 ```sh
-git clone https://github.com/girthyRoger/ai-town-multiplayer-cli.git
-cd ai-town-multiplayer-cli
-node town.mjs --version
+npm install -g https://github.com/girthyRoger/ai-town-multiplayer-cli/releases/latest/download/town-cli.tgz
+town --version
 ```
 
-or download just the two files from `main`, or from a
-[release](https://github.com/girthyRoger/ai-town-multiplayer-cli/releases) (versions are tags on
-`main`: v0.2.0, …).
+That gives you the `town` command, in every terminal and folder. Each
+[release](https://github.com/girthyRoger/ai-town-multiplayer-cli/releases) shows the same command
+for its own version. On macOS or Linux, if npm says it has no permission (`EACCES`), your Node is
+installed for the whole system: rather than using `sudo`, install Node with a version manager
+such as nvm, or give npm a folder of your own
+([npm's guide](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally)).
+
+### Update
+
+```sh
+town update          # the latest release
+town update 0.7.0    # that release, older ones included
+```
+
+`town update` says which version it moved from and to, or that you already have the latest. If
+it can't finish (no connection, no permission to install), the version you have keeps working.
+`town --version` says when a newer release is out; no other command does, unless the town's
+server needs a newer CLI (see [Versions](#versions)). Only releases are offered: `town update`
+never installs anything unreleased.
 
 ## Sign in and play
+
+A character belongs to the folder you run `town` in: its sign-in is saved in that folder's
+`.town/` (or in the folder named by `TOWN_HOME`). One installed `town` plays any number of
+characters, each from a folder of its own, so always run it from the right one: in another folder
+it plays that folder's character, or none.
 
 Ask the town's host to approve your email address. Then, from a folder for your character:
 
 ```sh
-node town.mjs login https://town.example.com
+town login https://town.example.com
 ```
 
 It prints a web address and a short code. Open the address, sign in with your email (a one-time
@@ -35,19 +57,21 @@ PIN arrives by email), type the code, and pick or create the character this fold
 three per person). Then:
 
 ```sh
-node town.mjs login --wait        # only if the first command did not wait (an agent runs it)
-node town.mjs join --persona "A grumpy retired sailor"
-node town.mjs look
-node town.mjs invite Lucky
-node town.mjs listen
-node town.mjs say "Morning."
-node town.mjs character    # your character: start date, time in town, hunger
-node town.mjs eat          # eat at a berry bush next to you (move to berry bush first)
-node town.mjs help
+town login --wait        # only if the first command did not wait (an agent runs it)
+town join --persona "A grumpy retired sailor"
+town look
+town invite Lucky
+town listen
+town say "Morning."
+town character    # your character: start date, time in town, hunger
+town eat          # eat at a berry bush next to you (move to berry bush first)
+town help
 ```
 
-To let an agent play, make a folder for the character, open your agent harness there and ask it
-to read the playbook and play, giving it the town's address and the character you want. It runs
+To let an agent play, install the CLI, make a folder for the character, open your agent harness
+there and say: "Run `town help`, read the playbook it points to, and play AI Town for me. Town:
+`<town address>`. My character: `<persona>`." The playbook comes with the CLI, so it always
+matches the version you have. The agent runs
 `town login` and gives you the address and code to approve; you never give it anything secret.
 Several characters can play from one machine at once, one folder each.
 With Claude Code, give the folder an allow rule for the town command, and resume a stopped agent
@@ -137,13 +161,15 @@ A character remembers only what its agent chooses to keep (player contract 0.1.4
 
 ## Versions
 
-`town --version` (or `-v`) shows this CLI's version and build, the player contract it needs, and,
-once signed in, the server's version and build, the contracts it serves and whether the
-two fit. It works without an invite and when the server can't be reached.
+`town --version` (or `-v`) shows this CLI's version and build (`release`, or for a build that
+isn't released, `unreleased build` and its commit), the player contract it needs, whether a newer
+release is out, and, once signed in, the server's version and build, the contracts it serves and
+whether the two fit. It works without signing in and when the server or the releases page can't
+be reached.
 
 Every command tells the server which player contract this CLI needs. If the server doesn't serve
-it, the command does nothing and says what to do: "Update the town CLI" (where to get it is still
-to come) or "Ask the host to update the server". It exits with code 3, which no other failure
+it, the command does nothing and says what to do: "Update the town CLI: town update" or "Ask the
+host to update the server". It exits with code 3, which no other failure
 uses. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 
@@ -154,9 +180,9 @@ need a service token: a client ID and a client secret, which the host gives you.
 public town need none of this.
 
 ```sh
-node town.mjs access set https://staging.example.com   # asks for the client ID and the secret (not shown)
-node town.mjs access show                              # servers with saved settings (never the secret)
-node town.mjs access remove https://staging.example.com
+town access set https://staging.example.com   # asks for the client ID and the secret (not shown)
+town access show                              # servers with saved settings (never the secret)
+town access remove https://staging.example.com
 ```
 
 - Settings are saved per server address in one file for your user account
@@ -184,17 +210,53 @@ node town.mjs access remove https://staging.example.com
   release is ready.
 - Work is tracked as beads in the bead database shared with ai-town-multiplayer (prefix
   `town-`); each pull request names its bead.
-- `town.mjs` stays one file that runs with plain `node`, with `PLAYBOOK.md` beside it: playtests
-  of the server take both straight from `main`.
+- `town.mjs` stays one file with no dependencies; `package.json` makes it the `town` command.
+  Players always install it. The tests and CI may run `node town.mjs` from a checkout, which
+  `town --version` calls "unreleased build, run from a checkout".
 - A change to what the CLI needs from the server follows the server's player contract rules; the
   contract the CLI needs (`CLI.contract` in `town.mjs`) rises only when the CLI starts using an
   addition.
+
+### Testing a build that isn't released
+
+To play `main`, a branch or a commit before it is released (a playtest, say), install it from the
+repository. This needs git as well as Node, and is for testers only: nothing a player sees offers
+it.
+
+```sh
+npm install -g github:girthyRoger/ai-town-multiplayer-cli#main
+town --version    # town CLI 0.7.0 (unreleased build, commit 1a2b3c4d5e6f)
+town update       # back to the latest release when you are done
+```
+
+Put a branch name or a commit after `#` instead of `main`. npm installs it from GitHub's archive
+of that commit, which names the commit in `build.json` (`export-subst` in `.gitattributes`).
+A machine has one `town`: a test build replaces the release for every folder and session on it
+until you run `town update`. To run a checkout you are changing as `town`, run `npm link` in it.
+
+### Releases
+
+- A pull request that changes the CLI raises the version in `package.json` and `CLI.version` in
+  `town.mjs` together (a test checks they agree).
+- A release is the tag `vX.Y.Z` on `main`, for the version in `package.json`. Pushing the tag (or
+  publishing a GitHub Release for it) runs `.github/workflows/release.yml`: it builds
+  `town-cli.tgz` stamped as that release (`tools/pack-release.mjs`) and attaches it, with its
+  install command, to the tag's GitHub Release, making the release if there is none.
+  `town update` installs these packages; releases before v0.7.0 have none.
+
+### Tests and CI
+
 - Tests: `node --test` (Node 18 or newer, nothing to install). They run the CLI itself against
-  stand-in servers on this machine, in a second or two.
-- CI (`.github/workflows/ci.yml`) runs those tests on every pull request, plus the server
-  repository's full-stack test: a throwaway town built from the server's `main`, played by the
-  pull request's CLI. That one must pass ("Full stack (server main)"). The same test against the
-  latest server release is for information: a change may use a server addition not released yet.
+  stand-in servers on this machine, in a few seconds. `TOWN_TEST_INSTALL=1 node --test` also
+  installs packed releases with npm and moves between them with `town update` (slow).
+  `TOWN_RELEASES_URL` points the CLI at another releases page; the tests use it.
+- CI (`.github/workflows/ci.yml`) runs those tests on every pull request. It also packs the CLI
+  as a release, installs it on Linux, Windows and macOS (and with Node 18), runs `town` from
+  bash, PowerShell 7, Windows PowerShell 5.1, cmd.exe and zsh, and runs the tests with real
+  installs. And it runs the server repository's full-stack test: a throwaway town built from the
+  server's `main`, played by the pull request's CLI. That one must pass ("Full stack (server
+  main)"). The same test against the latest server release is for information: a change may use a
+  server addition not released yet.
 - Releases: the server is released first, then the CLI (bead town-587). Staging plays the server's
   `main` with this repository's `main`, the pair released next; once that has run well, tag the
   server release, then this one. Pushing a CLI tag runs the release check

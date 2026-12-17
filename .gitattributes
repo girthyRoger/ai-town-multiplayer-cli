@@ -1,0 +1,3 @@
+# GitHub's archives of a commit, which npm installs from for github:<repo>#<ref>, fill in
+# the commit in build.json (town-0da.11): town --version names it for an unreleased build.
+build.json export-subst
