@@ -1,0 +1,97 @@
+// Epic town-a4x in the CLI: needs as bands, the social need, what you are doing and why, waiting,
+// and observe (contract 0.4.0). Run: node --test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+test('needs are words, never numbers; you are told what you are doing and why; wait sends its condition; a quiet observe says what you are still doing', async () => {
+  const calls = {};
+  const events = [
+    { kind: 'social', state: 'lonely' },
+    { kind: 'social', state: 'very lonely' },
+    { kind: 'fainted' },
+    { kind: 'woke', state: 'starving' },
+    { kind: 'waitEnded', reason: 'condition', condition: 'free', waited: 'until Rosa is free', text: 'Rosa is free now: you stop waiting.' },
+  ].map((e, i) => ({ seq: i + 1, at: Date.UTC(2026, 11, 17, 14, 0, i), wakes: true, ...e }));
+  const doing = { kind: 'waiting', text: 'waiting until Rosa is free', because: 'I owe her an apology' };
+  const look = {
+    serverTime: Date.UTC(2026, 11, 17, 14),
+    me: { name: 'Tess', inWorld: true, playerId: 'p:1', position: { x: 4, y: 4 }, moving: false, doing },
+    map: { width: 20, height: 20 },
+    vision: {},
+    players: [
+      { playerId: 'p:2', name: 'Moss', kind: 'player', controlledBy: 'player', description: '', position: { x: 6, y: 4 }, distance: 2, direction: 'east', status: 'free', movement: { kind: 'standing' }, actions: ['invite'] },
+    ],
+    places: [],
+    things: [{ id: 'bush:1', kind: 'berry bush', state: 'bare', distance: 3, direction: 'north', nearest: { x: 4, y: 1 }, near: null, actions: [], cells: [[4, 1]] }],
+    conversation: null, invites: [], myInvite: null, left: [], endings: [], lastConversation: null,
+    eventLog: { last: 0, delivered: 0, following: false },
+  };
+  let quiet = false;
+  const server = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const c of req) body += c;
+    const { args } = JSON.parse(body);
+    const fn = `town:${req.url.split('/api/run/town/')[1]}`;
+    calls[fn] = args;
+    const value = {
+      'town:character': {
+        name: 'Tess', startedAt: Date.UTC(2026, 11, 14, 9), description: 'A tester', timeInTown: 60000, inWorld: true,
+        hunger: { state: 'hungry' }, social: { state: 'lonely' }, doing,
+      },
+      'town:listen': quiet
+        ? { status: 'ok', events: [], inWorld: true, worldId: 'w', upTo: events.length, more: false }
+        : { status: 'ok', events, inWorld: true, worldId: 'w', upTo: events.length, more: false },
+      'town:look': look,
+      'town:wait': { waiting: 'until Rosa is free', because: 'I owe her an apology' },
+    }[fn] ?? null;
+    res.end(JSON.stringify({ status: 'success', value }));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'town-epic-'));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify({
+    url, signIn: url, accessToken: 'tat_test', refreshToken: `trt_${'0'.repeat(64)}`, accessExpires: Date.now() + 3600_000,
+    character: 'Tess', owner: 'tess@example.com',
+  }));
+  const town = (...args) => new Promise((resolve) => execFile(process.execPath, [fileURLToPath(new URL('../town.mjs', import.meta.url)), ...args],
+    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TZ: 'UTC' } }, (e, out, err) => resolve(out + err)));
+
+  const character = await town('character');
+  const waited = await town('wait', 'until', 'Rosa', 'is', 'free', '--because', 'I owe her an apology');
+  const waitArgs = calls['town:wait'];
+  const observed = await town('observe', '--timeout', '1');
+  quiet = true;
+  const still = await town('observe', '--timeout', '1');
+  const looked = await town('look');
+  const badWait = await town('wait', 'until', 'dinner');
+  server.close();
+
+  assert.equal(character, [
+    'Tess', 'Started: 14 December 2026 (first joined the town)', 'Description: A tester', 'Time in town: 1 min',
+    'Hunger: hungry', 'Social: lonely', 'You are: waiting until Rosa is free (because: I owe her an apology).', '',
+  ].join('\n'));
+  assert.equal(waitArgs.until, 'free');
+  assert.equal(waitArgs.name, 'Rosa');
+  assert.equal(waitArgs.because, 'I owe her an apology');
+  assert.equal(waitArgs.contract, '0.4.0');
+  assert.match(waited, /^You wait until Rosa is free\. \(because: I owe her an apology\)/);
+  for (const line of [
+    "You feel lonely: you haven't talked with anyone for a while.",
+    "You feel very lonely: you haven't talked with anyone for a long while.",
+    "You have fainted from hunger; you'll come round after a while.",
+    'You came round, still starving: eat soon.',
+    'Rosa is free now: you stop waiting.',
+  ]) assert.ok(observed.includes(line), `observe says: ${line}\n${observed}`);
+  assert.doesNotMatch(observed, /\d+ ?s\b|\/100/);
+  assert.match(still, /Nothing happened in 1s\.\nStill waiting until Rosa is free\./);
+  assert.match(looked, /You are: waiting until Rosa is free \(because: I owe her an apology\)\./);
+  assert.match(looked, /- Moss \[human player\] — .*\(invite\)/);
+  assert.match(looked, /- berry bush, 3 cells north: bare, still growing/);
+  assert.match(badWait, /^Usage: town wait until someone comes/);
+});

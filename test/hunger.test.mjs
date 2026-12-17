@@ -56,7 +56,7 @@ test('town character shows the character; eat starts eating; listen tells hunger
     'Hunger: 0/100, fainted; wakes in about 95 s', '',
   ].join('\n'));
   // Every command needs contract 0.3.0 (memory importance as words, town-w80.6), town eat included.
-  assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.3.0', '0.3.0', '0.3.0']);
+  assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.4.0', '0.4.0', '0.4.0']);
   assert.match(ate, /^You start eating at the berry bush\. You'll stop when you're full, the bush is bare, or you move\./);
   assert.deepEqual(listened.split('\n').slice(0, 7).map((l) => l.replace(/^#\d+ \[[\d:]+\] /, '')), [
     'You are hungry.', 'You are starving.', 'Rosa fainted from hunger; the conversation ended.',
