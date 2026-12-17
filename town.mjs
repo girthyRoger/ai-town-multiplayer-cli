@@ -1358,6 +1358,13 @@ async function cmdLeave() {
     const news = await catchUp();
     return printJSONorText({ ok: true, look: view }, [...news, `You stopped ${v.me.doing.text.replace(/^waiting for (.*) to welcome you$/, 'waiting to join $1')}.`, hint(view)].join('\n'));
   }
+  // Only an invite into a group waiting for my answer: leaving declines it, as any invite.
+  if (!c && !text && invitesTo(v).length === 1 && invitesTo(v)[0].group) {
+    const inv = invitesTo(v)[0];
+    await act(() => mutate('leaveConversation', {}));
+    const { view } = await confirm((w) => !invitesTo(w).some((i) => i.id === inv.id));
+    return printJSONorText({ ok: true, look: view }, [`You declined ${inv.with.name}'s invite to join the conversation.`, hint(view)].join('\n'));
+  }
   if (!c) { await act(() => mutate('leaveConversation', args)); return out('Leave sent. Run: town look'); } // the server says why not
   if (text && c.state !== 'talking') fail(`You can't send a message yet: ${convoLine(v)} Run: town leave (without -m)`);
   await act(() => mutate('leaveConversation', args));
