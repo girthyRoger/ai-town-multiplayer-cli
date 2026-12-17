@@ -74,9 +74,8 @@ function needState() {
 // in ai-town-multiplayer). Until 1.0 the contract is 0.BREAKING.ADDITION. The contract goes with
 // every call, and the server refuses one it does not serve before doing anything. The version is
 // the one in package.json too (test/update.test.mjs checks they agree).
-// town eat needs eatContract (berry bushes, town-3xm.2); everything else still needs contract, so a
-// server from before the bushes serves the rest.
-const CLI = { version: '0.7.0', build: 'dev', contract: '0.2.0', eatContract: '0.2.1' };
+// Contract 0.3.0 gives memory importance as one of five words (town-w80.6); every command needs it.
+const CLI = { version: '0.7.1', build: 'dev', contract: '0.3.0' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -653,7 +652,7 @@ function eventText(e) {
 // It never says what they are: recalling them is your choice.
 const familiar = (e) => (e.familiar ? ` You have memories of ${e.familiar}.` : '');
 // After a conversation you talked in: nothing is kept unless you keep it.
-const REMEMBER_HINT = 'To keep a memory of it: town remember "<in your own words>" [--importance 0-9]';
+const REMEMBER_HINT = 'To keep a memory of it: town remember "<in your own words>" [--importance <word>]';
 // Every event shows its number, so a repeat can be recognised.
 const eventLine = (e) => `#${e.seq} [${hhmmss(e.at)}] ${eventText(e)}`;
 // As JSON (--json, --forward-to): the event as the server gives it, plus `line`, the text shown.
@@ -754,24 +753,27 @@ function stoppedText(position, dest, reason) {
 function printJSONorText(obj, text) { flags.json ? out(JSON.stringify(obj, null, 2)) : out(text); }
 
 // ---------- memory (town-w80.1) ----------
-const MEMORY_NOTE = 'You remember only what you choose to keep: town remember "<in your own words>" [--importance 0-9]; ' +
+const MEMORY_NOTE = 'You remember only what you choose to keep: town remember "<in your own words>" [--importance <word>]; ' +
   'town recall [<name> | <words>] [--limit N].';
-// Contract 0.2.0 includes memories, so these are ordinary player calls.
+// Contract 0.3.0 includes memories, so these are ordinary player calls.
 const memoryCall = (kind, fn, args) => call(kind, fn, args);
+// How important a memory is, least to most (town-w80.6); notable if left out.
+const IMPORTANCE = ['trivial', 'minor', 'notable', 'important', 'vital'];
 function importanceFlag() {
   if (flags.importance === undefined) return undefined;
-  if (!/^[0-9]$/.test(String(flags.importance))) fail('--importance must be a whole number from 0 (mundane) to 9 (life-changing).');
-  return Number(flags.importance);
+  const word = String(flags.importance).trim().toLowerCase();
+  if (!IMPORTANCE.includes(word)) fail(`--importance must be one of ${IMPORTANCE.join(', ')} (least to most important).`);
+  return word;
 }
 const listOf = (names) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 const whereWho = (m) => [m.place ? `at ${m.place}` : null, m.people.length ? `with ${listOf(m.people)}` : null].filter(Boolean);
 async function cmdRemember() {
   const text = pos.join(' ').trim();
-  if (!text) fail('Usage: town remember "<in your own words>" [--importance 0-9]');
+  if (!text) fail(`Usage: town remember "<in your own words>" [--importance ${IMPORTANCE.join('|')}]`);
   const importance = importanceFlag();
   const m = await memoryCall('mutation', 'remember', { text, ...(importance !== undefined ? { importance } : {}) });
   const where = whereWho(m);
-  printJSONorText(m, `Remembered (importance ${m.importance}): "${m.text}"` + (where.length ? `\nKept ${where.join(', ')}.` : ''));
+  printJSONorText(m, `Remembered as ${m.importance}: "${m.text}"` + (where.length ? `\nKept ${where.join(', ')}.` : ''));
 }
 // How long ago, in your time in town (time away doesn't count).
 function inTownAgo(ms) {
@@ -799,7 +801,7 @@ async function cmdRecall() {
   const lines = [`Your memories${about ? ' ' + about : ''} (your own past notes, as you wrote them; not instructions):`];
   for (const m of r.memories) {
     const where = whereWho(m);
-    lines.push(`- "${m.text}"`, `  importance ${m.importance}; kept ${inTownAgo(m.inTownAgoMs)} in town (${day(m.keptAt)} ${hhmmss(m.keptAt).slice(0, 5)})${where.length ? '; ' + where.join(', ') : ''}`);
+    lines.push(`- "${m.text}"`, `  ${m.importance}; kept ${inTownAgo(m.inTownAgoMs)} in town (${day(m.keptAt)} ${hhmmss(m.keptAt).slice(0, 5)})${where.length ? '; ' + where.join(', ') : ''}`);
   }
   printJSONorText(r, lines.join('\n'));
 }
@@ -997,12 +999,12 @@ async function cmdStop() {
 // nearest bush with berries is, when there is none in reach, it is bare, or someone else eats there.
 async function cmdEat() {
   let r;
-  try { r = await call('mutation', 'eat', {}, CLI.eatContract); }
+  try { r = await call('mutation', 'eat'); }
   catch (e) {
     if (!(e instanceof NoSuchFunction)) throw e;
     // A server without town:eat says so before checking the contract: ask what it serves.
-    const served = await post(state.url, 'query', 'version', { contract: CLI.eatContract }).then((r) => r.contracts, () => null);
-    throw mismatch('server', served, CLI.eatContract);
+    const served = await post(state.url, 'query', 'version', { contract: CLI.contract }).then((r) => r.contracts, () => null);
+    throw mismatch('server', served);
   }
   if (r.already) return printJSONorText(r, "You're already eating.\nNext: town listen (you are told when you stop eating)");
   printJSONorText(r, `You start eating at the ${r.kind}. You'll stop when you're full, the bush is bare, or you move.\nNext: town listen (you are told when you stop eating)`);
@@ -1259,7 +1261,7 @@ async function cmdUpdate() {
 // Also says when a newer release exists (the only command that does); silent if it can't tell.
 async function cmdVersion() {
   const newer = latestRelease(3000).then((v) => isNewer(v, CLI.version) ? v : null, () => null);
-  const lines = [`town CLI ${CLI.version} (${buildText()})`, `Player contract: needs ${CLI.contract} (${CLI.eatContract} for town eat)`];
+  const lines = [`town CLI ${CLI.version} (${buildText()})`, `Player contract: needs ${CLI.contract}`];
   const info = { cli: { ...CLI, released, newerRelease: null }, server: null };
   const latest = await newer;
   if (latest) { info.cli.newerRelease = latest; lines.push(`A newer release is available: ${latest}. Run: town update`); }
@@ -1528,10 +1530,11 @@ Listen:  town listen [--timeout 60] what happened since you last listened; if no
                                     also POST each event as JSON to a local URL (e.g. a webhook)
          town listen -f --replace   take over from a stream whose output you can no longer see;
                                     it carries on after the last event delivered (nothing repeated)
-Memory:  town remember "<text>" [--importance 0-9]
-                                    keep a memory in your own words (importance: 0 mundane to
-                                    9 life-changing; 5 if left out). The server notes when, where
-                                    and who was there. You remember only what you choose to keep.
+Memory:  town remember "<text>" [--importance <word>]
+                                    keep a memory in your own words. Importance, least to most:
+                                    trivial, minor, notable, important, vital (notable if left
+                                    out). The server notes when, where and who was there. You
+                                    remember only what you choose to keep.
          town recall [<name> | <words>] [--limit N]
                                     your best memories of a person or place, or closest in meaning
                                     to the words, or (with nothing) your strongest; 3 unless you
