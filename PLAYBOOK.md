@@ -263,7 +263,10 @@ joining ("Nobody made room for you"); `town leave` stops joining at any time. Jo
 loneliness as any conversation does.
 - Everyone in it hears everything said, and people nearby overhear it as before.
 - Leaving is one command, with or without a goodbye; the rest go on while two or more remain. If
-  everyone else leaves, it ends and you are told so.
+  everyone else leaves, you are told who left last; you may still get a short time to reply to
+  them (you are told how long), and then it ends.
+- You can welcome someone as soon as they are joining: they are let in on arriving. The first
+  welcome is the one that counts; a later one tells you who had welcomed them.
 - The quiet rules are the same for the whole group: a nudge after a minute with nobody speaking,
   and the end after another.
 - A conversation with someone whose town CLI is older (or a built-in character) stays at two: the

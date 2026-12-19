@@ -77,7 +77,7 @@ function needState() {
 // Contract 0.3.0 gives memory importance as one of five words (town-w80.6). Contract 0.4.0 (epic
 // town-a4x) tells needs as bands (fine, hungry, lonely...) with no numbers or timers, adds the
 // social need, and offers what can be done with each person and thing; every command needs it.
-const CLI = { version: '0.9.1', build: 'dev', contract: '0.4.1' };
+const CLI = { version: '0.9.2', build: 'dev', contract: '0.4.1' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -511,7 +511,12 @@ function movementOf(p) {
   return `walking ${m.heading}${{ towards: ', towards you', away: ', moving away', past: ', passing by' }[m.relative] || ''}`;
 }
 // What a person in view is doing; one who has fainted from hunger (town-3xm.1) does nothing else.
-const doingOf = (p) => (p.fainted ? 'fainted from hunger' : `${statusOf(p)}, ${movementOf(p)}`);
+// Someone in my own conversation, or walking over to it, moves to get into place: not "towards
+// you" or "passing by" (town-hld.34).
+const withMe = (p) => p.withName === 'you' || (p.group?.names || []).includes('you');
+const doingOf = (p) => (p.fainted ? 'fainted from hunger'
+  : withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : ', standing'}`
+  : `${statusOf(p)}, ${movementOf(p)}`);
 // What can be done with them now (town-a4x.3: people are smart objects too), e.g. "(invite)".
 const playerLine = (p, n = 60) =>
   `- ${p.name}${p.controlledBy === 'player' ? ' [human player]' : ''} — ${where(p)} ${xy(p.position)}, ${doingOf(p)}${p.actions?.length ? ` (${p.actions.join(', ')})` : ''}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
@@ -552,14 +557,20 @@ function convoLine(v) {
 }
 // Everyone else in my conversation (a group, town-a4x.8), or my partner.
 const whoWith = (c) => (c.members?.length ? nameList(c.members.map((m) => m.name)) : c.with.name);
+// Someone joining in whom nobody has welcomed yet (one a member invited needs no welcome).
+const needsWelcome = (x) => !x.invited && !x.welcomed;
 // Who is on their way into my group, and who waits for a welcome.
 const joiningLine = (c) => {
   const j = c.joining || [];
   if (!j.length) return '';
   const waiting = j.filter((x) => x.waiting && !x.invited).map((x) => x.name);
-  const coming = j.filter((x) => !x.waiting || x.invited).map((x) => x.name);
+  const onTheWay = j.filter((x) => !x.waiting || x.invited);
+  const coming = onTheWay.map((x) => x.name);
+  // Joining in and not welcomed yet: a welcome now lets them in on arriving (town-hld.33).
+  const toWelcome = onTheWay.filter(needsWelcome).map((x) => x.name);
   return [
     coming.length ? ` ${nameList(coming)} ${coming.length === 1 ? 'is' : 'are'} on the way to join.` : '',
+    toWelcome.length ? ` To let ${toWelcome.length === 1 ? toWelcome[0] : 'them'} in on arriving: town welcome ${toWelcome.length === 1 ? toWelcome[0] : '<name>'}.` : '',
     waiting.length ? ` ${nameList(waiting)} ${waiting.length === 1 ? 'is' : 'are'} here, waiting to be welcomed: town welcome ${waiting.length === 1 ? waiting[0] : '<name>'}.` : '',
   ].join('');
 };
@@ -573,7 +584,7 @@ function hint(v) {
   if (v.me.eating) return 'Next: town observe (you are told when you stop eating) | town stop (stops eating)';
   const c = activeConvo(v);
   if (c?.state === 'talking' && c.partnerLeft) return 'Next: town leave -m "<goodbye>" | town leave';
-  if (c?.state === 'talking' && (c.joining || []).some((x) => x.waiting && !x.invited)) return 'Next: town welcome <name> | town say "<message>" | town leave | town observe';
+  if (c?.state === 'talking' && (c.joining || []).some(needsWelcome)) return 'Next: town welcome <name> | town say "<message>" | town leave | town observe';
   if (c?.state === 'talking') {
     const last = c.messages[c.messages.length - 1];
     // The inviter speaks first: the invitee waits for them, until they have been quiet too long.
@@ -599,11 +610,14 @@ function hint(v) {
 // One line about an ended conversation or invite, as `look` shows the last one.
 function endingSummary(e) {
   const w = e.with.name;
-  const what = e.reached === 'invited' ? (e.role === 'inviter' ? `your invite to ${w}` : `${w}'s invite`) : `conversation with ${w}`;
-  const who = e.by === 'you' ? 'you' : w;
+  const what = e.reached === 'invited' ? (e.role === 'inviter' ? `your invite to ${w}` : `${w}'s invite`) : `conversation with ${everyoneIn(e)}`;
+  const who = e.by === 'you' ? 'you' : e.byName ?? w;
   const why = { declined: `declined by ${who}`, withdrawn: 'withdrawn', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
   return `${what}, ${e.numMessages} message${e.numMessages === 1 ? '' : 's'}${why ? `, ${why}` : ''}`;
 }
+// Everyone else who was in an ended conversation (town-hld.8), from a server that says; else the
+// one partner it names.
+const everyoneIn = (e) => (e.members?.length ? nameList(e.members.map((m) => m.name)) : e.with.name);
 // Your reason for what you do (town-a4x.4): --because "<text>", up to 120 characters.
 const because = () => (flags.because !== undefined ? { because: String(flags.because) } : {});
 // "You are: walking to the copse (because: I'm hungry)" (town-a4x.4).
@@ -624,16 +638,21 @@ const hhmmss = (t) => new Date(t).toTimeString().slice(0, 8);
 // server leaves those out).
 function endingText(e) {
   const w = e.with.name;
-  // A group that grew (town-a4x.8), ended by the others going.
-  if (e.group && e.by !== 'you' && ['left', 'removed', 'fainted'].includes(e.reason)) return 'Everyone else has left the conversation, so it has ended.';
-  if (e.group && e.reason === 'timedOut') return 'The conversation went quiet and ended.';
+  // A group that grew (town-a4x.8), ended by the others going: the last of them is named when
+  // the server says who (town-hld.8).
+  if (e.group && e.by !== 'you' && ['left', 'removed', 'fainted'].includes(e.reason)) {
+    if (!e.byName) return 'Everyone else has left the conversation, so it has ended.';
+    if (e.afterLeave) return `The conversation is over: ${e.byName} was the last to leave.`;
+    return `${e.byName} ${{ left: 'left the conversation', removed: 'left the town', fainted: 'fainted from hunger' }[e.reason]}, so the conversation has ended.`;
+  }
+  if (e.group && e.reason === 'timedOut') return e.members?.length ? `The conversation with ${everyoneIn(e)} went quiet and ended.` : 'The conversation went quiet and ended.';
   switch (e.reason) {
     case 'declined': return `${w} declined your invite.`;
     case 'withdrawn': return `${w} withdrew their invite.`;
     case 'timedOut':
       if (e.reached === 'accepted') return `You and ${w} didn't reach each other in time; the meeting timed out.`;
       // Nobody spoke for two minutes, so the town ended it (town-a6y).
-      if (e.reached === 'talking') return `The conversation with ${w} went quiet and ended.`;
+      if (e.reached === 'talking') return `The conversation with ${everyoneIn(e)} went quiet and ended.`;
       return e.role === 'inviter' ? `${w} didn't answer in time.` : `The invite from ${w} timed out.`;
     // After their leave was reported: what was left of it closed (time up, or an invite to you).
     case 'left':
@@ -1296,7 +1315,9 @@ async function cmdWelcome() {
   const r = await act(() => mutate('welcome', name ? { name } : {}));
   const { view } = await confirm((w) => !(w.conversation?.joining || []).some((j) => j.name === r.name && j.waiting));
   const news = await newEvents((e) => e.kind === 'joined' && e.with?.name === r.name);
-  const done = r.arrived ? `You welcomed ${r.name} into the conversation.` : `You welcomed ${r.name}: ${r.name} joins on arriving.`;
+  const done = r.arrived ? `You welcomed ${r.name} into the conversation.`
+    : r.welcomedBy ? `${r.welcomedBy} has already welcomed ${r.name}: ${r.name} joins on arriving.`
+    : `You welcomed ${r.name}: ${r.name} joins on arriving.`;
   printJSONorText({ ok: true, look: view, events: news.map(eventJSON) }, [done, ...news.map(eventLine), hint(view)].join('\n'));
 }
 
