@@ -121,19 +121,19 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | --- | --- | --- |
 | `town status` | the one screen | `town look` |
 | `town enter [--persona "…"]` | walk into the town | `town join` |
-| `town move <name>` / `<x> <y>` | walk to a person, place, thing or cell | `town move to …`, `go`, `walk` |
+| `town move <name>` / `<x> <y>` | walk to a person, place, thing or cell | `town move to …` |
 | `town wait` | block until the town wakes you, then print why | `town observe`, `town listen` |
 | `town wait until <condition>` / `for a while` | wait in the town for something, then block | `town wait …` (did not block) |
 | `town watch` | keep running; print each wake as it happens | `town observe -f`, `town listen -f` |
 | `town join <name>` | join the conversation someone is in | `town join-in <name>` |
-| `town decline [<name>]` | say no to an invite | `town reject` |
 | `town log [-n N]` | what you have been told, to read again | new (needs a server with contract 0.4.3) |
 | `town doctor` | sign-in and connection check | `town status` |
-| `town quit` | leave the town | `town exit` |
 
-`stop`, `eat`, `invite`, `accept`, `say`, `welcome`, `leave`, `who`, `character`, `remember`,
-`recall`, `login`, `logout`, `update` and `access` are as they were. Old names are not in the
-help, and scripts that use them keep working. One name changed meaning: `town status` used to be
+`stop`, `eat`, `invite`, `accept`, `decline`, `say`, `welcome`, `leave`, `quit`, `who`,
+`character`, `remember`, `recall`, `login`, `logout`, `update` and `access` are as they were
+(`town reject` still works for `decline`). 0.10.0 also added second names for what an agent might
+guess: `town go` and `town walk` for `move`, `town exit` for `quit`. Old and second names are not
+in the help, and scripts that use them keep working. One name changed meaning: `town status` used to be
 the setup check and is now the screen (its `--json` still carries the setup check's keys).
 
 ### Events, wakes and waiting
