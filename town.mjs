@@ -519,7 +519,7 @@ const doingOf = (p) => (p.fainted ? 'fainted from hunger'
   : `${statusOf(p)}, ${movementOf(p)}`);
 // What can be done with them now (town-a4x.3: people are smart objects too), e.g. "(invite)".
 const playerLine = (p, n = 60) =>
-  `- ${p.name}${p.controlledBy === 'player' ? ' [human player]' : ''} — ${where(p)} ${xy(p.position)}, ${doingOf(p)}${p.actions?.length ? ` (${p.actions.join(', ')})` : ''}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
+  `- ${p.name} — ${where(p)} ${xy(p.position)}, ${doingOf(p)}${p.actions?.length ? ` (${p.actions.join(', ')})` : ''}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
 const placeLine = (p, n = 80) =>
   `- ${p.name} (${p.kind}) — ${placeWhere(p)}${p.description ? ` — ${trunc(p.description, n)}` : ''}`;
 // A place's distance is to its nearest cell (rounded to 0.01). On it: here; on one of its 8

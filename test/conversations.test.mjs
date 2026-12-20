@@ -76,8 +76,9 @@ test('endings name everyone and who ended it; welcome is offered while someone i
   // Sorrel is joining in and nobody has welcomed her; Rowan is welcomed already, by Ada.
   assert.ok(looked.includes('Talking with Ada. Sorrel and Rowan are on the way to join. To let Sorrel in on arriving: town welcome Sorrel.'), looked);
   assert.match(looked, /^Next: town welcome <name> \|/m);
-  assert.match(looked, /- Ada \[human player\] — .*, talking with you, moving into place/);
-  assert.match(looked, /- Moss \[human player\] — .*, free, walking east, passing by/);
+  assert.match(looked, /- Ada — .*, talking with you, moving into place/);
+  assert.match(looked, /- Moss — .*, free, walking east, passing by/);
+  assert.ok(!looked.includes('human player'), 'look does not say who plays a character');
   assert.match(welcomed, /^Ada has already welcomed Rowan: Rowan joins on arriving\./);
   for (const line of [
     'The conversation is over: Cy was the last to leave.',

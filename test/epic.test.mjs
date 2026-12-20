@@ -147,7 +147,7 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     'Good to know:',
   ]) assert.ok(observed.includes(line), `the wake says: ${line}\n${observed}`);
   assert.match(looked, /You are: waiting until Rosa is free \(because: I owe her an apology\)\./);
-  assert.match(looked, /- Moss \[human player\] — .*\(invite\)/);
+  assert.match(looked, /- Moss — .*\(invite\)/);
   assert.match(looked, /- berry bush, 3 cells north: bare, still growing/);
   assert.match(badWait, /^Usage: town wait until someone comes/);
 });
