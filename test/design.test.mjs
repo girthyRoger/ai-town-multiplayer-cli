@@ -224,7 +224,7 @@ test('status reads and never delivers; needs and Next follow the state; old name
     '  town move berry bush   walk there, 8 cells east',
     '  town move the pond     walk there, 11 cells south',
     '  town move <x> <y>      walk to any cell',
-    '  town wait              block until something happens',
+    '  town wait              block until something happens; this keeps you in the town',
     '',
   ].join('\n'));
   // Four events are waiting on the server (eventLog.last 9, delivered 5): status does not count them.

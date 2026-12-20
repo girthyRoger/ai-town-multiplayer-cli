@@ -765,6 +765,7 @@ function nextSteps(v, { all = false } = {}) {
   for (const p of others ? (v.players || []).slice(0, 4) : []) {
     for (const a of p.actions || []) {
       if (a === 'invite' && inv.some((i) => i.with.name === p.name)) continue; // answering their invite is offered above
+      if (a === 'invite' && mi && !talking) continue; // one invite at a time: another would be refused until yours is answered or taken back
       if (a === 'invite') add(`town invite ${p.name}`, talking ? `ask ${p.name} into your conversation` : `ask ${p.name} to talk`);
       else if (a === 'join-in' || a === 'join') add(`town join ${p.name}`, `join the conversation ${p.name} is in`);
     }
@@ -788,7 +789,7 @@ function nextSteps(v, { all = false } = {}) {
   else if (joining) add('town leave', 'stop joining');
   else if (mi) add('town leave', `take back your invite to ${mi.with.name}`);
   // 5. Nothing under way: block until something happens.
-  if (until === undefined) wait('something happens');
+  if (until === undefined) wait(streaming ? 'something happens' : 'something happens; this keeps you in the town');
   return steps;
 }
 const nextText = (steps) => ['Next:', ...table(steps)].join('\n');
@@ -1441,7 +1442,8 @@ async function cmdInvite() {
   if (!ok) fail(`Your invite to ${p.name} wasn't sent: something changed just before it arrived. ${convoLine(view)}`, { hint: ['town status'] });
   const result = [];
   if (p.replaced) result.push(`You took back your invite to ${p.replaced}.`);
-  result.push(`Invited ${p.name}. ${p.name} has a minute to answer.`);
+  // The server walks the inviter towards the invitee while the invite waits (and in place of any other walk).
+  result.push(`Invited ${p.name}. ${p.name} has a minute to answer, and you walk over to them meanwhile.`);
   const waiting = p.invitesWaiting || [];
   if (waiting.length === 1) result.push(`${waiting[0]}'s invite to you is still waiting.`);
   else if (waiting.length > 1) result.push(`The invites from ${nameList(waiting)} are still waiting.`);
