@@ -256,6 +256,18 @@ test('status reads and never delivers; needs and Next follow the state; old name
   assert.match(talking, /^You: Ada, at \(4, 4\), talking with Moss\.\nConversation: with Moss\. Moss spoke last\.\n  Ada: "Morning, Moss\."\n  Moss: "Morning, Ada\."\n/);
   assert.match(talking, /Next:\n  town say "…" +speak to Moss\n  town wait +block until someone speaks\n  town leave -m "…" +say a last line and leave\n  town leave +leave the conversation\n$/);
   s.close();
+  // Hungry with nothing to eat in sight: the screen says so, where a bush would be listed.
+  s = await standin({ before: view({ things: [] }) });
+  assert.match((await run(town, s.home, ['status'])).out, /\n  \(no berry bush with berries in view: walk on and look again\)\n/);
+  s.close();
+  s = await standin({ before: view({ things: [], me: { needs: { hunger: 'fine', social: 'fine' } } }) });
+  assert.doesNotMatch((await run(town, s.home, ['status'])).out, /no berry bush/);
+  s.close();
+  s = await standin({ before: view({ things: [] }), calls: { eat: { refuse: "There's no berry bush within reach. No berry bush with berries is in view. Try further afield: walk on and look again." } } });
+  const noBush = await run(town, s.home, ['eat']);
+  assert.equal(noBush.code, 1);
+  assert.match(noBush.err, /\nhint: town status {4}lists the places you can walk to; a berry bush shows under In view once one is in sight\n$/);
+  s.close();
   // An invite walks you over; that walk is not one to stop. Taking the invite back is leave.
   s = await standin(SCENES.invite);
   assert.match((await run(town, s.home, SCENES.invite.argv)).out, /Next:\n  town wait +block until Moss answers\n  town leave +take back your invite to Moss\n$/);

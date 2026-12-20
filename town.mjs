@@ -690,7 +690,7 @@ const STATUS_VIEW = { places: 8, map: true };
  * In view: people nearest first with what each is doing, then things, then places. Only what the
  * server sends: nothing out of view is shown. `limits` caps each kind (a wake); status shows all.
  */
-function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinity, map = false } = {}) {
+function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinity, map = false, hungry = false } = {}) {
   const ps = v.players || [], ts = v.things || [], pls = v.places || [];
   const shownP = ps.slice(0, people), shownT = ts.slice(0, things), shownPl = pls.slice(0, places);
   const rows = table([...shownP.map(personRow), ...shownT.map(thingRow), ...shownPl.map(placeRow)]);
@@ -707,6 +707,8 @@ function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinit
     lines.push(`  and ${nameList([...some, ...(others ? [`${others} other${others === 1 ? '' : 's'}`] : [])])} ${zone}${by ? ` (by ${by})` : ''}`);
   }
   lines.push(...rows.slice(shownP.length, shownP.length + shownT.length));
+  // Hungry, and nothing to eat in sight: said here, so nobody has to try town eat to find out.
+  if (hungry && !ts.some((t) => t.state === 'berries')) lines.push('  (no berry bush with berries in view: walk on and look again)');
   if (ts.length > shownT.length) lines.push(`  and ${ts.length - shownT.length} more thing${ts.length - shownT.length === 1 ? '' : 's'}`);
   lines.push(...rows.slice(shownP.length + shownT.length));
   if (pls.length > shownPl.length && places > 0) lines.push(`  and ${pls.length - shownPl.length} more place${pls.length - shownPl.length === 1 ? '' : 's'} further off`);
@@ -808,7 +810,7 @@ function frame(v, { result = [], needs, view = null, middle = [], after = [], ef
     ...result,
     youLine(v, needs),
     ...middle,
-    ...(view && v.me.inWorld ? inViewBlock(v, view) : []),
+    ...(view && v.me.inWorld ? inViewBlock(v, { ...view, hungry: ['hungry', 'starving'].includes((needs ?? v.me.needs)?.hunger) }) : []),
     ...after,
     ...(effects.length ? ['Good to know:', ...effects.map((e) => '  ' + teach(e))] : []),
     nextText(steps),
@@ -1400,12 +1402,15 @@ async function cmdStop() {
 
 // Eat at the berry bush within reach (town-3xm.2). The server refuses, and says why and where the
 // nearest bush with berries is, when there is none in reach, it is bare, or someone else eats there.
+// A bush is found by walking: it shows under In view once it is in sight.
+const NO_BUSH_HINT = 'town status    lists the places you can walk to; a berry bush shows under In view once one is in sight';
 async function cmdEat() {
   let r;
   try { r = await call('mutation', 'eat', because()); }
   catch (e) {
     // Refused with a bush named: the way there is the hint.
     if (e instanceof Fail && !e.hint && /Nearest[^.]*: an? ([a-z ]+?) \d+ cells?/.test(e.message)) e.hint = [`town move ${/Nearest[^.]*: an? ([a-z ]+?) \d+ cells?/.exec(e.message)[1]}    walks to it`];
+    else if (e instanceof Fail && !e.hint && /No berry bush with berries is in view/.test(e.message)) e.hint = [NO_BUSH_HINT];
     if (!(e instanceof NoSuchFunction)) throw e;
     // A server without town:eat says so before checking the contract: ask what it serves.
     const served = await post(state.url, 'query', 'version', { contract: CLI.contract }).then((r) => r.contracts, () => null);
@@ -1863,7 +1868,7 @@ async function cmdWait() {
   const l = listener(false);
   process.on('SIGINT', () => { process.stderr.write('wait interrupted\n'); process.exit(130); });
   const beat = heartbeats();
-  let r, tookOver = null;
+  let r, tookOver = null, waited = false, leftMeanwhile = false;
   for (;;) {
     beat();
     r = await reading(() => l.read({ replace: true, observe: true }), 10000);
@@ -1886,7 +1891,11 @@ async function cmdWait() {
     // Your watch woke you moments before this wait (town-hld.23): read that first, rather than
     // wait here for something newer.
     if (tookOver?.woke) break;
-    if (!r.inWorld && !r.events.length) { await l.release().catch(() => {}); notInTown(); }
+    if (!r.inWorld && !r.events.length) {
+      if (waited) { leftMeanwhile = true; break; } // you left the town while this ran: it has ended, not failed
+      await l.release().catch(() => {}); notInTown();
+    }
+    waited = true;
     if (Date.now() >= end) break;
     await sleep(Math.min(1000, Math.max(0, end - Date.now())));
   }
@@ -1906,7 +1915,7 @@ async function cmdWait() {
     text = frame(v, active
       ? { result: [`Still ${teach(d.text)}${d.because ? ` (because: ${d.because})` : ''}. Nothing has needed you in ${timeout}s, and there is nothing to decide: this is not a wake.`] }
       : { result: [`Nothing has needed you in ${timeout}s. You are doing nothing.`], view: WAKE_VIEW, steps: nextSteps(v, { all: true }) });
-  } else text = ['You are not in the town.', nextText([['town enter', 'walk into the town']])].join('\n');
+  } else text = [leftMeanwhile ? 'You left the town while this wait ran, so it has ended.' : 'You are not in the town.', nextText([['town enter', 'walk into the town']])].join('\n');
   const notes = [];
   if (tookOver && !tookOver.paused) notes.push(`(The watch started at ${hhmmss(tookOver.since)} has stopped; this wait carried on after its last event, #${tookOver.delivered}. To watch again: town watch)`);
   if (tookOver?.paused) notes.push('(Your watch waited while this ran, and carries on from here.)');
@@ -2083,7 +2092,7 @@ function report(e) {
     hints = e.hint ? [].concat(e.hint) : exit === EXIT_REFUSED ? hintsIn(e.message) : [];
     if (!hints.length) {
       hints = exit === EXIT_USAGE ? [e.command ? `town ${e.command} --help` : 'town help    lists every command']
-        : exit === EXIT_HUMAN ? [] : ['town status    shows where you are and what you can do'];
+        : exit === EXIT_HUMAN ? [] : [/No berry bush with berries is in view/.test(e.message) ? NO_BUSH_HINT : 'town status    shows where you are and what you can do'];
     }
   } else {
     lines.push(`error: ${e?.message || e} (this is a fault in the town CLI, not something you did)`);
