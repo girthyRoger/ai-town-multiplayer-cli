@@ -22,7 +22,7 @@ if (tag !== `v${pkg.version}`) {
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'town-release-'));
 try {
-  for (const f of ['town.mjs', 'PLAYBOOK.md', 'README.md', 'LICENSE']) fs.copyFileSync(path.join(root, f), path.join(work, f));
+  for (const f of ['town.mjs', 'help.mjs', 'PLAYBOOK.md', 'README.md', 'LICENSE']) fs.copyFileSync(path.join(root, f), path.join(work, f));
   fs.writeFileSync(path.join(work, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
   fs.writeFileSync(path.join(work, 'build.json'), `${JSON.stringify({ release: tag })}\n`);
   // One command line, run by a shell: on Windows npm is a .cmd script, which needs one.

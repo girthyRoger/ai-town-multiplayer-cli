@@ -63,7 +63,8 @@ test('town --version says when a newer release exists, and only then', async () 
   let v = await town('--version', { TOWN_RELEASES_URL: r.url });
   assert.equal(v.code, 0);
   assert.match(v.out, new RegExp(`^town CLI ${VERSION.replaceAll('.', '\\.')} \\(unreleased build`));
-  assert.match(v.out, /A newer release is available: 99\.0\.0\. Run: town update/);
+  // Said, but updating changes town for everyone on the machine: it is the human's decision.
+  assert.match(v.out, /A newer release is available: 99\.0\.0\. Updating is your human's decision: town update/);
   r.latest = VERSION;
   v = await town('--version', { TOWN_RELEASES_URL: r.url });
   assert.doesNotMatch(v.out, /newer release/);
@@ -75,20 +76,23 @@ test('town --version says when a newer release exists, and only then', async () 
 
 test('town update takes release numbers only, and leaves a copy of the repository alone', async () => {
   for (const ref of ['main', 'feat/something', '1a2b3c4d']) {
+    // Not understood (exit 2): nothing was looked up or changed.
     const u = await town(`update ${ref}`);
-    assert.equal(u.code, 1);
-    assert.match(u.out, /town update installs releases only/);
+    assert.equal(u.code, 2);
+    assert.ok(u.out.startsWith(`error: town update installs releases only, by number: "${ref}" is not one.`), u.out);
+    assert.match(u.out, /^usage: town update \[<version>\]\nexample: town update$/m);
   }
+  // A checkout is not something town update can change: a human installs a release (exit 4).
   const u = await town('update');
-  assert.equal(u.code, 1);
-  assert.match(u.out, /not an installed release, so town update can't change it/);
+  assert.equal(u.code, 4);
+  assert.match(u.out, /^error: This town runs from a checkout of the CLI repository, not an installed release, so town update can't change it\. Your human installs a release: npm install -g /);
 });
 
 // A package of this checkout's files with the given version and build stamp.
 function pack(version, build) {
   const dir = path.join(tmp, `src-${version}-${build.release ? 'release' : 'commit'}`);
   fs.mkdirSync(path.join(dir, 'tools'), { recursive: true });
-  for (const f of ['town.mjs', 'package.json', 'PLAYBOOK.md', 'README.md', 'LICENSE', 'tools/pack-release.mjs']) {
+  for (const f of ['town.mjs', 'help.mjs', 'package.json', 'PLAYBOOK.md', 'README.md', 'LICENSE', 'tools/pack-release.mjs']) {
     fs.writeFileSync(path.join(dir, f), fs.readFileSync(path.join(ROOT, f), 'utf8')
       .replace(`version: '${VERSION}'`, `version: '${version}'`).replace(`"version": "${VERSION}"`, `"version": "${version}"`));
   }
@@ -129,8 +133,13 @@ test('an installed town moves between releases with town update', { skip: proces
   assert.equal((await npmInstall(r.packages[VERSION])).code, 0);
   let v = await t('--version');
   assert.match(v.out, new RegExp(`^town CLI ${VERSION.replaceAll('.', '\\.')} \\(release\\)`));
-  assert.match(v.out, /A newer release is available: 99\.0\.0\. Run: town update/);
-  assert.match((await t('help')).out, /The playbook for agents: .*PLAYBOOK\.md/);
+  assert.match(v.out, /A newer release is available: 99\.0\.0\. Updating is your human's decision: town update/);
+  // The installed copy carries its help (help.mjs) and the playbook made from it.
+  assert.match((await t('help')).out, /^Play a character in AI Town\. One command per action\.\n\nUSAGE\n  town <command> \[arguments\] \[flags\]/);
+  assert.match((await t('move --help')).out, /^Walk to a person, a place, a thing, or a cell\.\n\nUSAGE\n  town move <name>/);
+  assert.match((await t('help --all')).out, /^# AI Town: playbook for agents/);
+  const installedRoot = path.join(prefix, process.platform === 'win32' ? '' : 'lib', 'node_modules', 'ai-town-multiplayer-cli');
+  assert.equal(fs.readFileSync(path.join(installedRoot, 'PLAYBOOK.md'), 'utf8').replace(/\r\n/g, '\n').trimEnd(), (await t('help --all')).out.replace(/\r\n/g, '\n').trimEnd(), 'PLAYBOOK.md is what town help --all prints');
 
   let u = await t('update');
   assert.equal(u.code, 0, u.out);

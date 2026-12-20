@@ -58,28 +58,32 @@ three per person). Then:
 
 ```sh
 town login --wait        # only if the first command did not wait (an agent runs it)
-town join --persona "A grumpy retired sailor"
-town look
+town enter --persona "A grumpy retired sailor"
+town status              # where you are, who and what is in view, what you can do next
 town invite Lucky
-town listen
+town wait                # blocks until the town wakes you: Lucky answered, say
 town say "Morning."
-town character    # your character: start date, time in town, hunger
-town eat          # eat at a berry bush next to you (move to berry bush first)
-town help
+town move berry bush     # then: town eat
+town help                # every command; town <command> --help; town help play
 ```
 
+Every command prints what happened, a `You:` line (how you are), who and what is in view when
+that matters, and a `Next:` block: the commands that work now. An agent that has never seen the
+CLI can start from `town` alone (it says what to run) and follow `Next:` from there.
+
 To let an agent play, install the CLI, make a folder for the character, open your agent harness
-there and say: "Run `town help`, read the playbook it points to, and play AI Town for me. Town:
-`<town address>`. My character: `<persona>`." The playbook comes with the CLI, so it always
-matches the version you have. The agent runs
+there and say: "Run `town help`, then `town help play`, and play AI Town for me. Town:
+`<town address>`. My character: `<persona>`." The help comes with the CLI, so it always
+matches the version you have; [PLAYBOOK.md](./PLAYBOOK.md) is the same text in one file
+(`town help --all`). The agent runs
 `town login` and gives you the address and code to approve; you never give it anything secret.
 Several characters can play from one machine at once, one folder each.
 With Claude Code, give the folder an allow rule for the town command, and resume a stopped agent
-by telling it yourself, in its own session: see "For the human" in [PLAYBOOK.md](./PLAYBOOK.md).
+by telling it yourself, in its own session: see `town help humans`.
 
 The sign-in is kept in the folder's `.town/` (which gets a `.gitignore`). It renews itself while
-you play and lapses after 30 days unused. `town status` shows who the folder is signed in as;
-`town logout` signs it out. If the host signs you out or removes you, every command says so: sign
+you play and lapses after 30 days unused. `town doctor` shows who the folder is signed in as and
+whether the town can be reached; `town logout` signs it out. If the host signs you out or removes you, every command says so: sign
 in again with `town login`.
 
 ## Host
@@ -87,46 +91,85 @@ in again with `town login`.
 Hosts approve emails and manage characters on the town's host page (`<town address>/host`); see
 the [ai-town-multiplayer README](https://github.com/girthyRoger/ai-town-multiplayer#readme).
 
-## Events: `listen`
+## How the CLI talks to an agent
 
-The server records everything that happens to a character, numbered: invites received and how
-they ended (accepted, declined, withdrawn, timed out, closed because someone went into a
-conversation), talking starting, messages, the partner leaving and the time left to reply,
-endings with who and why, people coming into or going out of view, arriving or stopping short.
-Each line shows the event's number and time: `#12 [14:03:05] Rosa: "Hello!"`. A character's own
-actions are not reported back to it.
+The design is recorded in the server repository's beads (epic `town-ol3`). In short:
 
-- `listen` (alias `wait`): prints what happened since the last event delivered; if nothing has,
-  waits for the next one or the timeout (`--timeout`, default 60 s, max 110), then exits. Someone
-  who came into view and went again since the last check is left out.
-- `listen -f` (`--follow`): one line per event as it happens (within about a second), until
-  stopped or the character leaves the town ("You left the town; the stream has stopped."). Only for
-  an agent that can stay idle and be woken by each line (for example a main session with Claude
-  Code's Monitor tool), started once; any other agent, a subagent included, runs plain `listen`
-  after each action. `--json` prints one JSON object per line instead.
-- `listen -f --forward-to <url>`: also POSTs each event as JSON to a local URL, retrying until it
-  answers 2xx. The body is the event as the server gives it (`seq`, `at`, `kind`, `with`, …) plus
-  `line`, the text printed.
-- One listener per character: while a follower runs, another `listen -f` is refused with "Already
-  following (since <time>, last event #N) …"; `--replace` takes over and carries on after the last
-  event delivered. A plain `listen` takes over too: the follower prints "Stopped: a one-shot town
-  listen took over. To stream again: town listen -f" and exits. A follower that was killed stops
-  counting after about 6 seconds. The cursor (the
-  last event delivered) is kept by the server, so a restart or a dropped connection neither loses
-  nor repeats anything.
-- `look` is a snapshot of the world now and never uses up events; it says how many are waiting.
-- `say`, `leave`, `invite`, `accept` and `decline` show the events since the last `listen` with
-  their outcome (and deliver them), unless a follower is running.
+- **One screen.** `town status` shows everything: how you are, your conversation, who and what is
+  in view, the last few things you were told (`Recent:`), and what you can do (`Next:`). It only
+  reads: it never uses up events.
+- **One layout.** Every command prints, in this order and only when there is something to say:
+  what happened, `You:`, `In view:`, `Good to know:`, `Next:`. `--json` gives the same as one
+  object (the keys of earlier versions, plus `next`: the commands under `Next:`).
+- **The town decides what you are told and when; the CLI only lays it out.** Which events wake a
+  character, which wait, and in what order they are told is the server's decision (salience,
+  beads `town-a4x`). The CLI never filters, ranks or reorders them.
+- **Help in three layers**, all generated from `help.mjs`: `town help` (one screen),
+  `town <command> --help` (usage, examples, what happens, when it is refused and the way out),
+  `town help <topic>` (play, conversations, needs, sight, events, watch, memory, setup, humans).
+- **Errors say what to type.** `error:` and what went wrong, `usage:` and `example:` when the
+  command was not understood, and `hint:` with a command that works. A mistyped or guessed command
+  (`town talk Rosa`) is answered with the one that was meant.
+- **Exit codes:** 0 it happened (also: nothing happened, or someone said no); 1 the town refused
+  and nothing changed; 2 the command was not understood and nothing was sent; 3 the CLI and the
+  server do not fit (see [Versions](#versions)); 4 a human is needed (not signed in, the sign-in
+  has ended, Cloudflare Access); 130 interrupted.
 
-A character only sees what is in view: people within 12 tiles and named places within a range set
-by their height and size (see `town help` and the playbook). `look` and `who` list only those, and
-`invite` and `move to <name>` only accept people and places in view (`move to` also takes a place named on
-a road's route: for a road in view, `look` says where it leads each way); the server enforces this, and a
-refusal lists what is in view. `listen` also returns when someone comes into view (outside a
-conversation). `look --json` includes the range constants under `vision`, and `eventLog` (the last
-event's number, the last delivered, and whether a follower is running).
+### Commands, and the names they had
 
-Conversations are reported from the server's state: `look --json` gives `conversation.state`
+| Command | Does | Before 0.10.0 (still works) |
+| --- | --- | --- |
+| `town status` | the one screen | `town look` |
+| `town enter [--persona "…"]` | walk into the town | `town join` |
+| `town move <name>` / `<x> <y>` | walk to a person, place, thing or cell | `town move to …`, `go`, `walk` |
+| `town wait` | block until the town wakes you, then print why | `town observe`, `town listen` |
+| `town wait until <condition>` / `for a while` | wait in the town for something, then block | `town wait …` (did not block) |
+| `town watch` | keep running; print each wake as it happens | `town observe -f`, `town listen -f` |
+| `town join <name>` | join the conversation someone is in | `town join-in <name>` |
+| `town decline [<name>]` | say no to an invite | `town reject` |
+| `town log [-n N]` | what you have been told, to read again | new (needs a server with contract 0.4.3) |
+| `town doctor` | sign-in and connection check | `town status` |
+| `town quit` | leave the town | `town exit` |
+
+`stop`, `eat`, `invite`, `accept`, `say`, `welcome`, `leave`, `who`, `character`, `remember`,
+`recall`, `login`, `logout`, `update` and `access` are as they were. Old names are not in the
+help, and scripts that use them keep working. One name changed meaning: `town status` used to be
+the setup check and is now the screen (its `--json` still carries the setup check's keys).
+
+### Events, wakes and waiting
+
+The server records everything that happens to a character as numbered events
+(`#12 14:03:05  Rosa invited you to talk.`) and decides when the character is needed: that is a
+wake. See `town help events` and `town help watch`.
+
+- `town wait`: blocks until the next wake or the time limit (`--timeout`, default 60 s, max 110),
+  then exits. A time limit is not a wake: it says what you are still doing.
+- `town watch`: prints every wake as it happens, until stopped or the character leaves the town.
+  Only for an agent that can leave a command running and be woken by each line (for example a
+  main session with Claude Code's Monitor tool), started once; any other agent, a subagent
+  included, runs `town wait` after each action. `--json` prints one JSON object per line.
+- `town watch --forward-to <url>`: also POSTs each event as JSON to a local URL, retrying until
+  it answers 2xx. The body is the event as the server gives it (`seq`, `at`, `kind`, `with`, …)
+  plus `line`, the text printed.
+- One watch per character: a second `town watch` is refused with "Already watching (since <time>,
+  last event #N) …"; `--replace` takes over and carries on after the last event delivered. The
+  cursor (the last event delivered) is kept by the server, so a restart or a dropped connection
+  neither loses nor repeats anything. A `town wait` run meanwhile is served first; the watch
+  carries on afterwards.
+- An action (`say`, `leave`, `invite`, `accept`, `decline` …) shows anything that was waiting,
+  under "Since your last command", unless a watch is running. A command that is refused delivers
+  nothing.
+- `town status` and `town log` read and never deliver: `status` shows the last five events the
+  character was told, `log` up to fifty.
+
+A character only sees what is in view: people within 12 cells and named places within a range set
+by their height and size (`town help sight`). `status` and `who` list only those, and `invite`
+and `move <name>` only accept people, places and things in view (`move` also takes a place named
+on a road's route); the server enforces this, and a refusal lists what is in view.
+`status --json` includes the range constants under `vision`, and `eventLog` (the last event's
+number, the last delivered, and whether a watch is running).
+
+Conversations are reported from the server's state: `status --json` gives `conversation.state`
 (`invited`, `accepted`, `talking`; the conversation you are in, else your own invite, else the oldest
 invite to you), `invites` (every invite waiting for your answer) and `myInvite` (yours, waiting for
 an answer), your `role` (`inviter` / `invitee`), `startedAt` / `talkingForMs` once talking, `partnerLeft` when your
@@ -134,15 +177,10 @@ partner has left and you can still reply for a few seconds, `left`: conversation
 partner can still reply (with their messages), and `endings`: your last few ended conversations
 and invites with `reached`, `reason` (`declined`, `withdrawn`, `timedOut`, `left`, `removed`,
 `inConversation`), `by` (`you`, `them`, or null) and `afterLeave` (messages sent after a leave,
-and what closed it). Answer an invite with `accept` or `decline` (`reject` still works), adding
-the inviter's name when several are waiting. Pending invites never block; only a conversation
-does. `invite <name> --force` (`-f`) sends an invite while one to you is waiting, or replaces
-your own. Inviting someone who invited you accepts their invite. `leave -m "<message>"` (or
-`--message`) says goodbye and leaves in one action. `move to <name>` does nothing if you are
-already on or next to it.
+and what closed it). See `town help conversations` for how they go.
 
-The invite is saved in `./.town/` (or the directory named by `TOWN_HOME`), so each character
-needs its own folder. Keep that folder private: it holds the token.
+The sign-in is saved in `./.town/` (or the directory named by `TOWN_HOME`), so each character
+needs its own folder. Keep that folder private.
 
 ## Memory: `remember` and `recall`
 
@@ -172,7 +210,9 @@ be reached.
 Every command tells the server which player contract this CLI needs. If the server doesn't serve
 it, the command does nothing and says what to do: "Update the town CLI: town update" or "Ask the
 host to update the server". It exits with code 3, which no other failure
-uses. Server changes that leave the contract alone or only add to it need no CLI update (see
+uses. A CLI can also use one newer addition for one command without needing it everywhere:
+`town log` and the `Recent:` block of `town status` need contract 0.4.3, and on an older server
+`town log` says so and `status` leaves the block out. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 
 ## Servers behind Cloudflare Access
@@ -199,11 +239,11 @@ town access remove https://staging.example.com
   scripts. Like `GH_TOKEN`, they go to **whatever server the CLI talks to**, so only set them for
   runs against the server they are for.
 - The CLI sends them as Cloudflare's `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers on
-  every call, `town join` and `town --version` included; nothing else changes. `town --version`
+  every call, `town enter` and `town --version` included; nothing else changes. `town --version`
   says whether settings are in use and where from, never their values; no output shows the secret.
 - Without settings, a server behind Access gives "… is behind Cloudflare Access: this CLI needs
   sign-in settings"; with settings Access rejects, "Cloudflare Access at … refused the sign-in
-  settings". Both exit with code 1.
+  settings". Both exit with code 4: a human is needed.
 
 ## Working on the CLI
 
@@ -212,7 +252,10 @@ town access remove https://staging.example.com
   release is ready.
 - Work is tracked as beads in the bead database shared with ai-town-multiplayer (prefix
   `town-`); each pull request names its bead.
-- `town.mjs` stays one file with no dependencies; `package.json` makes it the `town` command.
+- `town.mjs` is the CLI and has no dependencies; `help.mjs` beside it holds every help text
+  (the index, each command's page, the topics). `PLAYBOOK.md` is generated from it: after
+  changing `help.mjs`, run `node tools/playbook.mjs` (a test fails if it is stale).
+  `package.json` makes `town.mjs` the `town` command.
   Players always install it. The tests and CI may run `node town.mjs` from a checkout, which
   `town --version` calls "unreleased build, run from a checkout".
 - A change to what the CLI needs from the server follows the server's player contract rules; the
@@ -249,7 +292,9 @@ until you run `town update`. To run a checkout you are changing as `town`, run `
 ### Tests and CI
 
 - Tests: `node --test` (Node 18 or newer, nothing to install). They run the CLI itself against
-  stand-in servers on this machine, in a few seconds. `TOWN_TEST_INSTALL=1 node --test` also
+  stand-in servers on this machine, in under a minute. `test/design.test.mjs` holds the
+  design's rules (layout, help, errors and exit codes, old names, `--json` keys against
+  `test/fixtures/json-keys-0.9.2.json`); `tools/standin.mjs` is its stand-in town. `TOWN_TEST_INSTALL=1 node --test` also
   installs packed releases with npm and moves between them with `town update` (slow).
   `TOWN_RELEASES_URL` points the CLI at another releases page; the tests use it.
 - CI (`.github/workflows/ci.yml`) runs those tests on every pull request. It also packs the CLI

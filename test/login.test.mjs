@@ -40,7 +40,7 @@ async function standIn() {
     if (args.token !== town.access) return send({ status: 'error', errorMessage: 'x', errorData: { code: 'SIGNIN_EXPIRED', message: 'renew' } });
     if (fn === 'town:join') town.joined = true;
     send({ status: 'success', value: fn === 'town:look'
-      ? { me: town.joined ? { inWorld: true, name: 'Sam', position: { x: 3, y: 4 } } : { inWorld: false }, map: { width: 64, height: 48 }, players: [], places: [] }
+      ? { me: town.joined ? { inWorld: true, name: 'Sam', position: { x: 3, y: 4 } } : { inWorld: false, name: 'Sam' }, map: { width: 64, height: 48 }, players: [], places: [] }
       : null });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -73,36 +73,73 @@ test('an agent gets an address and code for its human, then plays once they appr
   const start = await town(['login', base]);
   assert.equal(start.code, 0, start.stderr);
   assert.ok(start.stdout.includes(`${base}/login`) && start.stdout.includes('KXWT-4FPR'));
-  assert.match(start.stdout, /Next: tell your human the address and code above, then run: town login --wait/);
-  assert.match((await town(['join'])).stderr, /Not signed in/);
+  assert.match(start.stdout, /Tell your human the address and the code above, word for word\. Then:\nNext:\n  town login --wait +wait for their approval/);
+  // Until the human approves, every command stops (exit 4: a human is needed) and says what is
+  // waiting; the bare command and status say the same, as where you are on the way in (exit 0).
+  const early = await town(['join']);
+  assert.equal(early.code, 4);
+  assert.match(early.stderr, /^error: Not signed in yet: your human has not approved code KXWT-4FPR .*\nhint: town login --wait +waits for their approval\n$/);
+  const bare = await town([]);
+  assert.equal(bare.code, 0);
+  assert.match(bare.stdout, /^Play a character in AI Town\. One command per action\.\n\nYou are not signed in yet: your human has not approved code KXWT-4FPR\./);
+  assert.match(bare.stdout, /^Next:\n  town login --wait +wait for their approval$/m);
 
   server.approved = true;
   const wait = await town(['login', '--wait']);
   assert.equal(wait.code, 0, wait.stderr);
-  assert.match(wait.stdout, /Signed in to .* as Sam \(sam@example.com\)\. Next: town join/);
+  assert.match(wait.stdout, /Signed in to .* as Sam \(sam@example.com\)\.\nNext:\n  town enter +walk into the town\n$/);
   assert.equal(fs.readFileSync(path.join(home, '.gitignore'), 'utf8'), '*\n');
-  assert.equal((await town(['join', '--persona', 'A tester'])).code, 0);
+  // Signed in and outside the town: status says so, and the one next step.
+  const outside = await town(['status']);
+  assert.equal(outside.code, 0, outside.stderr);
+  assert.match(outside.stdout, /^You: Sam, signed in to .*, not in the town\.\nNext:\n  town enter +walk into the town\n$/);
+  // The first time in a folder, entering also says how a turn goes, once. (`join` with nobody
+  // named is the old name of enter.)
+  const entered = await town(['join', '--persona', 'A tester']);
+  assert.equal(entered.code, 0, entered.stderr);
+  assert.match(entered.stdout, /^You are in the town as Sam\.\n\nHow to play \(shown once; again with: town help play\)\n  1\. town status shows/);
+  assert.match(entered.stdout, /^You: Sam, at \(3, 4\), doing nothing\.$/m);
+  const again = await town(['enter']);
+  assert.equal(again.code, 0, again.stderr);
+  assert.match(again.stdout, /^You are already in the town as Sam\.\nYou: Sam, at \(3, 4\)/);
+  assert.doesNotMatch(again.stdout, /How to play/);
 
   // The server lets the access token lapse: the next command renews it without a word.
   server.access = 'tat_lapsed';
   const look = await town(['look']);
   assert.equal(look.code, 0, look.stderr);
   assert.equal(look.stderr, '');
-  assert.match((await town(['status'])).stdout, /Signed in as: Sam \(sam@example.com\)/);
+  assert.match(look.stdout, /^You: Sam, at \(3, 4\), doing nothing\.\nConversation: none\.\nIn view:/);
+  // The setup check (once `town status`) is `town doctor`.
+  const doctor = await town(['doctor']);
+  assert.equal(doctor.code, 0, doctor.stderr);
+  assert.match(doctor.stdout, /^Signed in: yes, as Sam \(sam@example.com\)/m);
+  assert.match(doctor.stdout, /^Town reachable: yes\nVersions fit: yes\nIn the town: yes, at \(3, 4\)$/m);
 
-  // The host ends the sign-in: one line saying so and what to do.
+  // The host ends the sign-in: what happened, that only the human can fix it, and the command
+  // that starts it. Exit 4, on every command, until the folder signs in again.
   server.ended = true;
   const ended = await town(['look']);
-  assert.equal(ended.code, 1);
-  assert.match(ended.stderr, new RegExp(`has ended .*Stop and tell your human; to sign in again, run: town login ${base}`));
-  assert.match((await town(['status'])).stdout + (await town(['say', 'hi'])).stderr, /has ended/);
+  assert.equal(ended.code, 4);
+  assert.equal(ended.stderr, `error: This sign-in has ended (signed out, removed by the host, or unused for 30 days). Only your human can sign in again: stop and tell them.\nhint: town login ${base}    prints the address and code to give them\n`);
+  const said = await town(['say', 'hi']);
+  assert.equal(said.code, 4);
+  assert.match(said.stderr, /^error: This sign-in has ended /);
+  const sick = await town(['doctor']);
+  assert.equal(sick.code, 4);
+  assert.match(sick.stdout, /^Signed in: no\. This sign-in has ended /m);
+  // Status and the bare command report it as where you are on the way in.
+  assert.match((await town(['status'])).stdout, new RegExp(`This sign-in has ended .*\\nNext:\\n  town login ${base} +prints the address and code to give them`));
 
   server.ended = false;
   server.approved = true;
   await town(['login', base]);
   await town(['login', '--wait']);
   assert.match((await town(['logout'])).stdout, /Signed out of .*; Sam has left the town/);
-  assert.match((await town(['look'])).stderr, /Not signed in/);
+  const out = await town(['who']);
+  assert.equal(out.code, 4);
+  assert.match(out.stderr, new RegExp(`^error: You are not signed in in this folder .*: stop and tell them\\.\\nhint: town login ${base} +prints the address and code to give them\\n$`));
+  assert.match((await town(['look'])).stdout, new RegExp(`You are not signed in in this folder .*\\nNext:\\n  town login ${base} `));
 
   for (const secret of server.given) {
     for (const text of printed) assert.ok(!text.includes(secret), `a sign-in token was printed: ${text}`);
@@ -131,7 +168,10 @@ test('a redirect to another host never gets a sign-in token', async () => {
 
 test('old invite codes are refused with what to do instead', async () => {
   const { town } = folder();
-  const r = await town(['join', 'https://town.example.com#tok_abc']);
-  assert.equal(r.code, 1);
-  assert.match(r.stderr, /Invite codes no longer work\. Sign in instead: town login https:\/\/town\.example\.com/);
+  // Typed the way invite codes were used (`town join <address>#<code>`), and with the new name.
+  for (const command of ['join', 'enter']) {
+    const r = await town([command, 'https://town.example.com#tok_abc']);
+    assert.equal(r.code, 4, `${command}: ${r.stderr}`);
+    assert.equal(r.stderr, 'error: Invite codes no longer work. Your human signs in instead: stop and tell them.\nhint: town login https://town.example.com\n', command);
+  }
 });

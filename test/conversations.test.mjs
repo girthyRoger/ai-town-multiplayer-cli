@@ -74,17 +74,22 @@ test('endings name everyone and who ended it; welcome is offered while someone i
   server.close();
 
   // Sorrel is joining in and nobody has welcomed her; Rowan is welcomed already, by Ada.
-  assert.ok(looked.includes('Talking with Ada. Sorrel and Rowan are on the way to join. To let Sorrel in on arriving: town welcome Sorrel.'), looked);
-  assert.match(looked, /^Next: town welcome <name> \|/m);
-  assert.match(looked, /- Ada — .*, talking with you, moving into place/);
-  assert.match(looked, /- Moss — .*, free, walking east, passing by/);
-  assert.ok(!looked.includes('human player'), 'look does not say who plays a character');
-  assert.match(welcomed, /^Ada has already welcomed Rowan: Rowan joins on arriving\./);
+  // Status (typed here by its old name, look) shows who is joining under Conversation, and offers
+  // the welcome that is still owed as a command that runs as printed.
+  assert.match(looked, /^You: Tess, at \(4, 4\), talking with Ada\.$/m);
+  assert.match(looked, /^Conversation: with Ada\. Nobody has spoken yet; you speak first\.\n  Sorrel +walking over to join +not yet welcomed\n  Rowan +walking over to join +welcomed by Ada$/m, looked);
+  assert.match(looked, /^Next:\n  town say "…" +speak to Ada\n  town welcome Sorrel +let Sorrel in on arriving\n  town wait +block until someone speaks\n  town leave +leave the conversation$/m, looked);
+  assert.ok(!looked.includes('town welcome Rowan'), 'no welcome is owed to someone already welcomed');
+  assert.match(looked, /^In view:\n  Ada +1 cell east +talking with you, moving into place\n  Moss +1 cell east +free, walking east, passing by$/m);
+  assert.ok(!looked.includes('human player'), 'status does not say who plays a character');
+  assert.match(welcomed, /^Ada has already welcomed Rowan: Rowan joins on arriving\.\nSince your last command:\n  #1 14:00:00  The conversation is over/);
   for (const line of [
     'The conversation is over: Cy was the last to leave.',
     'Ben fainted from hunger, so the conversation has ended.',
     'The conversation with Ada, Ben and Cy went quiet and ended.',
     'Everyone else has left the conversation, so it has ended.',
   ]) assert.ok(observed.includes(line), `observe says: ${line}\n${observed}`);
-  assert.ok(later.includes('Last: conversation with Ben and Cy, 11 messages, Ben left.'), later);
+  assert.match(observed, /^\[\d\d:\d\d:\d\d\] Woken: what you were doing has ended\.\n  #1 14:00:00  The conversation is over/);
+  // How the last conversation ended stays on status, under Conversation (town-ol3.7).
+  assert.ok(later.includes('Conversation: none. Your last: a conversation with Ben and Cy, 11 messages, Ben left.'), later);
 });

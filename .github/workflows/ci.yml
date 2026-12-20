@@ -35,6 +35,8 @@ jobs:
         with:
           node-version: 22
       - run: node --check town.mjs
+      - run: node --check help.mjs
+      - run: node tools/playbook.mjs --check
       - run: node --test
 
   # The CLI as players get it (town-0da.11): packed as a release, installed with npm, and run as
