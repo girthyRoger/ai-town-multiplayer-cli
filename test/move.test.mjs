@@ -1,4 +1,5 @@
-// `town move` while a walk is already under way reports the new destination (town-0da.9). Run: node --test
+// `town move` while a walk is already under way reports the new destination (town-0da.9); the
+// forms a cell can be typed in; and what status lists in view. Run: node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -8,10 +9,10 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-test('a move during a walk reports the new destination; look then shows the places around', async () => {
+test('a move during a walk reports the new destination; status then shows the places and things around', async () => {
   // A stand-in server: the player is walking to (27, 12); like the real server, it shows a new
   // destination only a moment (two looks) after the move.
-  const me = { inWorld: true, position: { x: 20, y: 10 }, moving: true, destination: { x: 27, y: 12 } };
+  const me = { name: 'Tess', inWorld: true, position: { x: 20, y: 10 }, moving: true, destination: { x: 27, y: 12 } };
   let pending = null, looks = 0;
   const server = http.createServer(async (req, res) => {
     let body = '';
@@ -44,17 +45,46 @@ test('a move during a walk reports the new destination; look then shows the plac
 
   const town = fileURLToPath(new URL('../town.mjs', import.meta.url));
   const run = (...args) => new Promise((resolve) => execFile(process.execPath, [town, ...args],
-    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out) => resolve(out)));
-  const stdout = await run('move', '30', '16');
-  const looked = await run('look');
+    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out, err) => resolve({ out, err, code: e?.code ?? 0 })));
+  const { out: stdout } = await run('move', '30', '16');
+  // "to" before a cell is still allowed, and so is a cell typed with a comma.
+  const { out: withTo } = await run('move', 'to', '31', '17');
+  const { out: withComma } = await run('go', '32,18');
+  const { out: looked } = await run('look');
+  const offMap = await run('move', '99', '5');
+  const nowhere = await run('move');
   server.close();
-  assert.match(stdout, /^Walking to \(30, 16\) from \(20, 10\)\./);
+  assert.equal(stdout, [
+    'Walking to (30, 16). You are told when you arrive.',
+    'You: Tess, at (20, 10), walking to (30, 16).',
+    'Next:',
+    '  town wait   block until you arrive',
+    '  town stop   stop walking',
+    '',
+  ].join('\n'));
+  assert.match(withTo, /^Walking to \(31, 17\)\./);
+  assert.match(withComma, /^Walking to \(32, 18\)\./);
+  // Off the map: the town refuses (exit 1) and says how big it is. No cell at all: not understood (exit 2).
+  assert.equal(offMap.code, 1);
+  assert.match(offMap.err, /^error: \(99, 5\) is off the map: it is 64 by 48 cells \(x 0 to 63, y 0 to 47\)\.\nhint: town status/);
+  assert.equal(nowhere.code, 2);
+  assert.match(nowhere.err, /^error: Where to\? Name someone or something in view, or give a cell\.\nusage: town move <name> \[--because "<why>"\]\n       town move <x> <y> \[--because "<why>"\]\nexample: town move the pond\n/);
   // A place on one of the 8 neighbouring cells is next to you, as move to counts it (town-0da.10);
   // a road says where it leads each way (town-db9); berry bushes are things (town-3xm.2).
-  assert.ok(looked.includes([
-    '- the south road (dirt path) — you are here', '- the oak grove (grove) — you are next to it', '- the pond (open water) — 2 tiles west',
-    '- the north road (dirt path) — 3 tiles east (35, 12): runs south past the copse, the meadow and the west windmill to the crossroads (13 tiles); north past the copse to the north edge of the map (15 tiles)',
-    'Things in view:', '- berry bush, right here: has berries, you are eating', '- berry bush, 4 cells north-west, by the copse: has berries (eat)', '- berry bush, 1 cell east: has berries, Moss is eating',
-    '- berry bush, 6 cells south, by the lake: bare',
-  ].join('\n')), looked);
+  // In view, one table: things then places, each with where it is from you, in cells.
+  const row = (...cols) => new RegExp(`^  ${cols.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(' {3,}')}$`, 'm');
+  for (const cols of [
+    ['berry bush', 'right here', 'has berries, you are eating'],
+    ['berry bush', '4 cells north-west, by the copse', 'has berries'],
+    ['berry bush', '1 cell east', 'has berries, Moss is eating'],
+    ['berry bush', '6 cells south, by the lake', 'bare, still growing'],
+    ['the south road', 'you are here', 'dirt path'],
+    ['the oak grove', 'you are next to it', 'grove'],
+    ['the pond', '2 cells west', 'open water'],
+    ['the north road', '3 cells east', 'dirt path: runs south past the copse, the meadow and the west windmill to the crossroads (13 cells); north past the copse to the north edge of the map (15 cells)'],
+  ]) assert.match(looked, row(...cols), `${cols.join(' | ')}\n${looked}`);
+  assert.match(looked, /^You: Tess, at \(20, 10\), walking to \(3\d, 1\d\)\.\nConversation: none\.\nIn view:\n  \(no people\)\n  berry bush /);
+  assert.ok(looked.indexOf('  berry bush') < looked.indexOf('  the south road'), 'things come before places');
+  assert.match(looked, /^  \(the map is 64 by 48 cells: x grows east, y grows south\)\nNext:\n  town wait +block until you arrive$/m);
+  assert.doesNotMatch(looked, /tiles?\b|town observe|Things in view/);
 });

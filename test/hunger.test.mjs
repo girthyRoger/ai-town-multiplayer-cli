@@ -1,4 +1,5 @@
-// Hunger in the CLI (town-3xm.1, berry bushes town-3xm.2): town character, eat, and what listen says. Run: node --test
+// Hunger in the CLI (town-3xm.1, berry bushes town-3xm.2): town character, eat, and what a wake says
+// (town wait, typed here by its first name, listen). Run: node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -34,6 +35,14 @@ test('town character shows the character; eat starts eating; listen tells hunger
       // Observing on contract 0.4, events come in a wake (town-a4x.9).
       'town:listen': { status: 'ok', events, inWorld: false, worldId: 'w', upTo: events.length, wake: { reasons: ['breakThrough'], why: events, more: [], heard: [], talking: [] } },
       'town:eat': { thingId: 'bush:3', kind: 'berry bush', already: false },
+      // What look shows once the eat has been taken (only `town eat` looks here: the wake above
+      // is for a player who has since left the town).
+      'town:look': {
+        me: { name: 'Tess', inWorld: true, playerId: 'p:1', position: { x: 30, y: 18 }, moving: false, eating: { thingId: 'bush:3', kind: 'berry bush' },
+          doing: { kind: 'eating', text: 'eating at the berry bush by the copse' }, needs: { hunger: 'starving', social: 'fine' } },
+        map: { width: 64, height: 48 }, players: [], places: [], conversation: null,
+        things: [{ id: 'bush:3', kind: 'berry bush', state: 'berries', eatenBy: 'you', distance: 1, direction: 'north', near: { id: 'copse', name: 'the copse' }, actions: ['eat'] }],
+      },
     }[fn] ?? null;
     res.end(JSON.stringify({ status: 'success', value }));
   });
@@ -45,7 +54,7 @@ test('town character shows the character; eat starts eating; listen tells hunger
     character: 'Tess', owner: 'tess@example.com',
   }));
   const town = (...args) => new Promise((resolve) => execFile(process.execPath, [fileURLToPath(new URL('../town.mjs', import.meta.url)), ...args],
-    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TZ: 'UTC' } }, (e, out) => resolve(out)));
+    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TZ: 'UTC' } }, (e, out, err) => resolve(out + err)));
 
   const character = await town('character');
   const ate = await town('eat');
@@ -53,13 +62,25 @@ test('town character shows the character; eat starts eating; listen tells hunger
   server.close();
 
   assert.equal(character, [
-    'Tess', 'Started: 14 December 2026 (first joined the town)', 'Description: A tester', 'Time in town: 2 h 15 min',
-    'Hunger: 0/100, fainted; wakes in about 95 s', '',
+    'Tess', 'Started: 14 December 2026 (first entered the town)', 'Description: A tester', 'Time in town: 2 h 15 min',
+    'Hunger: 0/100, fainted; you come round in about 95 s', '',
   ].join('\n'));
   // Every command needs contract 0.3.0 (memory importance as words, town-w80.6), town eat included.
   assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.4.1', '0.4.1', '0.4.1']);
-  assert.match(ate, /^You start eating at the berry bush\. You'll stop when you're full, the bush is bare, or you move\./);
-  assert.deepEqual(listened.split('\n').filter((l) => /^\s+#\d+ /.test(l)).map((l) => l.trim().replace(/^#\d+ \[[\d:]+\] /, '')), [
+  // An action's outcome: what it did, You (with the need the server sends: only what is not
+  // fine), and what is possible now. Eating again is not offered while you eat.
+  assert.equal(ate, [
+    'You start eating at the berry bush. You stop when you are full, the bush is bare, or you move or talk; you are told when.',
+    'You: Tess, at (30, 18), eating at the berry bush by the copse; starving.',
+    'Next:',
+    '  town wait   block until you stop eating',
+    '  town stop   stop eating',
+    '',
+  ].join('\n'));
+  assert.match(listened, /^\[\d\d:\d\d:\d\d\] Woken: something you can't ignore\.\n  #1 14:00:00  You are hungry\.$/m);
+  // The player is no longer in the town: the one thing to do is come back.
+  assert.match(listened, /\nNext:\n  town enter +walk into the town\n$/);
+  assert.deepEqual(listened.split('\n').filter((l) => /^\s+#\d+ /.test(l)).map((l) => l.trim().replace(/^#\d+ [\d:]+  /, '')), [
     'You are hungry.', 'You are starving.', 'Rosa fainted from hunger; the conversation ended.',
     'You have fainted from hunger; you wake in about 120 s.', 'You woke up.',
     'The bush is bare; you stop eating (hunger: fine).', "You're full and stop eating.",

@@ -50,18 +50,30 @@ test('remember takes importance as one of five words, and refuses anything else'
     character: 'Sam', owner: 'sam@example.com',
   }));
   const town = fileURLToPath(new URL('../town.mjs', import.meta.url));
+  let code;
   const remember = (...args) => new Promise((resolve) => execFile(process.execPath, [town, 'remember', ...args],
-    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out, err) => resolve(out + err)));
+    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out, err) => { code = e?.code ?? 0; resolve(out + err); }));
   const vital = await remember('Ana pulled me out of the lake.', '--importance', 'Vital');
   const plain = await remember('Ana waved.');
   const number = await remember('Ana waved again.', '--importance', '7');
+  const numberCode = code;
+  // The text is the player's own words, dashes and all: an unknown --word in it is not a flag.
+  const dashes = await remember('Ana', 'said', '--never', 'again');
+  const nothing = await remember();
+  const nothingCode = code;
   server.close();
   assert.equal(vital, 'Remembered as vital: "Ana pulled me out of the lake."\nKept at the lake, with Ana.\n');
   assert.equal(plain, 'Remembered as notable: "Ana waved."\nKept at the lake, with Ana.\n');
-  assert.match(number, /--importance must be one of trivial, minor, notable, important, vital \(least to most important\)/);
+  // Not understood (exit 2): what was wrong, the usage, an example, and where to read more.
+  assert.equal(numberCode, 2);
+  assert.match(number, /^error: --importance is one of trivial, minor, notable, important, vital \(least to most important\), not "7"\.\nusage: town remember <text> \[--importance trivial\|minor\|notable\|important\|vital\]\nexample: town remember "Rosa wants help mending the mill sail"\nhint: town remember --help\n$/);
+  assert.equal(dashes, 'Remembered as notable: "Ana said --never again"\nKept at the lake, with Ana.\n');
+  assert.equal(nothingCode, 2);
+  assert.match(nothing, /^error: Nothing to remember: say it in your own words\.\nusage: town remember <text>/);
   // The word as given, none when left out; the refused one never reached the server.
   assert.deepEqual(sent.map((a) => [a.text, a.importance, a.contract]), [
     ['Ana pulled me out of the lake.', 'vital', '0.4.1'],
     ['Ana waved.', undefined, '0.4.1'],
+    ['Ana said --never again', undefined, '0.4.1'],
   ]);
 });

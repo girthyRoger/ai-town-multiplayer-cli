@@ -103,10 +103,13 @@ test('without sign-in settings nothing changes, and a server behind Access says 
   assert.ok(open.seen.every((h) => h.id === null && h.secret === null), 'no sign-in headers without settings');
 
   const guarded = await standIn({ guard: { id: ID, secret: SECRET } });
+  // Only a human can fix this: exit 4, and the message says to stop and tell them.
   const j = await m.town(signedIn(m.character(), `${guarded.url}`), ['join']);
-  assert.equal(j.code, 1);
-  assert.match(j.stderr, /is behind Cloudflare Access/);
+  assert.equal(j.code, 4);
+  assert.match(j.stderr, /^error: .* is behind Cloudflare Access/);
   assert.ok(j.stderr.includes(`town access set ${guarded.url}`));
+  assert.match(j.stderr, /stop here and tell its human/);
+  assert.match(j.stderr, /^hint: town doctor$/m);
   assert.doesNotMatch(j.stderr, /bad response/);
 });
 
@@ -119,7 +122,8 @@ test('saved settings get every call through, join and --version included, and go
   const a = m.character();
   const j = await m.town(signedIn(a, `${guarded.url}`), ['join', '--persona', 'A tester']);
   assert.equal(j.code, 0, j.stderr);
-  assert.match(j.stdout, /Joined as Tess/);
+  assert.match(j.stdout, /^You are in the town as Tess\./);
+  assert.match(j.stdout, /^You: Tess, at \(3, 4\), doing nothing\.$/m);
   const v = await m.town(a, ['--version']);
   assert.equal(v.code, 0, v.stderr);
   assert.ok(v.stdout.includes(`Sign-in (Cloudflare Access): saved for ${guarded.url}`));
@@ -131,7 +135,7 @@ test('saved settings get every call through, join and --version included, and go
   // IPv4 first, as newer Node effectively does.)
   const before = guarded.seen.length;
   const other = await m.town(signedIn(m.character(), `http://localhost:${guarded.port}`), ['join'], { env: { NODE_OPTIONS: '--dns-result-order=ipv4first' } });
-  assert.equal(other.code, 1);
+  assert.equal(other.code, 4);
   assert.match(other.stderr, /is behind Cloudflare Access/);
   assert.ok(guarded.seen.slice(before).every((h) => h.id === null && h.secret === null), 'nothing sent to another address');
 });
@@ -150,8 +154,8 @@ test('environment variables override saved settings and go to whatever server th
   for (const text of printed) assert.ok(!text.includes(env.TOWN_ACCESS_CLIENT_SECRET), `secret printed in: ${text}`);
 
   const half = await m.town(a, ['look'], { env: { TOWN_ACCESS_CLIENT_ID: 'only-the-id' } });
-  assert.equal(half.code, 1);
-  assert.match(half.stderr, /Set both TOWN_ACCESS_CLIENT_ID and TOWN_ACCESS_CLIENT_SECRET/);
+  assert.equal(half.code, 4);
+  assert.match(half.stderr, /^error: Set both TOWN_ACCESS_CLIENT_ID and TOWN_ACCESS_CLIENT_SECRET/);
 });
 
 test('refused settings say so, the secret is never a flag, and it is never printed', async () => {
@@ -161,7 +165,7 @@ test('refused settings say so, the secret is never a flag, and it is never print
     await m.town(m.character(), ['access', 'set', guarded.url], { input: `${ID}\n${SECRET}\n` });
     const a = m.character();
     const j = await m.town(signedIn(a, `${guarded.url}`), ['join']);
-    assert.equal(j.code, 1);
+    assert.equal(j.code, 4);
     assert.match(j.stderr, /refused the sign-in settings saved for it/);
     await m.town(a, ['--version']);
     await m.town(a, ['--version', '--json']);
@@ -171,8 +175,10 @@ test('refused settings say so, the secret is never a flag, and it is never print
   await m.town(m.character(), ['access', 'show']);
 
   const flag = await m.town(m.character(), ['access', 'set', 'http://127.0.0.1:1', '--secret', 'typed-on-the-command-line']);
-  assert.equal(flag.code, 1);
-  assert.match(flag.stderr, /never given as a flag/);
+  // The command was not understood (exit 2): nothing was saved.
+  assert.equal(flag.code, 2);
+  assert.match(flag.stderr, /^error: The secret is never given as a flag/);
+  assert.match(flag.stderr, /^usage: town access set/m);
 
   for (const text of printed) assert.ok(!text.includes(SECRET), `secret printed in: ${text}`);
 });

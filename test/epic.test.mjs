@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-test('needs are words, never numbers; you are told what you are doing and why; wait sends its condition; a quiet observe says what you are still doing', async () => {
+test('needs are words, never numbers; you are told what you are doing and why; wait until sends its condition and then blocks; a wait that ends at the time limit says what you are still doing', async () => {
   const calls = {};
   const events = [
     { kind: 'social', state: 'lonely' },
@@ -92,26 +92,35 @@ test('needs are words, never numbers; you are told what you are doing and why; w
   }));
   const town = (...args) => new Promise((resolve) => execFile(process.execPath, [fileURLToPath(new URL('../town.mjs', import.meta.url)), ...args],
     { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TZ: 'UTC' } }, (e, out, err) => resolve(out + err)));
+  const code = (...args) => new Promise((resolve) => execFile(process.execPath, [fileURLToPath(new URL('../town.mjs', import.meta.url)), ...args],
+    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TZ: 'UTC' } }, (e) => resolve(e?.code ?? 0)));
 
   const character = await town('character');
-  const waited = await town('wait', 'until', 'Rosa', 'is', 'free', '--because', 'I owe her an apology');
+  // `wait until …` makes waiting what you do, then blocks like a bare wait (here the stand-in
+  // wakes it at once). The old names observe and look still work.
+  const waited = await town('wait', 'until', 'Rosa', 'is', 'free', '--because', 'I owe her an apology', '--timeout', '2');
   const waitArgs = calls['town:wait'];
   const observed = await town('observe', '--timeout', '1');
   quiet = true;
-  const still = await town('observe', '--timeout', '1');
+  delete calls['town:wait'];
+  const still = await town('wait', '--timeout', '1');
+  const stillCode = await code('wait', '--timeout', '1');
+  const bareWaitCalledWait = 'town:wait' in calls;
   const looked = await town('look');
   const badWait = await town('wait', 'until', 'dinner');
+  const badWaitCode = await code('wait', 'until', 'dinner');
   server.close();
 
   assert.equal(character, [
-    'Tess', 'Started: 14 December 2026 (first joined the town)', 'Description: A tester', 'Time in town: 1 min',
-    'Hunger: hungry', 'Social: lonely', 'You are: waiting until Rosa is free (because: I owe her an apology).', '',
+    'Tess', 'Started: 14 December 2026 (first entered the town)', 'Description: A tester', 'Time in town: 1 min',
+    'Hunger: hungry', 'Company: lonely', 'Doing: waiting until Rosa is free (because: I owe her an apology)', '',
   ].join('\n'));
   assert.equal(waitArgs.until, 'free');
   assert.equal(waitArgs.name, 'Rosa');
   assert.equal(waitArgs.because, 'I owe her an apology');
   assert.equal(waitArgs.contract, '0.4.1');
-  assert.match(waited, /^You wait until Rosa is free\. \(because: I owe her an apology\)/);
+  assert.match(waited, /^You wait until Rosa is free \(because: I owe her an apology\)\. Anything else you do ends this wait\.\n\[\d\d:\d\d:\d\d\] Woken: /);
+  assert.ok(waited.includes('#5 14:00:04  Rosa is free now: you stop waiting.'), `wait until blocks until it is woken\n${waited}`);
   for (const line of [
     "You feel lonely: you haven't talked with anyone for a while.",
     "You feel very lonely: you haven't talked with anyone for a long while.",
@@ -123,8 +132,8 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     'Una (5 cells south) started walking north, towards you.',
     'Una (2 cells south) stopped walking.',
     'The berry bush by the copse (3 cells south) has berries again.',
-    'Ada invited you to join the conversation with Ben and Cy (pending invite). town accept / town decline',
-    'Cy is joining your conversation. town welcome Cy',
+    '#11 14:00:10  Ada invited you to join the conversation with Ben and Cy.',
+    '#12 14:00:11  Cy is joining your conversation.',
     'Cy joined the conversation (welcomed by you).',
     'You joined the conversation with Ada and Ben (welcomed by Ben). Everyone in it hears what you say.',
     "Nobody made room for you in Ada and Ben's conversation; you stop joining.",
@@ -133,21 +142,47 @@ test('needs are words, never numbers; you are told what you are doing and why; w
     'Everyone else has left the conversation, so it has ended.',
   ]) assert.ok(observed.includes(line), `observe says: ${line}\n${observed}`);
   assert.doesNotMatch(observed, /\d+ ?s\b|\/100/);
-  assert.match(still, /Nothing woke you in 1s\.\nStill waiting until Rosa is free\.\n\(2 smaller things held for your next wake\.\)/);
-  // The wake: why, the rest by kind, what was heard, you, nearby with what you know, effects.
+  // The time limit is not a wake (town-ol3.6): it says so, exits 0, changes nothing about what
+  // you are doing, offers only carrying on, and does not count what is being held (town-ol3.7).
+  assert.equal(still, [
+    'Still waiting until Rosa is free (because: I owe her an apology). Nothing has needed you in 1s, and there is nothing to decide: this is not a wake.',
+    'You: Tess, at (4, 4), waiting until Rosa is free (because: I owe her an apology).',
+    'Next:',
+    '  town wait   block until your wait ends',
+    '',
+  ].join('\n'));
+  assert.equal(stillCode, 0);
+  assert.equal(bareWaitCalledWait, false, 'a bare town wait never changes what you are doing');
+  assert.doesNotMatch(still, /held|smaller thing/);
+  // The wake, in the one layout: why (the server's events in its order, the rest by kind, what
+  // was heard), You with the needs the server sent, In view with what you know, effects, Next.
   for (const line of [
     'Woken: what you were doing has ended and something worth your attention.',
     '  Also: Clover and 2 others came into view.',
     'Heard:',
     '  (and 3 more lines from Rowan)',
-    'You: at (4, 4), waiting until Rosa is free (because: I owe her an apology); hunger hungry.',
-    '  - Moss — 2 tiles east, free, standing (invite); here since 13:58; you talked at 13:40',
-    '  - Rowan — 4 tiles south, talking with Sorrel and 1 other, standing (join-in)',
-    '  - berry bush, 3 cells north: bare, still growing',
-    'Good to know:',
+    'You: Tess, at (4, 4), waiting until Rosa is free (because: I owe her an apology); hungry.',
+    'In view:',
+    '  Moss         2 cells east    free, standing; here since 13:58; you talked at 13:40',
+    '  Rowan        4 cells south   talking with Sorrel and 1 other, standing',
+    '  berry bush   3 cells north   bare, still growing',
+    'Good to know:\n  A berry bush with berries feeds you.',
+    // What the server says can be done with each person, as commands that run as printed.
+    'Next:\n  town wait           block until your wait ends\n  town invite Moss    ask Moss to talk\n  town join Rowan     join the conversation Rowan is in\n  town move <x> <y>   walk to any cell',
   ]) assert.ok(observed.includes(line), `the wake says: ${line}\n${observed}`);
-  assert.match(looked, /You are: waiting until Rosa is free \(because: I owe her an apology\)\./);
-  assert.match(looked, /- Moss \[human player\] — .*\(invite\)/);
-  assert.match(looked, /- berry bush, 3 cells north: bare, still growing/);
-  assert.match(badWait, /^Usage: town wait until someone comes/);
+  // The parts come in one order.
+  const order = ['Woken:', 'Heard:', 'You:', 'In view:', 'Good to know:', 'Next:'].map((label) => observed.indexOf(`\n${label}`.replace('\nWoken', 'Woken')));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), `parts in order\n${observed}`);
+  assert.ok(order.every((i) => i >= 0), observed);
+  assert.doesNotMatch(observed, /tiles?\b|join-in|town observe|town look/);
+  // Status (typed as look): the same You line, but with the needs look sends (none here: the
+  // server sent hunger with the wake only), Conversation, and everything in view.
+  assert.match(looked, /^You: Tess, at \(4, 4\), waiting until Rosa is free \(because: I owe her an apology\)\.\nConversation: none\.\nIn view:\n  Moss +2 cells east +free, standing; here since 13:58; you talked at 13:40$/m);
+  assert.match(looked, /^  berry bush +3 cells north +bare, still growing$/m);
+  assert.match(looked, /^  town invite Moss +ask Moss to talk$/m);
+  // Not understood (exit 2): nothing was sent, and the usage and an example are shown.
+  assert.match(badWait, /^error: town wait does not know how to wait "until dinner"\.\nusage: town wait \[--timeout <seconds>\]\n       town wait until someone comes \| until <name> is free/);
+  assert.match(badWait, /^example: town wait$/m);
+  assert.match(badWait, /^hint: town wait --help$/m);
+  assert.equal(badWaitCode, 2);
 });

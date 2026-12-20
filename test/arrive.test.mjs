@@ -10,9 +10,9 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 test('arriving at a bush stripped on the way says it is bare and points to one with berries', async () => {
-  const me = { inWorld: true, position: { x: 24, y: 41 }, moving: false };
+  const me = { name: 'Tess', inWorld: true, position: { x: 24, y: 41 }, moving: false };
   const bare = { id: 'bush:3', kind: 'berry bush', state: 'bare', distance: 0, direction: null, near: null, actions: [] };
-  const full = { id: 'bush:5', kind: 'berry bush', state: 'berries', distance: 8.2, direction: 'east', near: { id: 'w', name: 'the east windmill' }, actions: [] };
+  const full = { id: 'bush:5', kind: 'berry bush', state: 'berries', distance: 8.2, direction: 'east', near: { id: 'w', name: 'the east windmill' }, actions: ['eat'] };
   let things = [bare, full];
   let delivered = false;
   const server = http.createServer(async (req, res) => {
@@ -48,6 +48,14 @@ test('arriving at a bush stripped on the way says it is bare and points to one w
   things = [bare];
   const none = await listen();
   server.close();
-  assert.match(withOther, /You arrived at a berry bush \(24, 41\)\. It's bare now\. Nearest with berries: a berry bush 8 cells east, by the east windmill \(town move to berry bush\)\./);
+  assert.match(withOther, /You arrived at a berry bush \(24, 41\)\. It's bare now\. Nearest with berries: a berry bush 8 cells east, by the east windmill\./);
+  // The way there is offered as a command that runs as printed, not as a note in the event.
+  assert.match(withOther, /^  town move berry bush +walk there, 8 cells east$/m);
+  assert.doesNotMatch(withOther, /town move to /);
   assert.match(none, /You arrived at a berry bush \(24, 41\)\. It's bare now\. No other berry bush with berries is in view: try further afield\./);
+  assert.doesNotMatch(none, /town move berry bush/);
+  // The wake is in the one layout: why, You, In view, Next.
+  assert.match(withOther, /^\[\d\d:\d\d:\d\d\] Woken: what you were doing has ended\.\n  #6 \d\d:\d\d:\d\d  You arrived/);
+  assert.match(withOther, /^You: Tess, at \(24, 41\), doing nothing\.$/m);
+  assert.match(withOther, /^In view:\n  \(no people\)\n  berry bush +right here +bare, still growing$/m);
 });
