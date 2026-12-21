@@ -487,7 +487,7 @@ EXAMPLES
 
 WHAT HAPPENS
   You sleep where you are and are told where: in a bed when a free one is next to you,
-  else on the ground. Sleep restores your energy; a bed does it in about half the time.
+  else on the ground. Sleep restores your energy: fully in a bed, only partly on the ground.
   Asleep you cannot move or talk, and nobody can invite you. You wake when you are
   rested, or when hunger wakes you; town stop gets you up sooner. You are told when
   you wake.

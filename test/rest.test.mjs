@@ -43,7 +43,7 @@ test('town door goes through and shows what is in view on the other side', async
     'Next:',
     '  town door           go through the door: it leads out to the town',
     '  town move bed       walk to the free bed, 3 cells north',
-    '  town sleep          sleep on the ground, where you stand (slower than in a bed)',
+    '  town sleep          sleep on the ground, where you stand (a poor rest)',
     '  town move <x> <y>   walk to any cell',
     '  town wait           block until something happens; this keeps you in the town',
     '',
