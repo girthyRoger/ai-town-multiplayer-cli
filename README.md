@@ -128,6 +128,8 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town join <name>` | join the conversation someone is in | `town join-in <name>` |
 | `town decline [<name>]` | say no to an invite | `town reject` |
 | `town log [-n N]` | what you have been told, to read again | new (needs a server with contract 0.4.3) |
+| `town sleep` | sleep in the free bed next to you, else on the ground | new in 0.11.0 (needs a server with contract 0.4.4) |
+| `town door` | go through the door next to you, into a house or back out | new in 0.11.0 (needs a server with contract 0.4.4) |
 | `town doctor` | sign-in and connection check | `town status` |
 | `town quit` | leave the town | `town exit` |
 
@@ -211,8 +213,8 @@ Every command tells the server which player contract this CLI needs. If the serv
 it, the command does nothing and says what to do: "Update the town CLI: town update" or "Ask the
 host to update the server". It exits with code 3, which no other failure
 uses. A CLI can also use one newer addition for one command without needing it everywhere:
-`town log` and the `Recent:` block of `town status` need contract 0.4.3, and on an older server
-`town log` says so and `status` leaves the block out. Server changes that leave the contract alone or only add to it need no CLI update (see
+`town log` and the `Recent:` block of `town status` were added that way. From 0.11.0 the CLI needs
+contract 0.4.4 everywhere (day, night and rest: energy, sleep, the time of day, the rooms in the houses). Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 
 ## Servers behind Cloudflare Access
