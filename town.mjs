@@ -105,7 +105,7 @@ function needState() {
 // Contract 0.3.0 gives memory importance as one of five words (town-w80.6). Contract 0.4.0 (epic
 // town-a4x) tells needs as bands (fine, hungry, lonely...) with no numbers or timers, adds the
 // social need, and offers what can be done with each person and thing; every command needs it.
-const CLI = { version: '0.11.0', build: 'dev', contract: '0.4.4' };
+const CLI = { version: '0.11.1', build: 'dev', contract: '0.4.4' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -813,7 +813,7 @@ function nextSteps(v, { all = false } = {}) {
       if (bed && nextTo(bed)) add('town sleep', 'sleep in the bed next to you');
       else {
         if (bed && !me.moving) add('town move bed', `walk to the free bed, ${where(bed)}`);
-        add('town sleep', 'sleep on the ground, where you stand (slower than in a bed)');
+        add('town sleep', 'sleep on the ground, where you stand (a poor rest)');
       }
     }
     const place = (v.places || []).find((p) => p.distance > 1.5);
