@@ -105,7 +105,7 @@ function needState() {
 // Contract 0.3.0 gives memory importance as one of five words (town-w80.6). Contract 0.4.0 (epic
 // town-a4x) tells needs as bands (fine, hungry, lonely...) with no numbers or timers, adds the
 // social need, and offers what can be done with each person and thing; every command needs it.
-const CLI = { version: '0.10.0', build: 'dev', contract: '0.4.1' };
+const CLI = { version: '0.11.0', build: 'dev', contract: '0.4.4' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -558,6 +558,7 @@ function movementOf(p) {
 // you" or "passing by" (town-hld.34).
 const withMe = (p) => p.withName === 'you' || (p.group?.names || []).includes('you');
 const doingOf = (p) => (p.fainted ? 'fainted from hunger'
+  : p.asleep ? 'asleep'
   : withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : ', standing'}`
   : `${statusOf(p)}, ${movementOf(p)}`);
 // A place's distance is to its nearest cell (rounded to 0.01). On it: here; on one of its 8
@@ -606,7 +607,7 @@ function endingSummary(e) {
   const w = e.with.name;
   const what = e.reached === 'invited' ? (e.role === 'inviter' ? `your invite to ${w}` : `${w}'s invite`) : `a conversation with ${everyoneIn(e)}`;
   const who = e.by === 'you' ? 'you' : e.byName ?? w;
-  const why = { declined: `declined by ${who}`, withdrawn: 'taken back', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
+  const why = { declined: `declined by ${who}`, withdrawn: 'taken back', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, asleep: `${who} fell asleep`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
   return `${what}, ${e.numMessages} message${e.numMessages === 1 ? '' : 's'}${why ? `, ${why}` : ''}`;
 }
 // Everyone else who was in an ended conversation (town-hld.8), from a server that says; else the
@@ -631,7 +632,7 @@ function table(rows, indent = '  ') {
 
 // A need that is not fine, in the server's own word ("hungry", "very lonely"). Fainting shows as
 // what you are doing.
-const needWords = (n) => [n?.hunger, n?.social].filter((s) => s && s !== 'fine' && s !== 'fainted');
+const needWords = (n) => [n?.hunger, n?.social, n?.energy].filter((s) => s && s !== 'fine' && s !== 'fainted');
 /**
  * "You: Ada, at (4, 4), walking to the pond (because: looking for Sorrel); hungry."
  * Needs are shown exactly when the server sends them (town-a4x.9): a wake's, else look's.
@@ -641,7 +642,9 @@ function youLine(v, needs = v.me.needs) {
   const d = v.me.doing;
   const what = v.me.fainted ? 'fainted from hunger' : d ? teach(d.text) : v.me.moving ? `walking to ${xy(v.me.destination)}` : 'doing nothing';
   const n = needWords(needs);
-  return `You: ${v.me.name}, at ${xy(v.me.position)}, ${what}${d?.because ? ` (because: ${d.because})` : ''}${n.length ? `; ${n.join(', ')}` : ''}.`;
+  // In a room (town-4rn.4): which building's. Positions are the grid's own everywhere.
+  const room = v.me.inside ? ` inside ${v.me.inside.name}` : '';
+  return `You: ${v.me.name}, at ${xy(v.me.position)}${room}, ${what}${d?.because ? ` (because: ${d.because})` : ''}${n.length ? `; ${n.join(', ')}` : ''}.`;
 }
 // "walking to the copse (because: I'm hungry)" (town-a4x.4), for town character.
 const doingLine = (d) => `Doing: ${teach(d.text)}${d.because ? ` (because: ${d.because})` : ''}`;
@@ -655,10 +658,23 @@ const personRow = (p) => {
 };
 // A thing in view (a berry bush, town-3xm.2): what a person could see (town-a4x.3): berries, or
 // bare and still growing, never when; and who is eating there.
+// One line per state a thing can be in: a new kind of thing adds its states here.
+const THING_STATE = {
+  berries: () => 'has berries',
+  bare: () => 'bare, still growing',
+  // A bed (town-4rn.4).
+  free: () => 'free',
+  taken: (t) => (t.sleeper === 'you' ? 'you are asleep in it' : t.sleeper ? `taken: ${t.sleeper} is asleep in it` : 'taken'),
+  // A door: into a building's room, or back out.
+  in: (t) => `leads into ${t.leadsTo ?? 'the building'}`,
+  out: (t) => `leads out to ${t.leadsTo ?? 'the town'}`,
+};
+// Next to a thing: close enough to use it (the server decides; this is only for what Next offers).
+const nextTo = (t) => t.distance <= 1.5;
 function thingRow(t) {
   const at = !t.direction || t.distance < 0.5 ? 'right here' : where(t);
   const eater = t.eatenBy === 'you' ? ', you are eating' : t.eatenBy ? `, ${t.eatenBy} is eating` : '';
-  const state = t.state === 'berries' ? 'has berries' : t.state === 'bare' ? 'bare, still growing' : t.state;
+  const state = (THING_STATE[t.state] ?? (() => t.state))(t);
   return [t.kind, `${at}${t.near ? `, by ${t.near.name}` : ''}`, `${state}${eater}`];
 }
 // A road in view with its route (town-db9): where it leads each way from the point on it nearest
@@ -686,6 +702,8 @@ function landmarkOf(p, v) {
 const WAKE_VIEW = { people: 6, things: 5, places: 0 };
 // Status shows everyone and every thing in view, and the eight nearest places.
 const STATUS_VIEW = { places: 8, map: true };
+// Through a door: everyone and every thing in view, the four nearest places.
+const DOOR_VIEW = { places: 4, map: true };
 /**
  * In view: people nearest first with what each is doing, then things, then places. Only what the
  * server sends: nothing out of view is shown. `limits` caps each kind (a wake); status shows all.
@@ -712,7 +730,8 @@ function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinit
   if (ts.length > shownT.length) lines.push(`  and ${ts.length - shownT.length} more thing${ts.length - shownT.length === 1 ? '' : 's'}`);
   lines.push(...rows.slice(shownP.length + shownT.length));
   if (pls.length > shownPl.length && places > 0) lines.push(`  and ${pls.length - shownPl.length} more place${pls.length - shownPl.length === 1 ? '' : 's'} further off`);
-  if (map && v.map) lines.push(`  (the map is ${v.map.width} by ${v.map.height} cells: x grows east, y grows south)`);
+  if (map && v.me.inside) lines.push(`  (you are inside ${v.me.inside.name}: you see only this room; its door leads out)`);
+  else if (map && v.map) lines.push(`  (the map is ${v.map.width} by ${v.map.height} cells: x grows east, y grows south)`);
   return lines;
 }
 
@@ -731,6 +750,13 @@ function nextSteps(v, { all = false } = {}) {
   const me = v.me;
   if (!me.inWorld) return [['town enter', 'walk into the town']];
   if (me.fainted) { wait('you come round'); add('town character', 'how you are'); return steps; }
+  // Asleep (town-4rn.3): nothing else works until you wake or get up.
+  if (me.asleep) {
+    wait('you wake up');
+    if (me.canGetUp !== false) add('town stop', 'get up now');
+    add('town character', 'how you are');
+    return steps;
+  }
   const c = activeConvo(v), inv = invitesTo(v), mi = myInvite(v);
   const kind = me.doing?.kind;
   const joining = !c && (kind === 'joining' || kind === 'talking');
@@ -777,6 +803,19 @@ function nextSteps(v, { all = false } = {}) {
     const bush = (v.things || []).find((t) => t.actions?.includes('eat') && !t.eatenBy && !(me.moving && state.lastMoveTarget?.thingId === t.id));
     if (bush && bush.distance <= 1.5) add('town eat', `eat at the ${bush.kind} next to you`);
     else if (bush) add(`town move ${bush.kind}`, `walk there, ${where(bush)}`);
+    // A door (town-4rn.4): through it when next to it, else the walk to the nearest.
+    const door = (v.things || []).find((t) => t.actions?.includes('door'));
+    if (door && nextTo(door)) add('town door', `go through the door: it ${THING_STATE[door.state]?.(door) ?? 'leads elsewhere'}`);
+    else if (door && !me.moving) add('town move door', `walk there, ${where(door)}`);
+    // Sleep, once tired (the server refuses it before): in the free bed next to you, else on the ground.
+    if (['tired', 'exhausted'].includes(me.needs?.energy)) {
+      const bed = (v.things || []).find((t) => t.actions?.includes('sleep'));
+      if (bed && nextTo(bed)) add('town sleep', 'sleep in the bed next to you');
+      else {
+        if (bed && !me.moving) add('town move bed', `walk to the free bed, ${where(bed)}`);
+        add('town sleep', 'sleep on the ground, where you stand (slower than in a bed)');
+      }
+    }
     const place = (v.places || []).find((p) => p.distance > 1.5);
     if (place) add(`town move ${place.name}`, `walk there, ${where(place)}`);
   }
@@ -836,10 +875,10 @@ function endingText(e) {
   const w = e.with.name;
   // A group that grew (town-a4x.8), ended by the others going: the last of them is named when
   // the server says who (town-hld.8).
-  if (e.group && e.by !== 'you' && ['left', 'removed', 'fainted'].includes(e.reason)) {
+  if (e.group && e.by !== 'you' && ['left', 'removed', 'fainted', 'asleep'].includes(e.reason)) {
     if (!e.byName) return 'Everyone else has left the conversation, so it has ended.';
     if (e.afterLeave) return `The conversation is over: ${e.byName} was the last to leave.`;
-    return `${e.byName} ${{ left: 'left the conversation', removed: 'left the town', fainted: 'fainted from hunger' }[e.reason]}, so the conversation has ended.`;
+    return `${e.byName} ${{ left: 'left the conversation', removed: 'left the town', fainted: 'fainted from hunger', asleep: 'fell asleep' }[e.reason]}, so the conversation has ended.`;
   }
   if (e.group && e.reason === 'timedOut') return e.members?.length ? `The conversation with ${everyoneIn(e)} went quiet and ended.` : 'The conversation went quiet and ended.';
   switch (e.reason) {
@@ -865,6 +904,11 @@ function endingText(e) {
       if (e.by === 'you') return e.reached === 'invited' ? `You fainted, so the invite ${e.role === 'inviter' ? `to ${w}` : `from ${w}`} was closed.` : `You fainted, so the conversation with ${w} ended.`;
       if (e.reached === 'invited') return e.role === 'inviter' ? `${w} fainted from hunger, so your invite to ${w} was closed.` : `${w} fainted from hunger, so ${w}'s invite to you was closed.`;
       return `${w} fainted from hunger; the conversation ended.`;
+    // One of the two fell asleep (town-4rn.3).
+    case 'asleep':
+      if (e.by === 'you') return e.reached === 'invited' ? `You fell asleep, so the invite ${e.role === 'inviter' ? `to ${w}` : `from ${w}`} was closed.` : `You fell asleep, so the conversation with ${w} ended.`;
+      if (e.reached === 'invited') return e.role === 'inviter' ? `${w} fell asleep, so your invite to ${w} was closed.` : `${w} fell asleep, so ${w}'s invite to you was closed.`;
+      return `${w} fell asleep; the conversation ended.`;
     default: return `The conversation with ${w} ended.`;
   }
 }
@@ -881,8 +925,10 @@ function activityText(e) {
     case 'eating': return `${w} started eating${e.thing ? ` at ${e.thing}` : ''}.`;
     case 'talking': return `${w} is talking with ${names(e.members ?? [])}.`;
     case 'fainted': return `${w} fainted.`;
+    case 'asleep': return `${w} fell asleep.`;
     default:
       if (e.was === 'fainted') return `${w} came round.`;
+      if (e.was === 'asleep') return `${w} woke up.`;
       if (e.was === 'talking' && e.members?.length) return `${w} stopped talking with ${names(e.members)}.`;
       return `${w} stopped ${e.was}.`;
   }
@@ -907,6 +953,7 @@ function eventText(e) {
       left: `${w} left the conversation; still talking: ${names(e.members)}.`,
       fainted: `${w} fainted from hunger and is out of the conversation; still talking: ${names(e.members)}.`,
       removed: `${w} left the town; still talking: ${names(e.members)}.`,
+      asleep: `${w} fell asleep and is out of the conversation; still talking: ${names(e.members)}.`,
     }[e.reason] || `${w} is out of the conversation.`;
     case 'accepted': return `${w} accepted your invite; you are walking to each other.`;
     case 'talking': return `You are now talking with ${w}, at ${xy(e.position)}. ` + (e.role === 'inviter' ? 'You speak first.' : `${w} speaks first.`);
@@ -943,7 +990,15 @@ function eventText(e) {
       moved: 'You stop eating (you moved).',
       talking: 'You stop eating (you are in a conversation).',
     }[e.reason] || 'You stop eating.';
-    default: return `Something happened (${e.kind}).`;
+    // Day, night and rest (town-4rn): the server sends each sentence; these are for one that doesn't.
+    case 'energy': return e.text ? teach(e.text) : e.state === 'exhausted' ? 'You are exhausted.' : 'You are tired.';
+    case 'fellAsleep': return e.text ? teach(e.text) : 'You fall asleep where you stand.';
+    case 'wokeUp': return e.text ? teach(e.text) : 'You wake up.';
+    case 'timeOfDay': return e.text ? teach(e.text) : `It is ${e.phase}.`;
+    // Someone in view went through a door (town-4rn.4).
+    case 'door': return e.text ? `${teach(e.text).replace(/\.$/, '')} (${away(e)}).` : `${w} went through a door.`;
+    // A kind this CLI has no words for (from a newer server): its own sentence, when it sends one.
+    default: return e.text ? teach(e.text) : `Something happened (${e.kind}).`;
   }
 }
 // A newcomer's way into a group ended (town-a4x.8): told to them, and to whoever it concerns.
@@ -963,6 +1018,7 @@ function joinEndedText(e) {
     timedOut: e.via === 'invite' ? `${w} didn't answer your invite to join the conversation.` : `${w} didn't reach the conversation and stops joining.`,
     withdrawn: `${w} stopped joining the conversation.`,
     fainted: `${w} fainted on the way and won't join.`,
+    asleep: `${w} fell asleep on the way and won't join.`,
     removed: `${w} left the town and won't join.`,
     inConversation: `${w} went into another conversation and won't join.`,
     ended: `${w} won't join: the conversation ended.`,
@@ -988,7 +1044,7 @@ const REASON_TEXT = {
 const MORE_TEXT = {
   inView: 'came into view', outOfView: 'went out of view', activityChanged: 'changed what they were doing',
   thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
-  hunger: 'hunger', social: 'company',
+  hunger: 'hunger', social: 'company', energy: 'tiredness', timeOfDay: 'the time of day changed', door: 'went through a door',
 };
 // The wake's events are the delivered ones (by number), so notes added to those show too.
 function wakeOf(r) {
@@ -1238,7 +1294,7 @@ function conversationLines(v) {
 
 // What you have been told, read again (town-ol3.7): only delivered events, and reading changes
 // nothing. It is an addition to the player contract (0.4.3); on an older server there is none.
-const LOG_CONTRACT = '0.4.3';
+const LOG_CONTRACT = '0.4.4';
 const readLog = (limit) => call('query', 'log', { limit }, LOG_CONTRACT);
 async function recentLines(n) {
   try {
@@ -1253,6 +1309,8 @@ async function recentLines(n) {
 // `town status` (and `town look`): where you are, what is happening, what you can do. It shows
 // the town as it is now and never delivers an event; it does not count the ones being held
 // either (town-ol3.7). Before sign-in, or outside the town, it says which step is next.
+// The time of day, as a word (town-4rn.1): the town's day is about an hour, night included.
+const timeLine = (v) => (v.time?.phase ? [`Time: ${v.time.phase}.`] : []);
 async function cmdStatus() {
   if (!signedIn(state)) return startScreen();
   const [v, recent] = await Promise.all([look(), recentLines(5)]);
@@ -1264,7 +1322,7 @@ async function cmdStatus() {
   if (!v.me.inWorld) {
     return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, nextText(nextSteps(v))].join('\n'));
   }
-  printJSONorText(json, frame(v, { middle: conversationLines(v), view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
+  printJSONorText(json, frame(v, { middle: [...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
 }
 
 // Where you are on the way in, and the one next step: the bare command, and status before sign-in.
@@ -1335,6 +1393,7 @@ async function cmdCharacter() {
       ? `Hunger: ${h.value}/100, ${h.state}${h.state === 'fainted' && h.wakesIn != null ? `; you come round in about ${h.wakesIn} s` : ''}`
       : `Hunger: ${h.state}${h.state === 'fainted' ? "; you'll come round after a while" : ''}`,
     ...(c.social ? [`Company: ${c.social.state}`] : []),
+    ...(c.energy ? [`Energy: ${c.energy.state}${c.energy.asleep ? '; you are asleep' : ''}`] : []),
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld ? [] : ['You are not in the town now; this is how you left it.', nextText([['town enter', 'walk into the town']])]),
   ].join('\n'));
@@ -1367,7 +1426,8 @@ async function cmdMove() {
     named = { name: r.name, kind: r.kind, gap: r.gap, stranded: !!r.stranded, ...(r.thingId ? { thingId: r.thingId } : {}) };
   } else {
     target = { x: Math.round(Number(cell[1])), y: Math.round(Number(cell[2])) };
-    if (target.x < 0 || target.y < 0 || target.x >= v.map.width || target.y >= v.map.height)
+    // In a room the cells are the room's (beside the town on the same grid): the server says which.
+    if (!v.me.inside && (target.x < 0 || target.y < 0 || target.x >= v.map.width || target.y >= v.map.height))
       fail(`${xy(target)} is off the map: it is ${v.map.width} by ${v.map.height} cells (x 0 to ${v.map.width - 1}, y 0 to ${v.map.height - 1}).`, { hint: ['town status    lists what is in view'] });
     const r = await mutate('move', { ...target, ...because() });
     if (r && r.reachable === false) {
@@ -1394,6 +1454,14 @@ async function cmdMove() {
 }
 
 async function cmdStop() {
+  // Asleep (town-4rn.3): stop gets you up, and returns once you are awake.
+  const before = await look();
+  if (before.me.asleep) {
+    await mutate('stop');
+    const { view, ok } = await confirm((v) => !v.me.asleep);
+    if (!ok) fail('You are still asleep.', { hint: ['town status'] });
+    return done(view, ['You get up.']);
+  }
   await mutate('stop');
   const { view, ok } = await confirm((v) => !v.me.moving && !v.me.eating);
   if (!ok) fail(`You are still moving (at ${xy(view.me.position)}).`, { hint: ['town status'] });
@@ -1419,6 +1487,24 @@ async function cmdEat() {
   // The meal has started whatever this look shows (a short one may already be over).
   const view = await confirm((v) => !!v.me.eating, 2000).then((c) => c.view, () => null);
   done(view, [r.already ? 'You are already eating.' : `You start eating at the ${r.kind}. You stop when you are full, the bush is bare, or you move or talk; you are told when.`], { json: r });
+}
+
+// Sleep (town-4rn.3): in the free bed next to you, else on the ground where you stand. Refused,
+// with the reason, when you are not tired or are in a conversation.
+async function cmdSleep() {
+  const r = await mutate('sleep', because());
+  const view = await confirm((v) => !!v.me.asleep, 3000).then((c) => c.view, () => null);
+  done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when hunger wakes you; town stop gets you up sooner.`], { json: r });
+}
+
+// Through the door next to you (town-4rn.4): into a building's room, or back out. Arriving, you
+// see somewhere new, so the outcome shows what is in view, as town status does.
+async function cmdDoor() {
+  const r = await mutate('door');
+  const { view, ok } = await confirm((v) => (r.way === 'in' ? !!v.me.inside : !v.me.inside));
+  if (!ok) fail(`You did not get through the door${r.way === 'in' ? ` into ${r.place}` : ''}: the doorway is crowded.`, { hint: ['town door    tries again'] });
+  const result = [r.way === 'in' ? `You go into ${r.place}.` : `You come out of ${r.place}.`];
+  printJSONorText({ ok: true, ...r, look: view }, frame(view, { result, middle: timeLine(view), view: DOOR_VIEW, steps: nextSteps(view, { all: true }) }));
 }
 
 async function cmdInvite() {
@@ -1840,6 +1926,7 @@ function waitFor(words) {
   if (/^until (the )?(berries|berry bush has berries)$/i.test(words)) return { until: 'berries' };
   if (/^until (i'?m |i am |you are )?hungry$/i.test(words)) return { until: 'hungry' };
   if (/^until (i'?m |i am |you are )?lonely$/i.test(words)) return { until: 'lonely' };
+  if (/^until (i'?m |i am |you are )?tired$/i.test(words)) return { until: 'tired' };
   const m = /^until (.+?) is free$/i.exec(words);
   return m ? { until: 'free', name: m[1] } : null;
 }
@@ -2021,7 +2108,8 @@ async function forwardEvent(url, event) {
 // needs a sign-in or the network.
 const TOPIC_NAMES = {
   conversation: 'conversations', talking: 'conversations', groups: 'conversations', group: 'conversations', invites: 'conversations',
-  need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs',
+  need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs',
+  time: 'day', night: 'day', clock: 'day', sleeping: 'day', beds: 'day', bed: 'day', doors: 'day', houses: 'day', house: 'day', rooms: 'day', inside: 'day',
   view: 'sight', vision: 'sight', seeing: 'sight', hearing: 'sight', map: 'sight',
   event: 'events', wakes: 'events', wake: 'events', salience: 'events',
   watching: 'watch', waiting: 'watch', stream: 'watch',
@@ -2062,7 +2150,7 @@ function hintsIn(text) {
     if (!COMMANDS[name]) continue;
     let args = m[2];
     // `town wait` has words of its own: "until Rosa is free", "for a while".
-    if (name === 'wait') args = /^ (until (?:someone comes|(?:<[^>]+>|[A-Z][\p{L}\d'’-]*) is free|berries|hungry|lonely)|for a while)/u.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
+    if (name === 'wait') args = /^ (until (?:someone comes|(?:<[^>]+>|[A-Z][\p{L}\d'’-]*) is free|berries|hungry|lonely|tired)|for a while)/u.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
     // What only the player can choose is left open, so the hint still reads as a command.
     if (!args && name === 'say') args = ' "…"';
     if (!args && ['invite', 'join', 'move'].includes(name)) args = ' <name>';
@@ -2106,7 +2194,7 @@ function report(e) {
 // ---------- commands ----------
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
-  move: cmdMove, stop: cmdStop, eat: cmdEat, wait: cmdWait, watch: cmdWatch,
+  move: cmdMove, stop: cmdStop, eat: cmdEat, sleep: cmdSleep, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };
