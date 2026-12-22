@@ -106,7 +106,8 @@ function needState() {
 // town-a4x) tells needs as bands (fine, hungry, lonely...) with no numbers or timers, adds the
 // social need, and offers what can be done with each person and thing; every command needs it.
 // Contract 0.4.5 (epic town-ryd) adds carrying and farming, and has eat name its food.
-const CLI = { version: '0.12.0', build: 'dev', contract: '0.4.5' };
+// Contract 0.4.6 (town-eno.1) adds mood, told in words only.
+const CLI = { version: '0.12.0', build: 'dev', contract: '0.4.6' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -639,8 +640,8 @@ function table(rows, indent = '  ') {
 }
 
 // A need that is not fine, in the server's own word ("hungry", "very lonely"). Fainting shows as
-// what you are doing.
-const needWords = (n) => [n?.hunger, n?.social, n?.energy].filter((s) => s && s !== 'fine' && s !== 'fainted');
+// what you are doing. Mood (town-eno.1) stands beside them, and neutral is its "fine".
+const needWords = (n) => [n?.hunger, n?.social, n?.energy, n?.mood].filter((s) => s && s !== 'fine' && s !== 'fainted' && s !== 'neutral');
 /**
  * "You: Ada, at (4, 4), walking to the pond (because: looking for Sorrel), carrying 12 wheat; hungry."
  * Needs are shown exactly when the server sends them (town-a4x.9): a wake's, else look's.
@@ -1046,6 +1047,9 @@ function eventText(e) {
     }[e.reason] || 'You stop eating.';
     // Day, night and rest (town-4rn): the server sends each sentence; these are for one that doesn't.
     case 'energy': return e.text ? teach(e.text) : e.state === 'exhausted' ? 'You are exhausted.' : 'You are tired.';
+    // Mood (town-eno.1): only the word, never what moved it or what would. What a meal or a sleep did
+    // to it is already at the end of that event's `text`; `moodText` repeats it, so it is not printed.
+    case 'mood': return e.text ? teach(e.text) : `You feel ${e.state}.`;
     case 'fellAsleep': return e.text ? teach(e.text) : 'You fall asleep where you stand.';
     case 'wokeUp': return e.text ? teach(e.text) : 'You wake up.';
     case 'timeOfDay': return e.text ? teach(e.text) : `It is ${e.phase}.`;
@@ -1102,7 +1106,7 @@ const REASON_TEXT = {
 const MORE_TEXT = {
   inView: 'came into view', outOfView: 'went out of view', activityChanged: 'changed what they were doing',
   thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
-  hunger: 'hunger', social: 'company', energy: 'tiredness', timeOfDay: 'the time of day changed', door: 'went through a door',
+  hunger: 'hunger', social: 'company', energy: 'tiredness', mood: 'mood', timeOfDay: 'the time of day changed', door: 'went through a door',
   tilled: 'your tilling ended', planted: 'your planting ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
   ateBread: 'you stopped eating', spoiled: 'your bread spoiled',
 };
@@ -1454,6 +1458,7 @@ async function cmdCharacter() {
       : `Hunger: ${h.state}${h.state === 'fainted' ? "; you'll come round after a while" : ''}`,
     ...(c.social ? [`Company: ${c.social.state}`] : []),
     ...(c.energy ? [`Energy: ${c.energy.state}${c.energy.asleep ? '; you are asleep' : ''}`] : []),
+    ...(c.mood ? [`Mood: ${c.mood.state}`] : []),
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),
     ...(c.inWorld ? [] : ['You are not in the town now; this is how you left it.', nextText([['town enter', 'walk into the town']])]),
@@ -2290,7 +2295,7 @@ async function forwardEvent(url, event) {
 // needs a sign-in or the network.
 const TOPIC_NAMES = {
   conversation: 'conversations', talking: 'conversations', groups: 'conversations', group: 'conversations', invites: 'conversations',
-  need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs',
+  need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs', mood: 'needs',
   time: 'day', night: 'day', clock: 'day', sleeping: 'day', beds: 'day', bed: 'day', doors: 'day', houses: 'day', house: 'day', rooms: 'day', inside: 'day',
   view: 'sight', vision: 'sight', seeing: 'sight', hearing: 'sight', map: 'sight',
   event: 'events', wakes: 'events', wake: 'events', salience: 'events',

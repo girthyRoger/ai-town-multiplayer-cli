@@ -83,7 +83,7 @@ export const SCENES = {
  */
 export function farm(over = {}) {
   const s = {
-    at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', barrel: 5, oven: { flour: 0, water: 0 }, stacks: [],
+    at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', mood: 'neutral', barrel: 5, oven: { flour: 0, water: 0 }, stacks: [],
     plots: [[3, 3, 'ripe'], [4, 3, 'ripe'], [5, 3, 'ripe'], [6, 3, 'growing']].map(([x, y, state]) => ({ x, y, state, crop: 'wheat' })), ...over,
   };
   let seq = 5;
@@ -118,7 +118,7 @@ export function farm(over = {}) {
       thing('oven:1', 'oven', SPOTS.oven, bakery, { state: inOven(), actions: [...put('oven'), ...(at('oven') && inOven() === 'ready to bake' && room('bread') ? ['bake'] : [])] }),
     ].sort((a, b) => a.distance - b.distance);
   };
-  const seen = () => view({ players: [], places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine' },
+  const seen = () => view({ players: [], places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood },
     ...(s.carrying ? { carrying: { ...s.carrying, ...(s.carrying.kind === 'bread' ? { actions: ['eat bread'] } : {}) } } : {}),
     ...(s.doing === 'eating' ? { eating: { kind: 'bread' } } : {}), doing: s.doing ? { kind: s.doing, text: s.doing === 'eating' ? 'eating bread' : s.doing } : { kind: 'nothing', text: 'doing nothing' } } });
   const nearest = (kind) => { const t = things().find((x) => x.kind === kind); return ` Nearest: ${kind === 'windmill' ? 'the east windmill' : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`} ${Math.round(t.distance)} cells ${t.direction}.`; };
@@ -127,7 +127,7 @@ export function farm(over = {}) {
     harvesting: () => { const r = ripe(); r.forEach((p) => { p.state = 'bare'; delete p.crop; }); take('wheat', r.length * 2); return { kind: 'harvested', crop: 'wheat', tiles: r.length, gained: r.length * 2, reason: 'done', text: `You harvested ${r.length} tiles: ${r.length * 2} wheat. No ripe wheat is left within reach.` }; },
     milling: () => { const n = s.carrying.count; s.carrying = { kind: 'flour', count: n }; return { kind: 'milled', count: n, reason: 'done', text: `You milled ${n} wheat into ${n} flour.` }; },
     baking: () => { const n = Math.min(s.oven.flour, s.oven.water, room('bread')); s.oven.flour -= n; s.oven.water -= n; take('bread', n); return { kind: 'baked', count: n, reason: 'noWater', text: `You baked ${n} bread. The water ran out.` }; },
-    eating: () => { give(1); s.hunger = 'fine'; return { kind: 'ateBread', reason: 'full', state: 'fine', text: 'You ate a bread, and you are full.' }; },
+    eating: () => { give(1); s.hunger = 'fine'; s.mood = 'content'; return { kind: 'ateBread', reason: 'full', state: 'fine', text: 'You ate a bread, and you are full. The bread lifted your spirits.', moodText: 'The bread lifted your spirits.' }; },
   };
   const calls = {
     log: { worldId: 'w1', inWorld: true, events: [] },
@@ -178,9 +178,12 @@ export function farm(over = {}) {
     },
     listen: (args) => {
       if (args.done || !s.doing) return { ...idle, cursor: seq, upTo: seq };
+      const mood = s.mood;
       const event = { seq: ++seq, at: Date.now(), wakes: true, ...END[s.doing]() };
       s.doing = null;
-      return { ...idle, events: [event], upTo: seq, wake: { reasons: ['activityEnded'], why: [event], more: [], heard: [], talking: [], needs: { hunger: s.hunger, social: 'fine', energy: 'fine' } } };
+      // A change of mood's word is an event of its own, after the one that tells what happened.
+      const felt = s.mood === mood ? [] : [{ seq: ++seq, at: Date.now(), wakes: false, kind: 'mood', state: s.mood, text: `You feel ${s.mood}.` }];
+      return { ...idle, events: [event, ...felt], upTo: seq, wake: { reasons: ['activityEnded'], why: [event, ...felt], more: [], heard: [], talking: [], needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood } } };
     },
   };
   return { before: seen, calls, state: s };
@@ -202,7 +205,7 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.5'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.6'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

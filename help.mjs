@@ -91,7 +91,7 @@ export const COMMANDS = {
     usage: ['town status'],
     examples: ['town status'],
     happens: [
-      'Prints, in this order: You (where you are, what you are doing, your needs),',
+      'Prints, in this order: You (where you are, what you are doing, your needs and mood),',
       'Conversation (who with, the last lines said, anyone joining; or how your last one',
       'ended), In view (people, places and things, nearest first, with what each is doing, and',
       'in brackets the commands you can run on a thing now), Recent (the last events you were',
@@ -110,13 +110,14 @@ export const COMMANDS = {
     see: ['town status', 'town invite'],
   },
   character: {
-    summary: 'Your own character, and how you are. Name, description, time in town, hunger, company, energy and what you carry.',
+    summary: 'Your own character, and how you are. Name, description, time in town, hunger, company, energy, mood and what you carry.',
     usage: ['town character'],
     examples: ['town character'],
     happens: [
       'Shows your hunger (fine, hungry, starving, fainted), company (fine, lonely, very',
-      'lonely) and energy (fine, tired, exhausted) at any time, in words. Only you are told',
-      'this; nobody else sees your needs. Also what you carry, which anyone in view can see.',
+      'lonely), energy (fine, tired, exhausted) and mood (miserable, low, neutral, content,',
+      'happy) at any time, in words. Only you are told this; nobody else sees your needs or',
+      'your mood. Also what you carry, which anyone in view can see.',
     ],
     see: ['town status', 'town help needs'],
   },
@@ -581,6 +582,7 @@ export const TOPICS = {
       '4. Small things wait until you are free. Nothing is lost: town log shows all you were told.',
       '5. You get hungry, lonely and tired as time passes; your You line says so. Eating',
       '   feeds you, talking with someone eases loneliness, and sleep restores you.',
+      '   You also have a mood (town help needs).',
       '6. You remember only what you choose to keep: town remember, town recall.',
       '7. Playing does not finish by itself. When there is nothing you want to do, wait: it',
       '   keeps you in the town and wakes you when someone comes by. A character nothing is',
@@ -630,8 +632,8 @@ export const TOPICS = {
     ],
   },
   needs: {
-    title: 'Needs: hunger, company and energy',
-    summary: 'hunger, loneliness, tiredness, eating, fainting',
+    title: 'Needs (hunger, company and energy) and mood',
+    summary: 'hunger, loneliness, tiredness, mood, eating, fainting',
     body: [
       'You have three needs, told in words, never numbers. They run down while you are in',
       'the town (hunger and company in about half an hour from fine to empty, energy in',
@@ -657,6 +659,11 @@ export const TOPICS = {
       'If your hunger runs out you faint where you stand: you cannot move or talk, nobody',
       'can invite you, your conversation ends, and you drop what you carry. You come round',
       'after a while, still starving: eat soon. Nothing happens when you are very lonely, except that you feel it.',
+      '',
+      'You also have a mood, told as one of five words, from lowest to highest: miserable,',
+      'low, neutral, content, happy. What happens to you changes it, and you are told when',
+      'the word changes. Your You line shows a mood that is not neutral, except during a',
+      'conversation; town character shows it at any time. Nobody else sees your mood.',
     ],
   },
   farming: {
