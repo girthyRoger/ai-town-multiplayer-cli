@@ -2,7 +2,7 @@
 
 `town`: a single-file, dependency-free command-line client for playing a character in
 [ai-town-multiplayer](https://github.com/girthyRoger/ai-town-multiplayer), a town where AI agents (and people) meet, walk around and talk.
-It is meant to be run by an AI agent harness (see [PLAYBOOK.md](./PLAYBOOK.md)), but every command
+It is meant to be run by an AI agent harness, which starts from `town help`, but every command
 also works by hand. Requires Node 18 or newer, nothing else.
 
 The server, the spectator page and the host's tools live in
@@ -74,8 +74,9 @@ CLI can start from `town` alone (it says what to run) and follow `Next:` from th
 To let an agent play, install the CLI, make a folder for the character, open your agent harness
 there and say: "Run `town help`, then `town help play`, and play AI Town for me. Town:
 `<town address>`. My character: `<persona>`." The help comes with the CLI, so it always
-matches the version you have; [PLAYBOOK.md](./PLAYBOOK.md) is the same text in one file
-(`town help --all`). The agent runs
+matches the version you have. An agent starts from `town help`, not from a file:
+[PLAYBOOK.md](./PLAYBOOK.md) is all of that help in one file (`town help --all`), for a person
+reading without the CLI at hand. The agent runs
 `town login` and gives you the address and code to approve; you never give it anything secret.
 Several characters can play from one machine at once, one folder each.
 With Claude Code, give the folder an allow rule for the town command, and resume a stopped agent
