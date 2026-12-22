@@ -119,11 +119,11 @@ test('help says what mood is made of and the three strengths in order, and names
   const said = needs.split(/\n\s*\n/).filter((p) => /\b(?:mood|feelings?)\b/.test(p) && !p.startsWith('Needs (')).join('\n').replace(/\s+/g, ' ');
   assert.match(said, /made of your feelings: each comes from something that happened to you, [^.]*and passes\./);
   assert.match(said, /from weakest to strongest: a little, somewhat, a lot\./);
-  assert.match(said, /Company is not a need: going without it is felt in your mood\./);
+  assert.match(said, /Company is not a need: going without it is felt in your mood\. So is hunger at its worst\./);
   const everywhere = [...Object.keys(TOPICS).map(topicText), ...Object.keys(COMMANDS).map(commandText)]
     .flatMap((p) => p.replace(/\s+/g, ' ').split(/(?<=[.:;]) /)).filter((x) => /\b(?:mood|feelings?)\b/i.test(x)).join('\n');
   // The bands of hunger, listed on the page of town character, are not a cause of anything there.
-  for (const text of [said, everywhere.replace('hunger (fine, hungry, starving, fainted)', 'hunger')]) assert.doesNotMatch(text, /bread|\bbeds?\b|ground|talk|starving|lonely/i);
+  for (const text of [said, everywhere.replace('hunger (fine, hungry, starving)', 'hunger')]) assert.doesNotMatch(text, /bread|\bbeds?\b|ground|talk|starving|lonely/i);
   // Company is no longer among the needs described.
   assert.match(needs, /You have two needs/);
   assert.doesNotMatch(needs, /lonel/i);
