@@ -45,10 +45,10 @@ test('without a mood (none yet, or during a conversation) nothing is said of it'
 
 test('wait, watch and log tell a mood event in the server\'s words, and what a meal or a sleep did to it once', async () => {
   const told = [
-    { kind: 'ateBread', reason: 'full', state: 'fine', text: 'You ate a bread, and you are full. The bread lifted your spirits.', moodText: 'The bread lifted your spirits.' },
-    { kind: 'mood', state: 'content', text: 'You feel content.' },
-    { kind: 'wokeUp', reason: 'rested', phase: 'morning', text: 'You wake up, only half rested. It is morning. Sleeping on the ground has lowered your spirits.', moodText: 'Sleeping on the ground has lowered your spirits.' },
-    { kind: 'mood', state: 'low', text: 'You feel low.' },
+    { kind: 'ateBread', reason: 'full', state: 'fine', text: 'You ate a bread, and you are full. You ate a bread: it lifts your mood somewhat.', moodText: 'You ate a bread: it lifts your mood somewhat.', feelingText: 'You ate a bread: it lifts your mood somewhat.' },
+    { kind: 'mood', state: 'content', text: 'You ate a bread. You feel content.' },
+    { kind: 'wokeUp', reason: 'rested', phase: 'morning', text: 'You wake up, only half rested. It is morning. You slept on the ground: it lowers your mood a lot.', moodText: 'You slept on the ground: it lowers your mood a lot.', feelingText: 'You slept on the ground: it lowers your mood a lot.' },
+    { kind: 'mood', state: 'low', text: 'You slept on the ground. You feel low.' },
   ];
   const events = told.map((e, i) => ({ seq: i + 1, at: Date.UTC(2026, 11, 22, 14, 0, i), wakes: true, ...e }));
   const base = { status: 'ok', events: [], upTo: events.length, cursor: 0, worldId: 'w1', inWorld: true, more: false };
@@ -72,7 +72,7 @@ test('wait, watch and log tell a mood event in the server\'s words, and what a m
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves mood out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.6');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.7');
 });
 
 test('played through: a bread eaten, and the mood it leaves', async () => {
@@ -80,8 +80,8 @@ test('played through: a bread eaten, and the mood it leaves', async () => {
   assert.match((await run(town, s.home, ['status'])).out, /; hungry\.\n/);
   await run(town, s.home, ['eat', 'bread']);
   const ate = (await run(town, s.home, ['wait'])).out;
-  assert.deepEqual(lines(ate), ['You ate a bread, and you are full. The bread lifted your spirits.', 'You feel content.']);
-  assert.match((await run(town, s.home, ['status'])).out, /^You: Ada, at \(4, 4\), doing nothing; content\.\n/);
+  assert.deepEqual(lines(ate), ['You ate a bread, and you are full. You ate a bread: it lifts your mood somewhat.', 'You ate a bread. You feel content.']);
+  assert.match((await run(town, s.home, ['status'])).out, /^You: Ada, at \(4, 4\), doing nothing; content\.\nFeelings:\n  ate a bread: lifts your mood somewhat, for a few hours\nConversation: /);
   s.close();
 });
 
@@ -89,7 +89,7 @@ test('help says that mood exists and lists its words from the lowest; it names n
   const paragraphs = topicText('needs').split(/\n\s*\n/).filter((p) => /\bmood\b/.test(p) && /miserable/.test(p));
   assert.equal(paragraphs.length, 1);
   const mood = paragraphs[0].replace(/\s+/g, ' ');
-  assert.match(mood, /from lowest to highest: miserable, low, neutral, content, happy\. What happens to you changes it/);
+  assert.match(mood, /from lowest to highest: miserable, low, neutral, content, happy\. It is made of your feelings: each comes from something that happened to you/);
   assert.match(commandText('character').replace(/\s+/g, ' '), /mood \(miserable, low, neutral, content, happy\)/);
   // Every sentence of help that speaks of mood, wherever it is.
   const pages = [...Object.keys(TOPICS).map(topicText), ...Object.keys(COMMANDS).map(commandText)];
@@ -98,9 +98,9 @@ test('help says that mood exists and lists its words from the lowest; it names n
   assert.equal((await once({ before: view() }, ['help', 'mood'])).out.trimEnd(), topicText('needs'));
 });
 
-test('a town without contract 0.4.6 is refused as any older one is: exit 3, and the host is to update', async () => {
-  const r = await once({ before: view(), calls: { character: { refuse: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: ['0.4.5'] } } } }, ['character']);
+test('a town without contract 0.4.7 is refused as any older one is: exit 3, and the host is to update', async () => {
+  const r = await once({ before: view(), calls: { character: { refuse: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: ['0.4.6'] } } } }, ['character']);
   assert.equal(r.code, 3);
   assert.equal(r.out, '');
-  assert.match(r.err, /needs player contract 0\.4\.6, which this town's server does not serve yet \(it serves 0\.4\.5\)/);
+  assert.match(r.err, /needs player contract 0\.4\.7, which this town's server does not serve yet \(it serves 0\.4\.6\)/);
 });

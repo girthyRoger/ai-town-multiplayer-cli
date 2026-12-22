@@ -252,7 +252,7 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves these events out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.6');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.7');
 });
 
 test('going to sleep and leaving the town say what was dropped or spilled', async () => {
@@ -328,7 +328,7 @@ test('from a ripe field to eating bread, each next command is on the screen (col
   };
   for (const command of ['town harvest', 'town wait', 'town move windmill', 'town mill', 'town wait', 'town move oven', 'town put oven',
     'town move barrel', 'town grab water', 'town move oven', 'town put oven', 'town bake', 'town wait', 'town eat bread', 'town wait']) await play(command);
-  assert.match(screen, /You ate a bread, and you are full\. The bread lifted your spirits\.\n  #\d+ \S+  You feel content\.\nYou: Ada, at \(\d+, \d+\), doing nothing, carrying 1 bread \(fresh\); content\.\n/);
+  assert.match(screen, /You ate a bread, and you are full\. You ate a bread: it lifts your mood somewhat\.\n  #\d+ \S+  You ate a bread\. You feel content\.\nYou: Ada, at \(\d+, \d+\), doing nothing, carrying 1 bread \(fresh\); content\.\n/);
   // Refused on the way, the player is told what works.
   assert.match((await run(town, s.home, ['eat'])).err, /hint: town eat bread\n$/);
   assert.match((await run(town, s.home, ['mill'])).err, /hint: town move windmill /);

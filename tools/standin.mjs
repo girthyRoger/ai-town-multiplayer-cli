@@ -17,6 +17,15 @@ const POND = { name: 'the pond', kind: 'open water', description: 'A pond at the
 const withMoss = { playerId: 'p:2', name: 'Moss' };
 const line = (author, authorName, text, time) => ({ author, authorName, text, time });
 
+// Feelings as the server words them (contract 0.4.7, convex/aiTown/mood.ts there).
+const felt = (id, cause, effect, lasts) => ({ id, cause, effect, lasts, text: `${cause[0].toUpperCase()}${cause.slice(1)}: ${effect}, ${lasts}.` });
+export const FEELINGS = {
+  sleptOnGround: felt('sleptOnGround', 'slept on the ground', 'lowers your mood a lot', 'for about a day'),
+  lonely: felt('lonely', 'lonely', 'lowers your mood somewhat', 'while you are lonely'),
+  ateBread: felt('ateBread', 'ate a bread', 'lifts your mood somewhat', 'for a few hours'),
+};
+const ATE = 'You ate a bread: it lifts your mood somewhat.';
+
 /** What `look` returns: someone doing nothing at (4, 4), Moss, Rosa, a berry bush and the pond in view. */
 export function view(over = {}) {
   return {
@@ -83,7 +92,7 @@ export const SCENES = {
  */
 export function farm(over = {}) {
   const s = {
-    at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', mood: 'neutral', barrel: 5, oven: { flour: 0, water: 0 }, stacks: [],
+    at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', mood: 'neutral', feelings: [], barrel: 5, oven: { flour: 0, water: 0 }, stacks: [],
     plots: [[3, 3, 'ripe'], [4, 3, 'ripe'], [5, 3, 'ripe'], [6, 3, 'growing']].map(([x, y, state]) => ({ x, y, state, crop: 'wheat' })), ...over,
   };
   let seq = 5;
@@ -118,7 +127,7 @@ export function farm(over = {}) {
       thing('oven:1', 'oven', SPOTS.oven, bakery, { state: inOven(), actions: [...put('oven'), ...(at('oven') && inOven() === 'ready to bake' && room('bread') ? ['bake'] : [])] }),
     ].sort((a, b) => a.distance - b.distance);
   };
-  const seen = () => view({ players: [], places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood },
+  const seen = () => view({ players: [], places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, feelings: s.feelings,
     ...(s.carrying ? { carrying: { ...s.carrying, ...(s.carrying.kind === 'bread' ? { actions: ['eat bread'] } : {}) } } : {}),
     ...(s.doing === 'eating' ? { eating: { kind: 'bread' } } : {}), doing: s.doing ? { kind: s.doing, text: s.doing === 'eating' ? 'eating bread' : s.doing } : { kind: 'nothing', text: 'doing nothing' } } });
   const nearest = (kind) => { const t = things().find((x) => x.kind === kind); return ` Nearest: ${kind === 'windmill' ? 'the east windmill' : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`} ${Math.round(t.distance)} cells ${t.direction}.`; };
@@ -127,7 +136,7 @@ export function farm(over = {}) {
     harvesting: () => { const r = ripe(); r.forEach((p) => { p.state = 'bare'; delete p.crop; }); take('wheat', r.length * 2); return { kind: 'harvested', crop: 'wheat', tiles: r.length, gained: r.length * 2, reason: 'done', text: `You harvested ${r.length} tiles: ${r.length * 2} wheat. No ripe wheat is left within reach.` }; },
     milling: () => { const n = s.carrying.count; s.carrying = { kind: 'flour', count: n }; return { kind: 'milled', count: n, reason: 'done', text: `You milled ${n} wheat into ${n} flour.` }; },
     baking: () => { const n = Math.min(s.oven.flour, s.oven.water, room('bread')); s.oven.flour -= n; s.oven.water -= n; take('bread', n); return { kind: 'baked', count: n, reason: 'noWater', text: `You baked ${n} bread. The water ran out.` }; },
-    eating: () => { give(1); s.hunger = 'fine'; s.mood = 'content'; return { kind: 'ateBread', reason: 'full', state: 'fine', text: 'You ate a bread, and you are full. The bread lifted your spirits.', moodText: 'The bread lifted your spirits.' }; },
+    eating: () => { give(1); s.hunger = 'fine'; s.mood = 'content'; s.feelings = [FEELINGS.ateBread]; return { kind: 'ateBread', reason: 'full', state: 'fine', text: `You ate a bread, and you are full. ${ATE}`, moodText: ATE, feelingText: ATE }; },
   };
   const calls = {
     log: { worldId: 'w1', inWorld: true, events: [] },
@@ -182,7 +191,7 @@ export function farm(over = {}) {
       const event = { seq: ++seq, at: Date.now(), wakes: true, ...END[s.doing]() };
       s.doing = null;
       // A change of mood's word is an event of its own, after the one that tells what happened.
-      const felt = s.mood === mood ? [] : [{ seq: ++seq, at: Date.now(), wakes: false, kind: 'mood', state: s.mood, text: `You feel ${s.mood}.` }];
+      const felt = s.mood === mood ? [] : [{ seq: ++seq, at: Date.now(), wakes: false, kind: 'mood', state: s.mood, text: `You ate a bread. You feel ${s.mood}.` }];
       return { ...idle, events: [event, ...felt], upTo: seq, wake: { reasons: ['activityEnded'], why: [event, ...felt], more: [], heard: [], talking: [], needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood } } };
     },
   };
@@ -205,7 +214,7 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.6'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.7'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;
