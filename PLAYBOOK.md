@@ -600,7 +600,8 @@ EXAMPLES
 
 WHAT HAPPENS
   You sit on the nearest free chair, facing whoever has the other one. The two of you can
-  talk across the table: an invite there needs no walk. You can eat a bread you carry.
+  talk across the table: an invite there needs no walk. You can eat a bread you carry;
+  what you drop lies beside your chair.
   Walking, a door, sleep or town stop gets you up, and so does going over to talk with
   someone who is not next to you.
 

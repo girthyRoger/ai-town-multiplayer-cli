@@ -882,7 +882,7 @@ function nextSteps(v, { all = false } = {}) {
     for (const [command, does] of commandsAt(me.carrying)) add(command, does);
     // Not where another kind of stack lies: a cell holds one kind.
     if (me.carrying.kind === 'water') add('town drop', 'tip out the water you carry');
-    else if (!(v.things || []).some((t) => isStack(t) && t.distance < 0.5 && t.kind !== me.carrying.kind)) add('town drop', `put the ${me.carrying.kind} you carry on the ground, where you stand`);
+    else if (!(v.things || []).some((t) => isStack(t) && t.distance < 0.5 && t.kind !== me.carrying.kind)) add('town drop', `put the ${me.carrying.kind} you carry on the ground, ${me.seated ? 'beside your chair' : 'where you stand'}`);
   }
   if (free && others) add('town move <x> <y>', 'walk to any cell');
   if (busy) add('town stop', `stop ${busy}`);
@@ -1028,7 +1028,8 @@ function eventText(e) {
       removed: `${w} left the town; still talking: ${names(e.members)}.`,
       asleep: `${w} fell asleep and is out of the conversation; still talking: ${names(e.members)}.`,
     }[e.reason] || `${w} is out of the conversation.`;
-    case 'accepted': return `${w} accepted your invite; you are walking to each other.`;
+    // Next to each other already, or at the same table (town-7lw.1): nobody walks.
+    case 'accepted': return `${w} accepted your invite; ${e.here ? 'you can talk from where you are' : 'you are walking to each other'}.`;
     case 'talking': return `You are now talking with ${w}, at ${xy(e.position)}. ` + (e.role === 'inviter' ? 'You speak first.' : `${w} speaks first.`);
     case 'quiet': return `${w} hasn't said anything yet; you can start.`;
     case 'message': return e.afterLeave ? leftMsgLine({ authorName: w, text: e.text }) : msgLine({ authorName: w, text: e.text });
@@ -1626,7 +1627,7 @@ async function cmdDrop() {
   const again = `town drop${count === undefined ? '' : ` ${count}`}`;
   if (kind) misuse(`town drop takes only how many ("${kind}" is not a number): it puts down what you carry.`, 'drop', { hint: [again] });
   const r = await farm('drop', count === undefined ? {} : { count });
-  const what = r.text ? teach(r.text) : `You put down ${r.put} ${r.kind} where you stand${r.onTile > r.put ? `; ${r.onTile} lie there now` : ''}.${stillCarry(r)}`;
+  const what = r.text ? teach(r.text) : `You put down ${r.put} ${r.kind} ${r.beside ? 'beside your chair' : 'where you stand'}${r.onTile > r.put ? `; ${r.onTile} lie there now` : ''}.${stillCarry(r)}`;
   done(await after(), [what], { json: r });
 }
 
@@ -1757,7 +1758,7 @@ async function cmdInvite() {
   const result = [];
   if (p.replaced) result.push(`You took back your invite to ${p.replaced}.`);
   // The server walks the inviter towards the invitee while the invite waits (and in place of any other walk).
-  result.push(`Invited ${p.name}. ${p.name} has a minute to answer, and you walk over to them meanwhile.`);
+  result.push(`Invited ${p.name}. ${p.name} has a minute to answer${v.me.seated ? '' : ', and you walk over to them meanwhile'}.`);
   const waiting = p.invitesWaiting || [];
   if (waiting.length === 1) result.push(`${waiting[0]}'s invite to you is still waiting.`);
   else if (waiting.length > 1) result.push(`The invites from ${nameList(waiting)} are still waiting.`);

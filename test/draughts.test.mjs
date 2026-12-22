@@ -40,6 +40,9 @@ test('town sit says who is across the table; town stop gets up', async () => {
   assert.match(alone.out, /\n  town stop +get up from the table\n/);
   const across = await once({ before: room(), after: seated(), calls: { sit: { already: false, with: ['Rowan'] } } }, ['sit']);
   assert.match(across.out, /^You sit down at the draughts table\. Rowan sits across from you\.\n/);
+  // Nobody walks to an invite across the table.
+  const asked = await once({ before: seated(), after: seated({ invites: [], conversation: null, myInvite: { id: 'c:1', with: { name: 'Rowan', playerId: 'p:2' } } }), calls: { invite: { name: 'Rowan', playerId: 'p:2' } } }, ['invite', 'Rowan']);
+  assert.match(asked.out + asked.err, /Invited Rowan\. Rowan has a minute to answer\.\n/);
   const up = await once({ before: seated(), after: room(), calls: { stop: null } }, ['stop']);
   assert.match(up.out, /^You get up from the table\.\n/);
   // Someone was quicker.
