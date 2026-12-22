@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const MOSS = { playerId: 'p:2', name: 'Moss', description: 'A quiet gardener.', position: { x: 9, y: 4 }, distance: 5, direction: 'east', status: 'free', movement: { kind: 'standing' }, actions: ['invite'], hereSince: 1797728580000 };
 const ROSA = { playerId: 'p:3', name: 'Rosa', description: 'Keeps the mill.', position: { x: 4, y: 10 }, distance: 6, direction: 'south', status: 'talking', withName: 'Rowan', movement: { kind: 'standing' }, actions: ['join-in'] };
-const BUSH = { id: 'bush:1', kind: 'berry bush', state: 'berries', distance: 8, direction: 'east', near: { id: 'mill', name: 'the east windmill' }, actions: ['eat'] };
+const BUSH = { id: 'bush:1', kind: 'berry bush', state: 'berries', distance: 8, direction: 'east', near: { id: 'mill', name: 'the east windmill' }, actions: ['eat berries'] };
 const POND = { name: 'the pond', kind: 'open water', description: 'A pond at the foot of the waterfall.', distance: 11, direction: 'south', nearest: { x: 4, y: 15 } };
 const withMoss = { playerId: 'p:2', name: 'Moss' };
 const line = (author, authorName, text, time) => ({ author, authorName, text, time });
@@ -52,7 +52,7 @@ export const SCENES = {
   'move to a cell': { argv: ['move', '10', '12'], before: view(), after: view({ me: { moving: true, destination: { x: 10, y: 12 }, doing: { kind: 'walking', text: 'walking to (10, 12)' } } }),
     calls: { move: { reachable: true, destination: { x: 10, y: 12 } } } },
   stop: { argv: ['stop'], before: view({ me: { moving: true, destination: { x: 10, y: 12 }, doing: { kind: 'walking', text: 'walking to (10, 12)' } } }), after: view(), calls: { stop: null } },
-  eat: { argv: ['eat'], before: view({ things: [{ ...BUSH, distance: 1 }] }), after: view({ things: [{ ...BUSH, distance: 1, eatenBy: 'you' }], me: { eating: { thingId: 'bush:1', kind: 'berry bush' }, doing: { kind: 'eating', text: 'eating at a berry bush' } } }),
+  eat: { argv: ['eat', 'berries'], old: ['eat'], before: view({ things: [{ ...BUSH, distance: 1 }] }), after: view({ things: [{ ...BUSH, distance: 1, eatenBy: 'you' }], me: { eating: { thingId: 'bush:1', kind: 'berry bush' }, doing: { kind: 'eating', text: 'eating at a berry bush' } } }),
     calls: { eat: { kind: 'berry bush', thingId: 'bush:1' } } },
   invite: { argv: ['invite', 'Moss'], before: view(), after: view({ myInvite: { id: 'c:1', with: withMoss, at: 1 }, me: { moving: true, doing: { kind: 'inviting', text: "waiting for Moss's answer" } } }),
     calls: { invite: { name: 'Moss', playerId: 'p:2' }, listen: idle } },
@@ -75,6 +75,117 @@ export const SCENES = {
   recall: { argv: ['recall'], before: view(), calls: { recall: { by: 'all', memories: [{ text: 'Moss grows beans', importance: 'notable', inTownAgoMs: 60000, keptAt: 1797728700000, place: null, people: ['Moss'] }] } } },
 };
 
+/**
+ * A small farm to play through, from ripe wheat to eating a bread (epic town-ryd): a scene that
+ * keeps what its commands change. Ada stands at (4, 4) beside a field, with a windmill, a barrel and
+ * an oven in view. It answers and refuses in the server's words (convex/town.ts there), walks at
+ * once, and ends work at the next `listen`. `over` replaces any of what it starts with.
+ */
+export function farm(over = {}) {
+  const s = {
+    at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', barrel: 5, oven: { flour: 0, water: 0 }, stacks: [],
+    plots: [[3, 3, 'ripe'], [4, 3, 'ripe'], [5, 3, 'ripe'], [6, 3, 'growing']].map(([x, y, state]) => ({ x, y, state, crop: 'wheat' })), ...over,
+  };
+  let seq = 5;
+  const no = (refuse) => ({ refuse });
+  const off = (x, y) => Math.hypot(x - s.at.x, y - s.at.y);
+  const near = (x, y) => Math.abs(x - s.at.x) <= 1 && Math.abs(y - s.at.y) <= 1;
+  const way = (x, y) => [['north', '', 'south'][Math.sign(y - s.at.y) + 1], ['west', '', 'east'][Math.sign(x - s.at.x) + 1]].filter(Boolean).join('-') || null;
+  const LIMIT = { wheat: 25, flour: 25, bread: 5, water: 2 };
+  const room = (kind) => (s.carrying && s.carrying.kind !== kind ? 0 : LIMIT[kind] - (s.carrying?.count ?? 0));
+  const take = (kind, n) => { s.carrying = { kind, count: (s.carrying?.count ?? 0) + n, ...(kind === 'bread' ? { freshness: 'fresh' } : {}) }; };
+  const give = (n) => { s.carrying = n < s.carrying.count ? { ...s.carrying, count: s.carrying.count - n } : null; };
+  const inOven = () => (s.doing === 'baking' ? 'baking' : s.oven.flour && s.oven.water ? 'ready to bake' : s.oven.flour ? 'has flour, no water' : s.oven.water ? 'has water, no flour' : 'empty');
+  const inBarrel = () => ['empty', 'some water', 'half full', 'nearly full', 'full'][s.barrel >= 25 ? 4 : s.barrel >= 20 ? 3 : s.barrel >= 10 ? 2 : s.barrel ? 1 : 0];
+  const ripe = () => s.plots.filter((p) => p.state === 'ripe' && near(p.x, p.y));
+  const SPOTS = { windmill: [10, 4], barrel: [14, 4], oven: [14, 8] };
+  const at = (kind) => near(...SPOTS[kind]);
+  const thing = (id, kind, [x, y], place, own) => ({ id, kind, ...own, distance: Math.round(off(x, y) * 100) / 100, direction: way(x, y), nearest: { x, y }, near: place, cells: own.cells ?? [[x, y]] });
+  const things = () => {
+    const c = s.carrying?.kind;
+    const mill = { id: 'mill', name: 'the east windmill' }, bakery = { id: 'bakery', name: 'the bakery' };
+    const p = [...s.plots].sort((a, b) => off(a.x, a.y) - off(b.x, b.y))[0];
+    const states = Object.fromEntries(['bare', 'growing over', 'sown', 'growing', 'ripe'].map((w) => [w, s.plots.filter((q) => q.state === w).length]).filter(([, n]) => n));
+    const both = c === 'water' && at('barrel') && at('oven');
+    const put = (kind) => (at(kind) && (c === 'water' || (c === 'flour' && kind === 'oven')) ? [both ? `put ${kind}` : 'put'] : []);
+    return [
+      ...(p ? [thing(`soil:${p.x},${p.y}`, 'tilled soil', [p.x, p.y], mill, { state: 'tilled', tiles: s.plots.length, states, plots: s.plots, cells: s.plots.map((q) => [q.x, q.y]),
+        actions: [...(!c && s.plots.some((q) => q.state === 'bare' && near(q.x, q.y)) ? ['plant'] : []), ...(ripe().length && room('wheat') ? ['harvest'] : [])] })] : []),
+      ...s.stacks.map((k) => thing(`stack:${k.x},${k.y}`, k.kind, [k.x, k.y], mill, { state: 'on the ground', count: k.count, ...(k.kind === 'bread' ? { freshness: 'fresh' } : {}),
+        actions: near(k.x, k.y) ? [...(room(k.kind) ? ['grab'] : []), ...(k.kind === 'bread' ? ['eat bread'] : [])] : [] })),
+      thing('windmill:east', 'windmill', SPOTS.windmill, mill, { actions: at('windmill') && c === 'wheat' ? ['mill'] : [] }),
+      thing('barrel:1', 'barrel', SPOTS.barrel, bakery, { state: inBarrel(), actions: [...(at('barrel') && s.barrel && room('water') ? ['grab'] : []), ...put('barrel')] }),
+      thing('oven:1', 'oven', SPOTS.oven, bakery, { state: inOven(), actions: [...put('oven'), ...(at('oven') && inOven() === 'ready to bake' && room('bread') ? ['bake'] : [])] }),
+    ].sort((a, b) => a.distance - b.distance);
+  };
+  const seen = () => view({ players: [], places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine' },
+    ...(s.carrying ? { carrying: { ...s.carrying, ...(s.carrying.kind === 'bread' ? { actions: ['eat bread'] } : {}) } } : {}),
+    ...(s.doing === 'eating' ? { eating: { kind: 'bread' } } : {}), doing: s.doing ? { kind: s.doing, text: s.doing === 'eating' ? 'eating bread' : s.doing } : { kind: 'nothing', text: 'doing nothing' } } });
+  const nearest = (kind) => { const t = things().find((x) => x.kind === kind); return ` Nearest: ${kind === 'windmill' ? 'the east windmill' : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`} ${Math.round(t.distance)} cells ${t.direction}.`; };
+  // What each kind of work leaves when it ends, and the event that tells it.
+  const END = {
+    harvesting: () => { const r = ripe(); r.forEach((p) => { p.state = 'bare'; delete p.crop; }); take('wheat', r.length * 2); return { kind: 'harvested', crop: 'wheat', tiles: r.length, gained: r.length * 2, reason: 'done', text: `You harvested ${r.length} tiles: ${r.length * 2} wheat. No ripe wheat is left within reach.` }; },
+    milling: () => { const n = s.carrying.count; s.carrying = { kind: 'flour', count: n }; return { kind: 'milled', count: n, reason: 'done', text: `You milled ${n} wheat into ${n} flour.` }; },
+    baking: () => { const n = Math.min(s.oven.flour, s.oven.water, room('bread')); s.oven.flour -= n; s.oven.water -= n; take('bread', n); return { kind: 'baked', count: n, reason: 'noWater', text: `You baked ${n} bread. The water ran out.` }; },
+    eating: () => { give(1); s.hunger = 'fine'; return { kind: 'ateBread', reason: 'full', state: 'fine', text: 'You ate a bread, and you are full.' }; },
+  };
+  const calls = {
+    log: { worldId: 'w1', inWorld: true, events: [] },
+    moveTo: ({ target }) => {
+      const t = things().find((x) => x.kind === target);
+      if (!t) return no(`You can't see any ${target} from here.`);
+      if (!near(t.nearest.x, t.nearest.y)) s.at = { x: t.nearest.x + Math.sign(s.at.x - t.nearest.x), y: t.nearest.y + Math.sign(s.at.y - t.nearest.y) };
+      return { kind: 'thing', name: `a ${target}`, thingId: t.id, destination: s.at, gap: 1, stranded: false, already: false };
+    },
+    harvest: () => (!ripe().length ? no("There's no ripe wheat within reach, and none in view.") : (s.doing = 'harvesting', { tiles: ripe().length, already: false })),
+    mill: () => (!at('windmill') ? no(`There's no windmill within reach.${nearest('windmill')}`) : s.carrying?.kind !== 'wheat' ? no("You're not carrying any wheat.") : (s.doing = 'milling', { count: s.carrying.count, already: false })),
+    grab: ({ kind = 'water', count }) => {
+      const stack = s.stacks.find((k) => k.kind === kind && near(k.x, k.y));
+      if (kind !== 'water' && !stack) return no(`There's no ${kind} within reach, and none in view.`);
+      if (s.carrying && s.carrying.kind !== kind) return no(`You're carrying ${s.carrying.count} ${s.carrying.kind}, and you can carry only one kind of thing at a time. town drop puts it down.`);
+      if (stack) { const n = Math.min(count ?? stack.count, stack.count, room(kind)); stack.count -= n; take(kind, n); s.stacks = s.stacks.filter((k) => k.count); return { kind, taken: n, left: stack.count, holding: s.carrying }; }
+      if (!at('barrel') || !s.barrel) return no("There's no water within reach, and none in view.");
+      const n = Math.min(count ?? 2, s.barrel, room('water')); s.barrel -= n; take('water', n);
+      return { kind, taken: n, holding: s.carrying, from: 'barrel', state: inBarrel() };
+    },
+    drop: ({ count }) => {
+      if (!s.carrying) return no("You're not carrying anything.");
+      const { kind } = s.carrying, n = count ?? s.carrying.count;
+      if (kind === 'water') { const all = s.carrying.count; s.carrying = null; return { kind, put: all, onTile: 0, holding: null, spilled: true, text: `You tipped out ${all} water: it is gone.` }; }
+      if (n > s.carrying.count) return no(`You're carrying only ${s.carrying.count} ${kind}.`);
+      const here = s.stacks.find((k) => k.x === s.at.x && k.y === s.at.y) ?? (s.stacks.push({ kind, count: 0, ...s.at }), s.stacks[s.stacks.length - 1]);
+      here.count += n; give(n);
+      return { kind, put: n, onTile: here.count, holding: s.carrying };
+    },
+    put: ({ kind }) => {
+      if (!s.carrying) return no("You're not carrying anything.");
+      const what = s.carrying.kind, takes = ['barrel', 'oven'].filter((k) => at(k) && (what === 'water' || (what === 'flour' && k === 'oven')) && (!kind || k === kind));
+      if (!takes.length) return no(`There's nothing that takes ${what} within reach. town drop ${what === 'water' ? 'tips it out' : 'puts it down'}.`);
+      if (takes.length > 1) return no('More than one thing within reach takes water. Say which: town put barrel, town put oven.');
+      const n = s.carrying.count; give(n);
+      if (takes[0] === 'barrel') s.barrel += n; else s.oven[what] += n;
+      return { kind: what, put: n, into: takes[0], state: takes[0] === 'barrel' ? inBarrel() : inOven(), holding: null };
+    },
+    bake: ({ count }) => (!at('oven') ? no(`There's no oven within reach.${nearest('oven')}`)
+      : inOven() !== 'ready to bake' ? no(`This oven has no ${s.oven.flour ? 'water' : s.oven.water ? 'flour' : 'flour and no water'} in it.`)
+      : s.carrying && s.carrying.kind !== 'bread' ? no(`You're carrying ${s.carrying.count} ${s.carrying.kind}, and what you bake goes into your arms, which hold only one kind of thing at a time. town drop puts it down.`)
+      : (s.doing = 'baking', { count: count ?? null, already: false })),
+    eat: ({ food }) => {
+      const bread = s.carrying?.kind === 'bread';
+      if (food !== 'bread') return no(bread ? `${food ? `You can't eat "${food}"` : 'Say what to eat'}. What works here: town eat bread.` : "There's nothing to eat within reach, and none in view.");
+      if (!bread) return no("You carry no bread, and there's none within reach or in view.");
+      s.doing = 'eating'; return { kind: 'bread', already: false };
+    },
+    listen: (args) => {
+      if (args.done || !s.doing) return { ...idle, cursor: seq, upTo: seq };
+      const event = { seq: ++seq, at: Date.now(), wakes: true, ...END[s.doing]() };
+      s.doing = null;
+      return { ...idle, events: [event], upTo: seq, wake: { reasons: ['activityEnded'], why: [event], more: [], heard: [], talking: [], needs: { hunger: s.hunger, social: 'fine', energy: 'fine' } } };
+    },
+  };
+  return { before: seen, calls, state: s };
+}
+
 /** A stand-in server playing `scene`: look is `before` until the command's own call, then `after`. */
 export async function standin(scene) {
   let acted = false;
@@ -91,14 +202,14 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.3'], server: { version: '0.9.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.5'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;
       return res.end(JSON.stringify({ status: 'error', errorMessage: `Could not find public function for 'town:${fn}'` }));
     }
     const value = typeof calls[fn] === 'function' ? calls[fn](args) : calls[fn];
-    // { refuse: '<text>' }: the town says no, as a ConvexError does.
+    // { refuse: '<text>' }: the town says no, as a ConvexError does (or its data, when an object).
     if (value?.refuse) { res.statusCode = 400; return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: value.refuse })); }
     if (fn !== 'listen' && fn !== 'log') acted = true;
     reply(value);

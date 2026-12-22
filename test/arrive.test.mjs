@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 test('arriving at a bush stripped on the way says it is bare and points to one with berries', async () => {
   const me = { name: 'Tess', inWorld: true, position: { x: 24, y: 41 }, moving: false };
   const bare = { id: 'bush:3', kind: 'berry bush', state: 'bare', distance: 0, direction: null, near: null, actions: [] };
-  const full = { id: 'bush:5', kind: 'berry bush', state: 'berries', distance: 8.2, direction: 'east', near: { id: 'w', name: 'the east windmill' }, actions: ['eat'] };
+  const full = { id: 'bush:5', kind: 'berry bush', state: 'berries', distance: 8.2, direction: 'east', near: { id: 'w', name: 'the east windmill' }, actions: ['eat berries'] };
   let things = [bare, full];
   let delivered = false;
   const server = http.createServer(async (req, res) => {

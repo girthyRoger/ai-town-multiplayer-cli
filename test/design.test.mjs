@@ -15,7 +15,7 @@ const town = path.join(here, '..', 'town.mjs');
 const emptyHome = () => fs.mkdtempSync(path.join(os.tmpdir(), 'town-design-'));
 
 // Words this CLI no longer teaches (town-ol3.10). "ALSO WORKS AS" lines name old commands on purpose.
-const RETIRED = [/\btiles?\b/i, /\bthe world\b/i, /\btown (observe|listen|look|join-in)\b/, /\bnearby\b/i, /\bhuman player\b/i, /\bRun: /];
+const RETIRED = [/\btiles?\b/i, /\bthe world\b/i, /\btown (observe|listen|look|join-in)\b/, /\bnearby\b/i, /\bwithin reach\b/i, /\bhuman player\b/i, /\bRun: /];
 const retiredIn = (text) => text.split('\n').filter((l) => !/^\s*town [\w-]+(, town [\w-]+)*$/.test(l)).flatMap((l) => RETIRED.filter((re) => re.test(l)).map((re) => `${re}: ${l.trim()}`));
 
 // The commands printed under Next, and after hint:, in some output.
@@ -69,7 +69,7 @@ test('help has three layers, needs no sign-in, and the playbook is generated fro
   for (const [second, name] of Object.entries(SECOND_NAMES)) {
     assert.equal((await run(town, home, [second, '--help'])).out.trimEnd(), commandText(name), `town ${second} --help`);
   }
-  for (const topic of ['play', 'conversations', 'needs', 'sight', 'events', 'watch', 'setup', 'memory', 'humans']) {
+  for (const topic of ['play', 'conversations', 'needs', 'farming', 'day', 'sight', 'events', 'watch', 'setup', 'memory', 'humans']) {
     const r = await run(town, home, ['help', topic]);
     assert.equal(r.code, 0);
     assert.equal(r.out.trimEnd(), topicText(topic));
@@ -123,7 +123,7 @@ test('a refusal exits 1 with error: and a hint: that is a command; needing a hum
     // The server's text may name a command the old way: what is printed uses this CLI's names.
     [['invite', 'Rosa'], /^error: Rosa is talking with Rowan[^\n]*join them: town join Rosa\nhint: town join Rosa$/],
     [['move', 'the', 'mill'], /^error: You can't see "the mill" from here\. In view: Moss, Rosa, the pond \(11 cells south\)\.\nhint: town status /],
-    [['eat'], /^error: There's no berry bush within reach[^\n]*\nhint: town move berry bush /],
+    [['eat', 'berries'], /^error: There's no berry bush in reach[^\n]*\nhint: town move berry bush /],
     [['leave'], /^error: You have no conversation[^\n]*\nhint: town status [^\n]*\n {6}town quit /],
     [['wait', 'until', 'Moss', 'is', 'free'], /^error: Moss is free now\. town invite Moss\nhint: town invite Moss$/],
     [['say', 'hello'], /^error: /],
@@ -191,7 +191,7 @@ test('every command prints the one layout, keeps its --json keys, and offers com
     assert.notEqual(r.code, 2, `${command}: ${r.err}`);
   }
   // And so is every example in help (those that only talk to the town).
-  for (const name of GROUPS.filter(([g]) => ['LIVE', 'TALK', 'REMEMBER'].includes(g)).flatMap(([, n]) => n).concat('status', 'enter', 'character', 'quit', 'doctor')) {
+  for (const name of GROUPS.filter(([g]) => ['LIVE', 'FARM', 'TALK', 'REMEMBER'].includes(g)).flatMap(([, n]) => n).concat('status', 'enter', 'character', 'quit', 'doctor')) {
     for (const e of COMMANDS[name].examples) {
       const r = await run(town, s.home, argvOf(e));
       assert.notEqual(r.code, 2, `${e}: ${r.err}`);
@@ -264,7 +264,7 @@ test('status reads and never delivers; needs and Next follow the state; old name
   assert.doesNotMatch((await run(town, s.home, ['status'])).out, /no berry bush/);
   s.close();
   s = await standin({ before: view({ things: [] }), calls: { eat: { refuse: "There's no berry bush within reach. No berry bush with berries is in view. Try further afield: walk on and look again." } } });
-  const noBush = await run(town, s.home, ['eat']);
+  const noBush = await run(town, s.home, ['eat', 'berries']);
   assert.equal(noBush.code, 1);
   assert.match(noBush.err, /\nhint: town status {4}lists the places you can walk to; a berry bush shows under In view once one is in sight\n$/);
   s.close();
