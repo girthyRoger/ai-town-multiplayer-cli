@@ -1549,7 +1549,7 @@ async function pointed(e) {
   }
   if (to) e.hint = [`town move ${to}    walks to it`, ...hintsIn(e.message)];
   else if (/in a conversation\. Leave it first/.test(e.message)) e.hint = ['town leave'];
-  else if (/nothing you can put things into/.test(e.message)) e.hint = ['town put     puts what you carry into the thing in reach that takes it', 'town drop    puts it on the ground'];
+  else if (/nothing you can put things into/.test(e.message)) e.hint = ['town put     puts what you carry into the thing in reach that takes it'];
   else if (/is no direction/.test(e.message)) e.hint = ['town till --help    names the directions'];
   return e;
 }
