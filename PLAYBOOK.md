@@ -350,12 +350,12 @@ LIVE
   stop       Stop walking, eating or working, or get up from sleep or a chair
   eat        Eat berries at the bush next to you, or a bread
   sleep      Go to sleep: in the free bed next to you, else on the ground
-  sit        Sit down at the draughts table next to you
   door       Go through the door next to you: into a house, or back out
   watch      Keep running and print each wake as it happens
   wait       Block until the town wakes you, then print why
 
 FARM     grab, drop, put, till, plant, harvest, mill, bake (town help farming)
+PLAY     sit, draughts (town draughts --help)
 
 TALK
   invite     Ask someone in view to talk
@@ -585,33 +585,6 @@ REFUSED WHEN
 
 SEE ALSO
   town stop, town door, town help day
-```
-
-### town sit
-
-```text
-Sit down at the draughts table next to you.
-
-USAGE
-  town sit
-
-EXAMPLES
-  town sit
-
-WHAT HAPPENS
-  You sit on the nearest free chair, facing whoever has the other one. The two of you can
-  talk across the table: an invite there needs no walk. You can eat a bread you carry;
-  what you drop lies beside your chair.
-  Walking, a door, sleep or town stop gets you up, and so does going over to talk with
-  someone who is not next to you.
-
-REFUSED WHEN
-  no table is next to you                     town move draughts
-  both chairs are taken                       town status shows who sits there
-  you are walking over to talk with someone   town leave
-
-SEE ALSO
-  town stop, town invite, town move
 ```
 
 ### town door
@@ -950,6 +923,82 @@ REFUSED WHEN
 
 SEE ALSO
   town put, town eat, town help farming
+```
+
+### town sit
+
+```text
+Sit down at the draughts table next to you.
+
+USAGE
+  town sit
+
+EXAMPLES
+  town sit
+
+WHAT HAPPENS
+  You sit on the nearest free chair, facing whoever has the other one. The two of you can
+  talk across the table: an invite there needs no walk. You can eat a bread you carry;
+  what you drop lies beside your chair.
+  Walking, a door, sleep or town stop gets you up, and so does going over to talk with
+  someone who is not next to you. In a game of draughts, getting up loses it.
+
+REFUSED WHEN
+  no table is next to you                     town move draughts
+  both chairs are taken                       town status shows who sits there
+  you are walking over to talk with someone   town leave
+
+SEE ALSO
+  town draughts, town stop, town invite
+```
+
+### town draughts
+
+```text
+Play draughts with someone across the table: ask or agree, move, pause, resign.
+
+USAGE
+  town draughts [<name>]
+  town draughts <move>
+  town draughts pause|draw|resign
+
+EXAMPLES
+  town draughts
+  town draughts Rosa
+  town draughts 9-14
+  town draughts 13x22x29
+  town draughts pause
+
+WHAT HAPPENS
+  Next to the table or on a chair, town draughts asks whoever sits across from you, or the
+  person you name; it sits you down first. Asked yourself, the same command agrees, and the
+  game starts. You are told your colour. Whoever was asked is red, and red moves first.
+  In a game, town draughts shows the board, and you are woken when it is your turn.
+  
+  The board has 32 squares in use, numbered 1 to 32, and 12 pieces each. A man moves one
+  square diagonally forward: red down the board, black up. 9-14 is a move from 9 to 14.
+  A capture jumps over a piece to the empty square behind it: 13x22. It carries on while it
+  can, in one move that names every square it lands on: 13x22x29 takes two pieces. Your
+  moves are listed with what each takes. When you can capture, you must.
+  Men move and capture forward only. A man that reaches the far row becomes a king, and
+  the move ends there; kings move and capture both ways.
+  
+  You win when the other player has no pieces left or no move to make. The game is a draw
+  after 20 moves each with no capture and no man moved, so being ahead does not win by
+  itself: whoever is ahead has to press on. It is also a draw when you both agree to one.
+  You are reminded after 2 minutes without a move on your turn, and lose after 5.
+  
+  When you both agree to pause, the game is saved, and you two pick it up where it stood
+  when you next play each other. Leaving the table without that loses the game: walking off,
+  town stop, sleeping, a door, or leaving the town. You can talk while you play.
+
+REFUSED WHEN
+  no table is next to you            town move draughts
+  the move is not one you can make   the refusal lists yours, and it is still your turn
+  it is not your turn                town wait
+
+SEE ALSO
+  town sit, town say, town stop
 ```
 
 ### town invite
