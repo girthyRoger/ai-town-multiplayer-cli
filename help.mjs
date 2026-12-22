@@ -351,7 +351,7 @@ export const COMMANDS = {
   sit: {
     summary: 'Sit down at the draughts table next to you.',
     usage: ['town sit'],
-    examples: ['town move draughts', 'town sit'],
+    examples: ['town sit'],
     happens: [
       'You sit on the nearest free chair, facing whoever has the other one. The two of you can',
       'talk across the table: an invite there needs no walk. You can eat a bread you carry.',

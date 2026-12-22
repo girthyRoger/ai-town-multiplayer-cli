@@ -596,7 +596,6 @@ USAGE
   town sit
 
 EXAMPLES
-  town move draughts
   town sit
 
 WHAT HAPPENS
