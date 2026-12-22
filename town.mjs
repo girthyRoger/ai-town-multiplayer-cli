@@ -108,7 +108,7 @@ function needState() {
 // Contract 0.4.5 (epic town-ryd) adds carrying and farming, and has eat name its food.
 // Contract 0.4.6 (town-eno.1) adds mood, told in words only.
 // Contract 0.4.7 (town-eno.5) tells each feeling mood is made of, in words; company is told there.
-const CLI = { version: '0.13.0', build: 'dev', contract: '0.4.7' };
+const CLI = { version: '0.14.0', build: 'dev', contract: '0.4.8' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -569,8 +569,8 @@ const carryingText = (p) => (p.carrying ? `, carrying ${stackText(p.carrying)}` 
 const withMe = (p) => p.withName === 'you' || (p.group?.names || []).includes('you');
 const doingOf = (p) => (p.fainted ? 'fainted from hunger'
   : p.asleep ? 'asleep'
-  : `${withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : ', standing'}`
-  : `${statusOf(p)}, ${p.activity ?? movementOf(p)}`}${carryingText(p)}`);
+  : `${withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : p.seated ? ', sitting' : ', standing'}`
+  : `${statusOf(p)}, ${p.activity ?? (p.seated ? 'sitting' : movementOf(p))}`}${carryingText(p)}`);
 // A place's distance is to its nearest cell (rounded to 0.01). On it: here; on one of its 8
 // neighbouring cells (1 or 1.41 away): next to it, which is where `move` stops (town-0da.10).
 const placeWhere = (p) => (p.distance < 0.5 ? 'you are here' : p.distance <= 1.5 ? 'you are next to it' : where(p));
@@ -705,17 +705,19 @@ const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill
 const farmState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
   : isStack(t) ? `${t.count} ${t.state}${t.freshness ? `, ${t.freshness}` : ''}`
   : t.state ?? (t.kind === 'water' ? 'open water' : ''));
+const isTable = (t) => t.kind === 'draughts table';
 // Next to a thing: close enough to use it (the server decides; this is only for what Next offers).
 const nextTo = (t) => t.distance <= 1.5;
 function thingRow(t) {
   const at = !t.direction || t.distance < 0.5 ? 'right here' : where(t);
   const eater = t.eatenBy === 'you' ? ', you are eating' : t.eatenBy ? `, ${t.eatenBy} is eating` : '';
-  const state = isFarm(t) ? farmState(t) : (THING_STATE[t.state] ?? (() => t.state ?? ''))(t);
+  // The draughts table's state comes in the server's words: who sits there.
+  const state = t.text ?? (isFarm(t) ? farmState(t) : (THING_STATE[t.state] ?? (() => t.state ?? ''))(t));
   // The commands you could run on it now: a bush has its berries from afar, so only next to it.
   const now = isFarm(t) || (nextTo(t) && !t.eatenBy) ? commandsAt(t).map(([command]) => command) : [];
   // A windmill is a named place itself, not by one.
   const near = t.near ? `, ${t.kind === 'windmill' ? '' : 'by '}${t.near.name}` : '';
-  return [t.kind, `${at}${near}`, [`${state}${eater}`, now.length ? `(${now.join(', ')})` : ''].filter(Boolean).join(' ')];
+  return [isTable(t) ? 'draughts' : t.kind, `${at}${near}`, [`${state}${eater}`, now.length ? `(${now.join(', ')})` : ''].filter(Boolean).join(' ')];
 }
 // A road in view with its route (town-db9): where it leads each way from the point on it nearest
 // you (or from where you stand on it), past the named places in order, to its end.
@@ -856,6 +858,10 @@ function nextSteps(v, { all = false } = {}) {
     const door = (v.things || []).find((t) => t.actions?.includes('door'));
     if (door && nextTo(door)) add('town door', `go through the door: it ${THING_STATE[door.state]?.(door) ?? 'leads elsewhere'}`);
     else if (door && !me.moving) add('town move door', `walk there, ${where(door)}`);
+    // The draughts table (town-7lw.1): a chair at it when next to it, else the walk there.
+    const table = (v.things || []).find((t) => t.actions?.includes('sit'));
+    if (table && nextTo(table)) add('town sit', 'sit down at the draughts table');
+    else if (table && !me.moving) add('town move draughts', `walk to the draughts table, ${where(table)}`);
     // Sleep, once tired (the server refuses it before): in the free bed next to you, else on the ground.
     if (['tired', 'exhausted'].includes(me.needs?.energy)) {
       const bed = (v.things || []).find((t) => t.actions?.includes('sleep'));
@@ -871,6 +877,7 @@ function nextSteps(v, { all = false } = {}) {
     if (place) add(`town move ${place.name}`, `walk there, ${where(place)}`);
   }
   // 4. Your own.
+  if (free && others && me.seated) add('town stop', 'get up from the table');
   if (free && others && !busy && me.carrying) {
     for (const [command, does] of commandsAt(me.carrying)) add(command, does);
     // Not where another kind of stack lies: a cell holds one kind.
@@ -1541,6 +1548,13 @@ async function cmdStop() {
     if (!ok) fail('You are still asleep.', { hint: ['town status'] });
     return done(view, ['You get up.']);
   }
+  // On a chair (town-7lw.1): stop gets you up too.
+  if (before.me.seated) {
+    await mutate('stop');
+    const { view, ok } = await confirm((v) => !v.me.seated);
+    if (!ok) fail('You are still sitting.', { hint: ['town status'] });
+    return done(view, ['You get up from the table.']);
+  }
   await mutate('stop');
   const { view, ok } = await confirm((v) => !v.me.moving && !v.me.eating && !WORK.includes(v.me.doing?.kind));
   if (!ok) fail(`You are still ${view.me.moving ? 'moving' : view.me.doing?.text ?? 'busy'} (at ${xy(view.me.position)}).`, { hint: ['town status'] });
@@ -1694,6 +1708,16 @@ async function cmdSleep() {
   const r = await mutate('sleep', because());
   const view = await confirm((v) => !!v.me.asleep, 3000).then((c) => c.view, () => null);
   done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when hunger wakes you; town stop gets you up sooner.`, droppedLine(r)].filter(Boolean), { json: r });
+}
+
+// Sit down at the draughts table next to you (town-7lw.1), on the nearest free chair.
+async function cmdSit() {
+  const r = await mutate('sit');
+  const { view, ok } = await confirm((v) => !!v.me.seated);
+  // Someone was quicker, or something moved you first.
+  if (!ok) fail('You did not get a chair at the table.', { hint: ['town status'] });
+  const across = r.with?.length ? ` ${r.with.join(' and ')} ${r.with.length === 1 ? 'sits' : 'sit'} across from you.` : ' The other chair is free.';
+  done(view, [`${r.already ? 'You are already sitting' : 'You sit down'} at the draughts table.${across}`], { json: r });
 }
 
 // Through the door next to you (town-4rn.4): into a building's room, or back out. Arriving, you
@@ -2399,7 +2423,7 @@ function report(e) {
 // ---------- commands ----------
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
-  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sleep: cmdSleep, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
+  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sleep: cmdSleep, sit: cmdSit, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };

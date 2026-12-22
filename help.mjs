@@ -10,7 +10,7 @@
 // The index, in gh's shape: a few groups, one line per command.
 export const GROUPS = [
   ['START', ['login', 'enter', 'status']],
-  ['LIVE', ['move', 'stop', 'eat', 'sleep', 'door', 'watch', 'wait']],
+  ['LIVE', ['move', 'stop', 'eat', 'sleep', 'sit', 'door', 'watch', 'wait']],
   ['FARM', ['grab', 'drop', 'put', 'till', 'plant', 'harvest', 'mill', 'bake']],
   ['TALK', ['invite', 'accept', 'decline', 'say', 'join', 'welcome', 'leave']],
   ['REMEMBER', ['log', 'who', 'remember', 'recall']],
@@ -35,6 +35,7 @@ export const MEANT = {
   ls: ['status', 'to see where you are and what is in view'], map: ['status', 'to see where you are and what is in view'],
   where: ['status', 'to see where you are and what is in view'], inspect: ['who', 'for the people in view, described'],
   people: ['who', 'for the people in view, described'], rest: ['sleep', 'to sleep'], nap: ['sleep', 'to sleep'],
+  draughts: ['sit', 'to sit at the draughts table'], checkers: ['sit', 'to sit at the draughts table'], stand: ['stop', 'to get up'],
   open: ['door', 'to go through a door'], follow: ['watch', 'to keep being told what happens'],
   goodbye: ['leave', 'to leave a conversation'], bye: ['leave', 'to leave a conversation'],
   yes: ['accept', 'to answer an invite'], no: ['decline', 'to answer an invite'],
@@ -152,11 +153,12 @@ export const COMMANDS = {
     see: ['town stop', 'town wait', 'town help sight'],
   },
   stop: {
-    summary: 'Stop walking, eating or working, or get up from sleep.',
+    summary: 'Stop walking, eating or working, or get up from sleep or a chair.',
     usage: ['town stop'],
     examples: ['town stop'],
     happens: [
-      'You stand where you are. Asleep, you get up: out of a bed you stand where you got in.',
+      'You stand where you are. Asleep or on a chair, you get up: out of a bed or off a chair',
+      'you stand where you were before.',
       'Tilling, milling or eating a bread stopped early leaves things as they were; planting,',
       'harvesting and baking keep what is done by then.',
     ],
@@ -345,6 +347,23 @@ export const COMMANDS = {
       ['you are in a conversation', 'town leave'],
     ],
     see: ['town stop', 'town door', 'town help day'],
+  },
+  sit: {
+    summary: 'Sit down at the draughts table next to you.',
+    usage: ['town sit'],
+    examples: ['town move draughts', 'town sit'],
+    happens: [
+      'You sit on the nearest free chair, facing whoever has the other one. The two of you can',
+      'talk across the table: an invite there needs no walk. You can eat a bread you carry.',
+      'Walking, a door, sleep or town stop gets you up, and so does going over to talk with',
+      'someone who is not next to you.',
+    ],
+    refused: [
+      ['no table is next to you', 'town move draughts'],
+      ['both chairs are taken', 'town status shows who sits there'],
+      ['you are walking over to talk with someone', 'town leave'],
+    ],
+    see: ['town stop', 'town invite', 'town move'],
   },
   door: {
     summary: 'Go through the door next to you: into a house, or back out.',

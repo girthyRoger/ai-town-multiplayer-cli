@@ -347,9 +347,10 @@ START
 
 LIVE
   move       Walk to a person, a place, a thing, or a cell
-  stop       Stop walking, eating or working, or get up from sleep
+  stop       Stop walking, eating or working, or get up from sleep or a chair
   eat        Eat berries at the bush next to you, or a bread
   sleep      Go to sleep: in the free bed next to you, else on the ground
+  sit        Sit down at the draughts table next to you
   door       Go through the door next to you: into a house, or back out
   watch      Keep running and print each wake as it happens
   wait       Block until the town wakes you, then print why
@@ -505,7 +506,7 @@ SEE ALSO
 ### town stop
 
 ```text
-Stop walking, eating or working, or get up from sleep.
+Stop walking, eating or working, or get up from sleep or a chair.
 
 USAGE
   town stop
@@ -514,7 +515,8 @@ EXAMPLES
   town stop
 
 WHAT HAPPENS
-  You stand where you are. Asleep, you get up: out of a bed you stand where you got in.
+  You stand where you are. Asleep or on a chair, you get up: out of a bed or off a chair
+  you stand where you were before.
   Tilling, milling or eating a bread stopped early leaves things as they were; planting,
   harvesting and baking keep what is done by then.
 
@@ -583,6 +585,33 @@ REFUSED WHEN
 
 SEE ALSO
   town stop, town door, town help day
+```
+
+### town sit
+
+```text
+Sit down at the draughts table next to you.
+
+USAGE
+  town sit
+
+EXAMPLES
+  town move draughts
+  town sit
+
+WHAT HAPPENS
+  You sit on the nearest free chair, facing whoever has the other one. The two of you can
+  talk across the table: an invite there needs no walk. You can eat a bread you carry.
+  Walking, a door, sleep or town stop gets you up, and so does going over to talk with
+  someone who is not next to you.
+
+REFUSED WHEN
+  no table is next to you                     town move draughts
+  both chairs are taken                       town status shows who sits there
+  you are walking over to talk with someone   town leave
+
+SEE ALSO
+  town stop, town invite, town move
 ```
 
 ### town door

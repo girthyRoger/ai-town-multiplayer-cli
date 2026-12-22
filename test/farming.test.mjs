@@ -252,7 +252,7 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves these events out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.7');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.8');
 });
 
 test('going to sleep and leaving the town say what was dropped or spilled', async () => {
