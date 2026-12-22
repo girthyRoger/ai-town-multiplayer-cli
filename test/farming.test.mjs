@@ -335,3 +335,10 @@ test('from a ripe field to eating bread, each next command is on the screen (col
   s.close();
   assert.equal(played.length, 15);
 });
+
+test('town sleep is offered with what it does to what you carry', async () => {
+  const tired = (carrying) => once({ before: view({ me: { needs: { hunger: 'fine', energy: 'tired' }, ...(carrying ? { carrying } : {}) } }) }, ['status']);
+  assert.match((await tired({ kind: 'bread', count: 1 })).out, /town sleep +sleep on the ground, where you stand \(a poor rest\); you put down the bread you carry first\n/);
+  assert.match((await tired({ kind: 'water', count: 2 })).out, /town sleep +sleep on the ground, where you stand \(a poor rest\); the water you carry spills first\n/);
+  assert.match((await tired()).out, /town sleep +sleep on the ground, where you stand \(a poor rest\)\n/);
+});

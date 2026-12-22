@@ -853,10 +853,12 @@ function nextSteps(v, { all = false } = {}) {
     // Sleep, once tired (the server refuses it before): in the free bed next to you, else on the ground.
     if (['tired', 'exhausted'].includes(me.needs?.energy)) {
       const bed = (v.things || []).find((t) => t.actions?.includes('sleep'));
-      if (bed && nextTo(bed)) add('town sleep', 'sleep in the bed next to you');
+      // What sleeping does to what you carry, said before you choose it (town-ryd.1).
+      const first = !me.carrying ? '' : me.carrying.kind === 'water' ? '; the water you carry spills first' : `; you put down the ${me.carrying.kind} you carry first`;
+      if (bed && nextTo(bed)) add('town sleep', `sleep in the bed next to you${first}`);
       else {
         if (bed && !me.moving) add('town move bed', `walk to the free bed, ${where(bed)}`);
-        add('town sleep', 'sleep on the ground, where you stand (a poor rest)');
+        add('town sleep', `sleep on the ground, where you stand (a poor rest)${first}`);
       }
     }
     const place = (v.places || []).find((p) => p.distance > 1.5);
