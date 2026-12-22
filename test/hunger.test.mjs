@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { COMMANDS, TOPICS, commandText, indexText, playbookText, topicText } from '../help.mjs';
 
 test('town character shows the character; eat starts eating; listen tells hunger, fainting, waking and eating', async () => {
   // A stand-in server for a fainted player, noting the contract each call needs.
@@ -66,7 +67,7 @@ test('town character shows the character; eat starts eating; listen tells hunger
     'Hunger: 0/100, fainted; you come round in about 95 s', '',
   ].join('\n'));
   // Every command needs contract 0.3.0 (memory importance as words, town-w80.6), town eat included.
-  assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.4.6', '0.4.6', '0.4.6']);
+  assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.4.7', '0.4.7', '0.4.7']);
   // An action's outcome: what it did, You (with the need the server sends: only what is not
   // fine), and what is possible now. Eating again is not offered while you eat.
   assert.equal(ate, [
@@ -85,4 +86,20 @@ test('town character shows the character; eat starts eating; listen tells hunger
     'You have fainted from hunger; you wake in about 120 s.', 'You woke up.',
     'The bush is bare; you stop eating (hunger: fine).', "You're full and stop eating.",
   ]);
+});
+
+// Hunger no longer makes anyone faint (town-eno.2). The CLI still renders the fainted events and
+// statuses of old logs, as the test above shows, but the help must not say that it happens.
+test('no help says a player faints: hunger that runs out leaves you starving', () => {
+  const KEPT = []; // lines of help that may name fainting, whole and trimmed: none
+  const pages = {
+    'town help': indexText(),
+    ...Object.fromEntries(Object.keys(TOPICS).map((t) => [`town help ${t}`, topicText(t)])),
+    ...Object.fromEntries(Object.keys(COMMANDS).map((c) => [`town ${c} --help`, commandText(c)])),
+    'PLAYBOOK.md': playbookText(),
+  };
+  for (const [page, text] of Object.entries(pages)) {
+    assert.deepEqual(text.split('\n').map((l) => l.trim()).filter((l) => /faint/i.test(l) && !KEPT.includes(l)), [], page);
+  }
+  assert.match(topicText('needs').replace(/\s+/g, ' '), /If your hunger runs out you stay starving until you eat\. You can still move, talk and work\./);
 });

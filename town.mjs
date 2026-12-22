@@ -107,7 +107,8 @@ function needState() {
 // social need, and offers what can be done with each person and thing; every command needs it.
 // Contract 0.4.5 (epic town-ryd) adds carrying and farming, and has eat name its food.
 // Contract 0.4.6 (town-eno.1) adds mood, told in words only.
-const CLI = { version: '0.12.1', build: 'dev', contract: '0.4.6' };
+// Contract 0.4.7 (town-eno.5) tells each feeling mood is made of, in words; company is told there.
+const CLI = { version: '0.13.0', build: 'dev', contract: '0.4.7' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -639,9 +640,10 @@ function table(rows, indent = '  ') {
   return rows.map((r) => (indent + r.map((c, i) => (i < r.length - 1 ? `${c.padEnd(w[i])}   ` : c)).join('')).trimEnd());
 }
 
-// A need that is not fine, in the server's own word ("hungry", "very lonely"). Fainting shows as
-// what you are doing. Mood (town-eno.1) stands beside them, and neutral is its "fine".
-const needWords = (n) => [n?.hunger, n?.social, n?.energy, n?.mood].filter((s) => s && s !== 'fine' && s !== 'fainted' && s !== 'neutral');
+// A need that is not fine, in the server's own word ("hungry", "tired"). Fainting shows as what you
+// are doing. Mood (town-eno.1) stands beside them, and neutral is its "fine". The server also sends
+// company (`social`), which is told as a feeling instead (town-eno.6).
+const needWords = (n) => [n?.hunger, n?.energy, n?.mood].filter((s) => s && s !== 'fine' && s !== 'fainted' && s !== 'neutral');
 /**
  * "You: Ada, at (4, 4), walking to the pond (because: looking for Sorrel), carrying 12 wheat; hungry."
  * Needs are shown exactly when the server sends them (town-a4x.9): a wake's, else look's.
@@ -655,6 +657,10 @@ function youLine(v, needs = v.me.needs) {
   const room = v.me.inside ? ` inside ${v.me.inside.name}` : '';
   return `You: ${v.me.name}, at ${xy(v.me.position)}${room}, ${what}${d?.because ? ` (because: ${d.because})` : ''}${carryingText(v.me)}${n.length ? `; ${n.join(', ')}` : ''}.`;
 }
+// What you feel (town-eno.6): the server's sentences in its order, as rows like those of In view
+// ("  slept on the ground: lowers your mood a lot, for about a day"). None sent, or none held: nothing.
+const feelingLines = (feelings) => (feelings?.length
+  ? ['Feelings:', ...feelings.map((f) => `  ${f.text.charAt(0).toLowerCase()}${f.text.slice(1).replace(/\.$/, '')}`)] : []);
 // "walking to the copse (because: I'm hungry)" (town-a4x.4), for town character.
 const doingLine = (d) => `Doing: ${teach(d.text)}${d.because ? ` (because: ${d.because})` : ''}`;
 
@@ -995,6 +1001,9 @@ function thingChangedText(e) {
 // What you carried when you fainted, slept or left (town-ryd.1, .4): on the ground, or spilled.
 const droppedLine = (r) => (r?.droppedText ? teach(r.droppedText) : r?.dropped ? `You ${r.spilled ? 'spilled' : 'dropped'} ${stackText(r.dropped)}.` : '');
 const alsoDropped = (e) => (droppedLine(e) ? ` ${droppedLine(e)}` : '');
+// The feeling an event started (town-eno.5), after this CLI's own line for it. Only for events the
+// server sends no `text` with: where it does, the feeling is already at the end of that.
+const alsoFelt = (e) => (e.feelingText && !e.text ? ` ${e.feelingText}` : '');
 function eventText(e) {
   const w = e.with?.name;
   switch (e.kind) {
@@ -1017,7 +1026,7 @@ function eventText(e) {
     case 'quiet': return `${w} hasn't said anything yet; you can start.`;
     case 'message': return e.afterLeave ? leftMsgLine({ authorName: w, text: e.text }) : msgLine({ authorName: w, text: e.text });
     case 'partnerLeft': return e.secondsLeft > 0 ? `${w} left the conversation. You can still reply until you leave, for up to ${e.secondsLeft}s.` : `${w} left the conversation.`;
-    case 'ended': return endingText(e) + (e.canRemember ? ` ${REMEMBER_HINT}` : '');
+    case 'ended': return endingText(e) + alsoFelt(e) + (e.canRemember ? ` ${REMEMBER_HINT}` : '');
     case 'removed': return `You are no longer in the town (removed for being idle).${alsoDropped(e)}`;
     case 'inView': return `${w} came into view, ${where(e)} (${doingOf(e)}).` + familiar(e);
     case 'outOfView': return `${w} went out of view.`;
@@ -1027,7 +1036,7 @@ function eventText(e) {
       return arrivalText(t && samePos(t, e.destination) ? t : e.destination, e.position) + (e.bareNote || '') + familiar(e);
     }
     case 'stopped': return stoppedText(e.position, e.destination, e.reason);
-    case 'hunger': return e.state === 'starving' ? 'You are starving.' : 'You are hungry.';
+    case 'hunger': return (e.state === 'starving' ? 'You are starving.' : 'You are hungry.') + alsoFelt(e);
     // Contract 0.4: no timers (town-a4x.3); you come round still starving (town-a4x.1).
     case 'fainted': return `${e.wakesIn != null ? `You have fainted from hunger; you wake in about ${e.wakesIn} s.` : "You have fainted from hunger; you'll come round after a while."}${alsoDropped(e)}`;
     case 'woke': return e.state === 'starving' ? 'You came round, still starving: eat soon.' : 'You woke up.';
@@ -1037,9 +1046,9 @@ function eventText(e) {
     case 'talkingNearby': return `${names(e.members)} are talking, ${away(e)}; too far to make out the words.`;
     case 'activityChanged': return activityText(e);
     case 'thingChanged': return thingChangedText(e);
-    case 'social': return e.state === 'very lonely'
+    case 'social': return (e.state === 'very lonely'
       ? "You feel very lonely: you haven't talked with anyone for a long while."
-      : "You feel lonely: you haven't talked with anyone for a while.";
+      : "You feel lonely: you haven't talked with anyone for a while.") + alsoFelt(e);
     // Eating at a berry bush ended (town-3xm.2).
     case 'stoppedEating': return {
       full: "You're full and stop eating.",
@@ -1049,8 +1058,10 @@ function eventText(e) {
     }[e.reason] || 'You stop eating.';
     // Day, night and rest (town-4rn): the server sends each sentence; these are for one that doesn't.
     case 'energy': return e.text ? teach(e.text) : e.state === 'exhausted' ? 'You are exhausted.' : 'You are tired.';
-    // Mood (town-eno.1): only the word, never what moved it or what would. What a meal or a sleep did
-    // to it is already at the end of that event's `text`; `moodText` repeats it, so it is not printed.
+    // Mood (town-eno.1): the word, and what moved it, in the server's sentence; never what would. What
+    // a meal or a sleep did to it is already at the end of that event's `text`; `moodText` and
+    // `feelingText` repeat it, so they are not printed. A feeling no other event tells of is `feeling`.
+    case 'feeling': return e.text ?? e.feelingText ?? 'You feel something new.';
     case 'mood': return e.text ? teach(e.text) : `You feel ${e.state}.`;
     case 'fellAsleep': return e.text ? teach(e.text) : 'You fall asleep where you stand.';
     case 'wokeUp': return e.text ? teach(e.text) : 'You wake up.';
@@ -1108,7 +1119,7 @@ const REASON_TEXT = {
 const MORE_TEXT = {
   inView: 'came into view', outOfView: 'went out of view', activityChanged: 'changed what they were doing',
   thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
-  hunger: 'hunger', social: 'company', energy: 'tiredness', mood: 'mood', timeOfDay: 'the time of day changed', door: 'went through a door',
+  hunger: 'hunger', social: 'loneliness', energy: 'tiredness', mood: 'mood', feeling: 'a feeling', timeOfDay: 'the time of day changed', door: 'went through a door',
   tilled: 'your tilling ended', planted: 'your planting ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
   ateBread: 'you stopped eating', spoiled: 'your bread spoiled',
 };
@@ -1388,7 +1399,7 @@ async function cmdStatus() {
   if (!v.me.inWorld) {
     return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, nextText(nextSteps(v))].join('\n'));
   }
-  printJSONorText(json, frame(v, { middle: [...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
+  printJSONorText(json, frame(v, { middle: [...feelingLines(v.me.feelings), ...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
 }
 
 // Where you are on the way in, and the one next step: the bare command, and status before sign-in.
@@ -1458,9 +1469,9 @@ async function cmdCharacter() {
     h.value != null
       ? `Hunger: ${h.value}/100, ${h.state}${h.state === 'fainted' && h.wakesIn != null ? `; you come round in about ${h.wakesIn} s` : ''}`
       : `Hunger: ${h.state}${h.state === 'fainted' ? "; you'll come round after a while" : ''}`,
-    ...(c.social ? [`Company: ${c.social.state}`] : []),
     ...(c.energy ? [`Energy: ${c.energy.state}${c.energy.asleep ? '; you are asleep' : ''}`] : []),
     ...(c.mood ? [`Mood: ${c.mood.state}`] : []),
+    ...feelingLines(c.feelings), // company is told here, not among the needs (town-eno.6)
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),
     ...(c.inWorld ? [] : ['You are not in the town now; this is how you left it.', nextText([['town enter', 'walk into the town']])]),
@@ -1818,8 +1829,8 @@ async function cmdSay() {
   const over = view.conversation?.id !== c.id;
   const result = [`You said to ${w}: "${text}"`];
   if (over) result.push(`It reached ${w}; the conversation is over.`);
-  // Its ending is what "the conversation is over" says.
-  done(view, result, { news: await newEvents((e) => over && e.kind === 'ended' && e.conversationId === c.id), json: { ok } });
+  // Its ending is what "the conversation is over" says, unless it also tells of a feeling.
+  done(view, result, { news: await newEvents((e) => over && e.kind === 'ended' && !e.feelingText && e.conversationId === c.id), json: { ok } });
 }
 
 async function cmdLeave() {
@@ -2297,7 +2308,7 @@ async function forwardEvent(url, event) {
 // needs a sign-in or the network.
 const TOPIC_NAMES = {
   conversation: 'conversations', talking: 'conversations', groups: 'conversations', group: 'conversations', invites: 'conversations',
-  need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs', mood: 'needs',
+  need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs', mood: 'needs', feeling: 'needs', feelings: 'needs',
   time: 'day', night: 'day', clock: 'day', sleeping: 'day', beds: 'day', bed: 'day', doors: 'day', houses: 'day', house: 'day', rooms: 'day', inside: 'day',
   view: 'sight', vision: 'sight', seeing: 'sight', hearing: 'sight', map: 'sight',
   event: 'events', wakes: 'events', wake: 'events', salience: 'events',

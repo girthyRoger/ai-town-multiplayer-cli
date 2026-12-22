@@ -302,7 +302,7 @@ test('a wake prints what the server sends in its order; the time limit is not a 
     '  berry bush +8 cells east, by the east windmill +has berries',
     'Good to know:',
     // The server wrote this for every CLI it serves; here it reads in this CLI's names.
-    '  Talking with someone keeps loneliness away: town invite <name> asks a person in view to talk; town join <name> joins a conversation already going\\.',
+    '  People in view can be talked with: town invite <name> asks a person in view to talk; town join <name> joins a conversation already going\\.',
     'Next:',
     '  town accept Moss +say yes to Moss\'s invite',
     '  town decline Moss +say no to Moss',

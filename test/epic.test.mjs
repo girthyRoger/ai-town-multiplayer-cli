@@ -113,12 +113,12 @@ test('needs are words, never numbers; you are told what you are doing and why; w
 
   assert.equal(character, [
     'Tess', 'Started: 14 December 2026 (first entered the town)', 'Description: A tester', 'Time in town: 1 min',
-    'Hunger: hungry', 'Company: lonely', 'Doing: waiting until Rosa is free (because: I owe her an apology)', '',
+    'Hunger: hungry', 'Doing: waiting until Rosa is free (because: I owe her an apology)', '',
   ].join('\n'));
   assert.equal(waitArgs.until, 'free');
   assert.equal(waitArgs.name, 'Rosa');
   assert.equal(waitArgs.because, 'I owe her an apology');
-  assert.equal(waitArgs.contract, '0.4.6');
+  assert.equal(waitArgs.contract, '0.4.7');
   assert.match(waited, /^You wait until Rosa is free \(because: I owe her an apology\)\. Anything else you do ends this wait\.\n\[\d\d:\d\d:\d\d\] Woken: /);
   assert.ok(waited.includes('#5 14:00:04  Rosa is free now: you stop waiting.'), `wait until blocks until it is woken\n${waited}`);
   for (const line of [
