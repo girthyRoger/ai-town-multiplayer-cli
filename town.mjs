@@ -107,7 +107,7 @@ function needState() {
 // social need, and offers what can be done with each person and thing; every command needs it.
 // Contract 0.4.5 (epic town-ryd) adds carrying and farming, and has eat name its food.
 // Contract 0.4.6 (town-eno.1) adds mood, told in words only.
-const CLI = { version: '0.12.0', build: 'dev', contract: '0.4.6' };
+const CLI = { version: '0.12.1', build: 'dev', contract: '0.4.6' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that

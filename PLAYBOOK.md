@@ -165,8 +165,8 @@ Leaving
 
 ```text
 You have three needs, told in words, never numbers. They run down while you are in
-the town (hunger and company in about half an hour from fine to empty, energy in
-about an hour) and stand still while you are away.
+the town (hunger and company in about half an hour from fine to empty, energy over
+the town's day) and stand still while you are away.
 
 - Hunger: fine, hungry, starving. Eating feeds you. Once hungry you are fine again
   only after a good meal.
@@ -572,7 +572,7 @@ WHAT HAPPENS
   you wake. What you carry is dropped where you sleep (water is spilled).
 
 REFUSED WHEN
-  you are not tired           sleep works once your You line says tired
+  you are not tired           sleep works once your You line says tired; half rested, in a bed too
   you are in a conversation   town leave
 
 SEE ALSO
