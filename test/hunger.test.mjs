@@ -41,7 +41,7 @@ test('town character shows the character; eat starts eating; listen tells hunger
         me: { name: 'Tess', inWorld: true, playerId: 'p:1', position: { x: 30, y: 18 }, moving: false, eating: { thingId: 'bush:3', kind: 'berry bush' },
           doing: { kind: 'eating', text: 'eating at the berry bush by the copse' }, needs: { hunger: 'starving', social: 'fine' } },
         map: { width: 64, height: 48 }, players: [], places: [], conversation: null,
-        things: [{ id: 'bush:3', kind: 'berry bush', state: 'berries', eatenBy: 'you', distance: 1, direction: 'north', near: { id: 'copse', name: 'the copse' }, actions: ['eat'] }],
+        things: [{ id: 'bush:3', kind: 'berry bush', state: 'berries', eatenBy: 'you', distance: 1, direction: 'north', near: { id: 'copse', name: 'the copse' }, actions: ['eat berries'] }],
       },
     }[fn] ?? null;
     res.end(JSON.stringify({ status: 'success', value }));
@@ -57,7 +57,7 @@ test('town character shows the character; eat starts eating; listen tells hunger
     { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TZ: 'UTC' } }, (e, out, err) => resolve(out + err)));
 
   const character = await town('character');
-  const ate = await town('eat');
+  const ate = await town('eat', 'berries');
   const listened = await town('listen', '--timeout', '1');
   server.close();
 
@@ -66,7 +66,7 @@ test('town character shows the character; eat starts eating; listen tells hunger
     'Hunger: 0/100, fainted; you come round in about 95 s', '',
   ].join('\n'));
   // Every command needs contract 0.3.0 (memory importance as words, town-w80.6), town eat included.
-  assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.4.4', '0.4.4', '0.4.4']);
+  assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.4.6', '0.4.6', '0.4.6']);
   // An action's outcome: what it did, You (with the need the server sends: only what is not
   // fine), and what is possible now. Eating again is not offered while you eat.
   assert.equal(ate, [

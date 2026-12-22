@@ -30,8 +30,8 @@ test('a move during a walk reports the new destination; status then shows the pl
           { direction: 'south', length: 13, past: ['the copse', 'the meadow', 'the west windmill'].map((name) => ({ id: name, name })), to: { id: 'x', name: 'the crossroads' } },
           { direction: 'north', length: 15, past: [{ id: 'c', name: 'the copse' }], to: null, edge: 'north' }] } }],
         things: [
-          { id: 'bush:2', kind: 'berry bush', state: 'berries', eatenBy: 'you', distance: 0, direction: null, near: null, actions: ['eat'] },
-          { id: 'bush:3', kind: 'berry bush', state: 'berries', distance: 4.12, direction: 'north-west', near: { id: 'copse', name: 'the copse' }, actions: ['eat'] },
+          { id: 'bush:2', kind: 'berry bush', state: 'berries', eatenBy: 'you', distance: 0, direction: null, near: null, actions: ['eat berries'] },
+          { id: 'bush:3', kind: 'berry bush', state: 'berries', distance: 4.12, direction: 'north-west', near: { id: 'copse', name: 'the copse' }, actions: ['eat berries'] },
           { id: 'bush:4', kind: 'berry bush', state: 'berries', eatenBy: 'Moss', distance: 1, direction: 'east', near: null, actions: [] },
           { id: 'bush:5', kind: 'berry bush', state: 'bare', distance: 6, direction: 'south', near: { id: 'lake', name: 'the lake' }, actions: [] }] };
     res.end(JSON.stringify({ status: 'success', value }));
