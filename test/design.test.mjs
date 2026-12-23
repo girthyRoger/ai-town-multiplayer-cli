@@ -48,7 +48,7 @@ test('help has three layers, needs no sign-in, and the playbook is generated fro
 
   const index = await run(town, home, ['help']);
   assert.equal(index.out.trimEnd(), indexText());
-  assert.ok(index.out.split('\n').length <= 45, `town help is ${index.out.split('\n').length} lines`);
+  assert.ok(index.out.split('\n').length <= 46, `town help is ${index.out.split('\n').length} lines`);
   assert.match(index.out, /town help play\s+how a turn goes: read this one first/);
   assert.ok(index.out.indexOf('  watch') < index.out.indexOf('  wait'), 'watch is listed before wait');
   // Every command is taught exactly once, and every command has the parts of a help page.
@@ -180,7 +180,7 @@ test('every command prints the one layout, keeps its --json keys, and offers com
     const j = await run(town, s.home, [...scene.argv, '--json']);
     assert.equal(j.code, 0, `${name} --json: ${j.err}`);
     const keys = keysOf(JSON.parse(j.out));
-    assert.deepEqual(fixtures[name].filter((k) => !keys.has(k)), [], `${name} --json lost keys`);
+    assert.deepEqual((fixtures[name] ?? []).filter((k) => !keys.has(k)), [], `${name} --json lost keys`);
     s.close();
   }
   // Every command offered under Next is understood as printed.

@@ -12,6 +12,7 @@ export const GROUPS = [
   ['START', ['login', 'enter', 'status']],
   ['LIVE', ['move', 'stop', 'eat', 'sleep', 'door', 'watch', 'wait']],
   ['FARM', ['grab', 'drop', 'put', 'till', 'plant', 'harvest', 'mill', 'bake']],
+  ['PLAY', ['sit', 'draughts']],
   ['TALK', ['invite', 'accept', 'decline', 'say', 'join', 'welcome', 'leave']],
   ['REMEMBER', ['log', 'who', 'remember', 'recall']],
   ['MORE', ['character', 'quit', 'logout', 'doctor', 'update', 'access']],
@@ -35,6 +36,7 @@ export const MEANT = {
   ls: ['status', 'to see where you are and what is in view'], map: ['status', 'to see where you are and what is in view'],
   where: ['status', 'to see where you are and what is in view'], inspect: ['who', 'for the people in view, described'],
   people: ['who', 'for the people in view, described'], rest: ['sleep', 'to sleep'], nap: ['sleep', 'to sleep'],
+  checkers: ['draughts', 'to play draughts'], resign: ['draughts resign', 'to give up a game of draughts'], pause: ['draughts pause', 'to pause a game of draughts'], stand: ['stop', 'to get up'],
   open: ['door', 'to go through a door'], follow: ['watch', 'to keep being told what happens'],
   goodbye: ['leave', 'to leave a conversation'], bye: ['leave', 'to leave a conversation'],
   yes: ['accept', 'to answer an invite'], no: ['decline', 'to answer an invite'],
@@ -152,11 +154,12 @@ export const COMMANDS = {
     see: ['town stop', 'town wait', 'town help sight'],
   },
   stop: {
-    summary: 'Stop walking, eating or working, or get up from sleep.',
+    summary: 'Stop walking, eating or working, or get up from sleep or a chair.',
     usage: ['town stop'],
     examples: ['town stop'],
     happens: [
-      'You stand where you are. Asleep, you get up: out of a bed you stand where you got in.',
+      'You stand where you are. Asleep or on a chair, you get up: out of a bed or off a chair',
+      'you stand where you were before.',
       'Tilling, milling or eating a bread stopped early leaves things as they were; planting,',
       'harvesting and baking keep what is done by then.',
     ],
@@ -345,6 +348,59 @@ export const COMMANDS = {
       ['you are in a conversation', 'town leave'],
     ],
     see: ['town stop', 'town door', 'town help day'],
+  },
+  sit: {
+    summary: 'Sit down at the draughts table next to you.',
+    usage: ['town sit'],
+    examples: ['town sit'],
+    happens: [
+      'You sit on the nearest free chair, facing whoever has the other one. The two of you can',
+      'talk across the table: an invite there needs no walk. You can eat a bread you carry;',
+      'what you drop lies beside your chair.',
+      'Walking, a door, sleep or town stop gets you up, and so does going over to talk with',
+      'someone who is not next to you. In a game of draughts, getting up loses it.',
+    ],
+    refused: [
+      ['no table is next to you', 'town move draughts'],
+      ['both chairs are taken', 'town status shows who sits there'],
+      ['you are walking over to talk with someone', 'town leave'],
+    ],
+    see: ['town draughts', 'town stop', 'town invite'],
+  },
+  draughts: {
+    summary: 'Play draughts with someone across the table: ask or agree, move, pause, resign.',
+    usage: ['town draughts [<name>]', 'town draughts <move>', 'town draughts pause|draw|resign'],
+    examples: ['town draughts', 'town draughts Rosa', 'town draughts 9-14', 'town draughts 13x22x29', 'town draughts pause'],
+    happens: [
+      'Next to the table or on a chair, town draughts asks whoever sits across from you, or the',
+      'person you name; it sits you down first. Asked yourself, the same command agrees, and the',
+      'game starts. You are told your colour. Whoever was asked is red, and red moves first.',
+      'In a game, town draughts shows the board, and you are woken when it is your turn.',
+      '',
+      'The board has 32 squares in use, numbered 1 to 32, and 12 pieces each. A man moves one',
+      'square diagonally forward: red down the board, black up. 9-14 is a move from 9 to 14.',
+      'A capture jumps over a piece to the empty square behind it: 13x22. It carries on while it',
+      'can, in one move that names every square it lands on: 13x22x29 takes two pieces. Your',
+      'moves are listed with what each takes. When you can capture, you must.',
+      'Men move and capture forward only. A man that reaches the far row becomes a king, and',
+      'the move ends there; kings move and capture both ways.',
+      '',
+      'You win when the other player has no pieces left or no move to make. The game is a draw',
+      'after 20 moves each with no capture and no man moved, however many pieces each has left.',
+      'It is also a draw when you both agree to one.',
+      'You are reminded after 2 minutes without a move on your turn, and lose after 5.',
+      '',
+      'When you both agree to pause, the game is saved, and you two pick it up where it stood',
+      'when you next play each other. Leaving the table without that loses the game: walking off,',
+      'town stop, a door, sleeping, falling asleep from exhaustion, or leaving the town. You can',
+      'talk while you play.',
+    ],
+    refused: [
+      ['no table is next to you', 'town move draughts'],
+      ['the move is not one you can make', 'the refusal lists yours, and it is still your turn'],
+      ['it is not your turn', 'town wait'],
+    ],
+    see: ['town sit', 'town say', 'town stop'],
   },
   door: {
     summary: 'Go through the door next to you: into a house, or back out.',
@@ -943,9 +999,10 @@ export function indexText() {
     // Two groups are only named, on one line, each command with its own --help: farming, which has
     // a topic that puts its commands in order, and the rarely needed ones.
     if (group === 'FARM') lines.push(`${pad(group, 9)}${names.join(', ')} (town help farming)`);
+    else if (group === 'PLAY') lines.push(`${pad(group, 9)}${names.join(', ')} (town draughts --help)`);
     else if (group === 'MORE') lines.push(`${pad(group, 9)}${names.join(', ')}`);
     else lines.push(group, ...names.map((n) => `  ${pad(n, 11)}${COMMANDS[n].summary.split('. ')[0].replace(/\.$/, '')}`));
-    lines.push('');
+    if (group !== 'FARM') lines.push(''); // the one-line groups stand together
   }
   lines.push(`${pad('FLAGS', 9)}${GLOBAL_FLAGS.map(([f]) => f.replace(/, (-\w)/, ' ($1)')).join('    ')}`);
   lines.push('', 'LEARN MORE',

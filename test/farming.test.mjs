@@ -252,7 +252,7 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves these events out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.7');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.8');
 });
 
 test('going to sleep and leaving the town say what was dropped or spilled', async () => {
@@ -282,6 +282,9 @@ test('a town without farming says so in one line for each farming command, and n
       assert.equal(r.err, "error: This town has no farming yet.\nhint: town --version    this CLI's version and the server's\n");
     }
   }
+  // One that has farming, but is older than this CLI: a mismatch, as for every command.
+  const behind = await once({ before: view(), calls: { till: { refuse: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: ['0.4.7', '0.3.0'] } } } }, ['till']);
+  assert.deepEqual([behind.code, /it serves 0\.4\.7, 0\.3\.0/.test(behind.err)], [3, true]);
   // Eating is older than farming: there the server is what needs updating, as for every command.
   assert.equal((await once({ before: view(), calls: { eat: { refuse: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: ['0.4.4'] } } } }, ['eat', 'berries'])).code, 3);
 });

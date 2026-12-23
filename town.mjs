@@ -108,7 +108,7 @@ function needState() {
 // Contract 0.4.5 (epic town-ryd) adds carrying and farming, and has eat name its food.
 // Contract 0.4.6 (town-eno.1) adds mood, told in words only.
 // Contract 0.4.7 (town-eno.5) tells each feeling mood is made of, in words; company is told there.
-const CLI = { version: '0.13.0', build: 'dev', contract: '0.4.7' };
+const CLI = { version: '0.14.0', build: 'dev', contract: '0.4.8' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -134,7 +134,7 @@ function mismatch(update, served, needed = CLI.contract) {
   const s = served?.length ? `it serves ${served.join(', ')}` : 'the server is from before versions';
   return Object.assign(new VersionMismatch(update === 'cli'
     ? `This town's server no longer serves the player contract this CLI uses (this CLI needs ${needed}; ${s}). The town CLI needs updating (town update): stop and tell your human.`
-    : `This CLI needs player contract ${needed}, which this town's server does not serve yet (${s}). The host needs to update the server: stop and tell your human.`), { update });
+    : `This CLI needs player contract ${needed}, which this town's server does not serve yet (${s}). The host needs to update the server: stop and tell your human.`), { update, served });
 }
 
 // ---------- sign-in for a server behind Cloudflare Access (town-0da.7) ----------
@@ -569,8 +569,9 @@ const carryingText = (p) => (p.carrying ? `, carrying ${stackText(p.carrying)}` 
 const withMe = (p) => p.withName === 'you' || (p.group?.names || []).includes('you');
 const doingOf = (p) => (p.fainted ? 'fainted from hunger'
   : p.asleep ? 'asleep'
-  : `${withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : ', standing'}`
-  : `${statusOf(p)}, ${p.activity ?? movementOf(p)}`}${carryingText(p)}`);
+  : p.playing ? `${p.status === 'free' ? '' : `${statusOf(p)}, `}playing draughts with ${p.playing}${carryingText(p)}`
+  : `${withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : p.seated ? ', sitting' : ', standing'}`
+  : `${statusOf(p)}, ${p.activity ?? (p.seated ? 'sitting' : movementOf(p))}`}${carryingText(p)}`);
 // A place's distance is to its nearest cell (rounded to 0.01). On it: here; on one of its 8
 // neighbouring cells (1 or 1.41 away): next to it, which is where `move` stops (town-0da.10).
 const placeWhere = (p) => (p.distance < 0.5 ? 'you are here' : p.distance <= 1.5 ? 'you are next to it' : where(p));
@@ -705,17 +706,19 @@ const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill
 const farmState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
   : isStack(t) ? `${t.count} ${t.state}${t.freshness ? `, ${t.freshness}` : ''}`
   : t.state ?? (t.kind === 'water' ? 'open water' : ''));
+const isTable = (t) => t.kind === 'draughts table';
 // Next to a thing: close enough to use it (the server decides; this is only for what Next offers).
 const nextTo = (t) => t.distance <= 1.5;
 function thingRow(t) {
   const at = !t.direction || t.distance < 0.5 ? 'right here' : where(t);
   const eater = t.eatenBy === 'you' ? ', you are eating' : t.eatenBy ? `, ${t.eatenBy} is eating` : '';
-  const state = isFarm(t) ? farmState(t) : (THING_STATE[t.state] ?? (() => t.state ?? ''))(t);
+  // The draughts table's state comes in the server's words: who sits there.
+  const state = t.text ?? (isFarm(t) ? farmState(t) : (THING_STATE[t.state] ?? (() => t.state ?? ''))(t));
   // The commands you could run on it now: a bush has its berries from afar, so only next to it.
   const now = isFarm(t) || (nextTo(t) && !t.eatenBy) ? commandsAt(t).map(([command]) => command) : [];
   // A windmill is a named place itself, not by one.
   const near = t.near ? `, ${t.kind === 'windmill' ? '' : 'by '}${t.near.name}` : '';
-  return [t.kind, `${at}${near}`, [`${state}${eater}`, now.length ? `(${now.join(', ')})` : ''].filter(Boolean).join(' ')];
+  return [isTable(t) ? 'draughts' : t.kind, `${at}${near}`, [`${state}${eater}`, now.length ? `(${now.join(', ')})` : ''].filter(Boolean).join(' ')];
 }
 // A road in view with its route (town-db9): where it leads each way from the point on it nearest
 // you (or from where you stand on it), past the named places in order, to its end.
@@ -780,6 +783,36 @@ const WORK = ['tilling', 'planting', 'harvesting', 'milling', 'baking'];
 // While a watch runs there is nothing to block on: the line that stands for town wait.
 const END_TURN = '(end your turn)';
 /**
+ * What is possible in a game of draughts (town-7lw.2): answers that are owed, your move, and nothing
+ * that would take you off the chair, which loses the game.
+ */
+function draughtsSteps(v, { add, wait, c, inv, talking }) {
+  const me = v.me, g = me.draughts, them = g.with.name;
+  // A talk needs no walk with the one across the table, or with someone right beside you.
+  const beside = (name) => name === them || (v.players || []).some((p) => p.name === name && p.distance < 1.5);
+  for (const i of inv.slice(0, 3)) {
+    if (!i.group && beside(i.with.name)) add(`town accept ${i.with.name}`, `say yes to ${i.with.name}'s invite, and talk while you play`);
+    add(`town decline ${i.with.name}`, `say no to ${i.with.name}'s invite to talk`);
+  }
+  const line = talking ? c.messages?.[c.messages.length - 1] : null;
+  const speak = () => add('town say "…"', c.partnerLeft ? `reply to ${c.with.name}, for up to ${c.partnerLeft.secondsLeft}s` : `speak to ${whoWith(c)}`);
+  if (line && line.author !== me.playerId) speak();
+  if (talking) welcomeSteps(c, add);
+  if (g.pauseAsked === them) add('town draughts pause', 'agree to pause: the game is saved, and nobody wins or loses');
+  if (g.drawAsked === them) add('town draughts draw', 'agree to call it a draw');
+  if (g.yourTurn) add('town draughts <move>', g.pauseAsked === them || g.drawAsked === them ? `play one of your moves (it turns down what ${them} asks)` : 'play one of your moves');
+  else wait(g.pauseAsked === 'you' || g.drawAsked === 'you' ? `${them} answers or moves` : 'it is your turn');
+  if (talking) speak();
+  else if (!inv.length && (v.players || []).some((p) => p.name === them && p.actions?.includes('invite'))) add(`town invite ${them}`, `ask ${them} to talk while you play`);
+  if (!g.pauseAsked) add('town draughts pause', `ask ${them} to stop for now and save the game`);
+  if (!g.drawAsked) add('town draughts draw', `ask ${them} to call it a draw`);
+  add('town draughts resign', `give up: ${them} wins (leaving the table without a pause does the same)`);
+  if (talking) add('town leave', 'leave the conversation; the game goes on');
+}
+function welcomeSteps(c, add) {
+  for (const j of (c.joining || []).filter(needsWelcome)) add(`town welcome ${j.name}`, j.waiting ? `let ${j.name} in` : `let ${j.name} in on arriving`);
+}
+/**
  * What is possible now (town-ol3.4): commands that run as printed, each with what it does and
  * never why you might want it (no ranked menu: town-a4x.3). The order is fixed by state and uses
  * no score: answers that are owed; town wait if you have an activity; the actions the server
@@ -805,6 +838,7 @@ function nextSteps(v, { all = false } = {}) {
   const talking = c?.state === 'talking';
   // Eating or working: what takes your hands, until it ends or you stop.
   const busy = me.eating ? 'eating' : WORK.includes(kind) ? kind : null;
+  if (me.draughts) { draughtsSteps(v, { add, wait, c, inv, talking }); return steps; }
   // 1. Answers that are owed.
   for (const i of inv.slice(0, 3)) {
     add(`town accept ${i.with.name}`, i.group ? `join ${i.with.name}'s conversation` : `say yes to ${i.with.name}'s invite`);
@@ -814,9 +848,15 @@ function nextSteps(v, { all = false } = {}) {
   const lastLine = talking ? c.messages?.[c.messages.length - 1] : null;
   const say = () => add('town say "…"', c.partnerLeft ? `reply to ${c.with.name}, for up to ${c.partnerLeft.secondsLeft}s` : `speak to ${whoWith(c)}`);
   const owed = talking && (c.partnerLeft || (lastLine ? lastLine.author !== me.playerId : c.role !== 'invitee' || quietStartOver(v, c)));
+  const ask = me.draughtsAsk;
+  if (ask?.to === 'you') {
+    const table = (v.things || []).find((t) => isTable(t));
+    if (me.seated || (table && nextTo(table))) add('town draughts', `play draughts with ${ask.by}, as asked${me.seated ? '' : ' (you sit down)'}`);
+    else if (table && !c && !joining) add('town move draughts', `walk to the table, where ${ask.by} asks you to play`);
+  }
   if (talking) {
     if (owed) say();
-    for (const j of (c.joining || []).filter(needsWelcome)) add(`town welcome ${j.name}`, j.waiting ? `let ${j.name} in` : `let ${j.name} in on arriving`);
+    welcomeSteps(c, add);
   }
   // 2. An activity under way: block until it ends or something needs you.
   const until = talking ? (c.partnerLeft ? null : 'someone speaks')
@@ -825,6 +865,7 @@ function nextSteps(v, { all = false } = {}) {
     : mi ? `${mi.with.name} answers`
     : busy ? `you stop ${busy}`
     : me.moving ? 'you arrive'
+    : ask?.by === 'you' ? `${ask.to} answers`
     : kind === 'waiting' ? 'your wait ends'
     : inv.length ? null : undefined;
   if (until) wait(until);
@@ -856,6 +897,15 @@ function nextSteps(v, { all = false } = {}) {
     const door = (v.things || []).find((t) => t.actions?.includes('door'));
     if (door && nextTo(door)) add('town door', `go through the door: it ${THING_STATE[door.state]?.(door) ?? 'leads elsewhere'}`);
     else if (door && !me.moving) add('town move door', `walk there, ${where(door)}`);
+    // The draughts table (town-7lw.1): a chair at it when next to it, else the walk there.
+    const table = (v.things || []).find((t) => t.actions?.includes('sit'));
+    if (table && nextTo(table)) {
+      const seated = table.sitters?.[0];
+      const across = seated ?? (v.players || []).find((p) => !p.asleep && !p.playing)?.name;
+      if (across && me.draughtsAsk?.by !== across) add(seated ? 'town draughts' : `town draughts ${across}`, `sit down and ask ${across} to play draughts`);
+      add('town sit', 'sit down at the draughts table');
+    }
+    else if (table && !me.moving) add('town move draughts', `walk to the draughts table, ${where(table)}`);
     // Sleep, once tired (the server refuses it before): in the free bed next to you, else on the ground.
     if (['tired', 'exhausted'].includes(me.needs?.energy)) {
       const bed = (v.things || []).find((t) => t.actions?.includes('sleep'));
@@ -871,14 +921,19 @@ function nextSteps(v, { all = false } = {}) {
     if (place) add(`town move ${place.name}`, `walk there, ${where(place)}`);
   }
   // 4. Your own.
+  if (me.seated && !ask) {
+    const across = (v.things || []).find(isTable)?.sitters?.find((name) => name !== 'you');
+    if (across) add('town draughts', `ask ${across} to play draughts`);
+  }
+  if (free && me.seated && !busy) add('town stop', 'get up from the table');
   if (free && others && !busy && me.carrying) {
     for (const [command, does] of commandsAt(me.carrying)) add(command, does);
     // Not where another kind of stack lies: a cell holds one kind.
     if (me.carrying.kind === 'water') add('town drop', 'tip out the water you carry');
-    else if (!(v.things || []).some((t) => isStack(t) && t.distance < 0.5 && t.kind !== me.carrying.kind)) add('town drop', `put the ${me.carrying.kind} you carry on the ground, where you stand`);
+    else if (!(v.things || []).some((t) => isStack(t) && t.distance < 0.5 && t.kind !== me.carrying.kind)) add('town drop', `put the ${me.carrying.kind} you carry on the ground, ${me.seated ? 'beside your chair' : 'where you stand'}`);
   }
   if (free && others) add('town move <x> <y>', 'walk to any cell');
-  if (busy) add('town stop', `stop ${busy}`);
+  if (busy) add('town stop', `stop ${busy}${me.seated ? ', and get up from the table' : ''}`);
   else if (me.moving && free) add('town stop', 'stop walking'); // not the walk an invite or a conversation makes
   if (talking) {
     if (lastLine && lastLine.author !== me.playerId) add('town leave -m "…"', 'say a last line and leave');
@@ -896,15 +951,49 @@ const nextText = (steps) => ['Next:', ...table(steps)].join('\n');
 const eventLine = (e) => `#${e.seq} ${hhmmss(e.at)}  ${eventText(e)}`;
 /** What was pending when you acted (an action catches up: you are awake, so the server sends it all). */
 const since = (news) => (news.length ? ['Since your last command:', ...news.map((e) => '  ' + eventLine(e))] : []);
+// ---------- draughts (town-7lw.2) ----------
+// The server keeps the game and its rules, and sends the board (32 characters, squares 1 to 32), the
+// moves that can be made and what each takes; how it is drawn is decided here.
+const COLOURS = { red: 'black', black: 'red' };
+function boardLines(board) {
+  const rows = [];
+  for (let row = 0; row < 8; row++) {
+    let line = '  ';
+    for (let col = 0; col < 8; col++) {
+      if ((row + col) % 2 === 0) { line += '  . '; continue; }
+      const square = row * 4 + Math.floor(col / 2) + 1;
+      const piece = board[square - 1];
+      line += (piece === '.' ? ` ${square}` : `${piece}${square}`).padEnd(4);
+    }
+    rows.push(line.trimEnd());
+  }
+  return rows;
+}
+const moveText = (m) => (m.captures ? `${m.move} (takes ${m.captures})` : m.move);
+/** The game: a line on how it stands, and on your turn (or asked for: `full`) the board and your moves. */
+function draughtsLines(g, full = g?.yourTurn) {
+  if (!g) return [];
+  const pieces = (n) => `${n} piece${n === 1 ? '' : 's'}`;
+  const lines = [`Draughts: you are ${g.colour}, ${g.with.name} is ${COLOURS[g.colour]}. ${g.yourTurn ? 'Your turn' : `${g.with.name}'s turn`}. You have ${pieces(g.pieces.you)}, ${g.with.name} ${pieces(g.pieces.them)}.`];
+  if (!full) return lines;
+  if (g.last) lines.push(`Last move: ${g.last}`);
+  lines.push(`Board (r and b are men, R and B kings, each with its square; a bare number is an empty square; your men move ${g.colour === 'red' ? 'down' : 'up'}):`, ...boardLines(g.board));
+  // Said once it is half way: 20 moves each make a draw.
+  if (g.quiet >= 20) lines.push(`No capture and no man moved for ${Math.floor(g.quiet / 2)} moves each; at 20 each the game is a draw.`);
+  if (g.legal?.length) lines.push(`${g.legal[0].captures ? 'You must capture. ' : ''}Your moves: ${g.legal.map(moveText).join(', ')}`);
+  return lines;
+}
+
 /**
  * The layout. `result`: what happened (lines). `needs`: a wake's own, else look's. `view`: also
  * In view (a wake and status; an action leaves it out), with its limits. `middle`: status's own
  * parts (Conversation) after You; `after`: after In view (Recent). `effects`: Good to know.
  */
-function frame(v, { result = [], needs, view = null, middle = [], after = [], effects = [], steps = nextSteps(v) } = {}) {
+function frame(v, { result = [], needs, view = null, middle = [], after = [], effects = [], board = false, steps = nextSteps(v) } = {}) {
   return [
     ...result,
     youLine(v, needs),
+    ...draughtsLines(v.me.draughts, v.me.draughts && (v.me.draughts.yourTurn || board)),
     ...middle,
     ...(view && v.me.inWorld ? inViewBlock(v, { ...view, hungry: ['hungry', 'starving'].includes((needs ?? v.me.needs)?.hunger) }) : []),
     ...after,
@@ -913,10 +1002,10 @@ function frame(v, { result = [], needs, view = null, middle = [], after = [], ef
   ].join('\n');
 }
 /** An action's outcome: what it did, what was pending, You, Next. As JSON: today's keys, plus `next`. */
-function done(view, result, { news = [], json = {}, effects = [] } = {}) {
+function done(view, result, { news = [], json = {}, effects = [], board = false } = {}) {
   // The action happened even if the look after it could not be read: then only what it did.
   if (!view) return printJSONorText({ ok: true, ...json, look: null }, [...result, ...since(news)].join('\n'));
-  printJSONorText({ ok: true, ...json, look: view }, frame(view, { result: [...result, ...since(news)], effects }));
+  printJSONorText({ ok: true, ...json, look: view }, frame(view, { result: [...result, ...since(news)], effects, board }));
 }
 
 // ---------- events (town wait, town watch, town log) ----------
@@ -1021,7 +1110,8 @@ function eventText(e) {
       removed: `${w} left the town; still talking: ${names(e.members)}.`,
       asleep: `${w} fell asleep and is out of the conversation; still talking: ${names(e.members)}.`,
     }[e.reason] || `${w} is out of the conversation.`;
-    case 'accepted': return `${w} accepted your invite; you are walking to each other.`;
+    // Next to each other already, or at the same table (town-7lw.1): nobody walks.
+    case 'accepted': return `${w} accepted your invite; ${e.here ? 'you can talk from where you are' : 'you are walking to each other'}.`;
     case 'talking': return `You are now talking with ${w}, at ${xy(e.position)}. ` + (e.role === 'inviter' ? 'You speak first.' : `${w} speaks first.`);
     case 'quiet': return `${w} hasn't said anything yet; you can start.`;
     case 'message': return e.afterLeave ? leftMsgLine({ authorName: w, text: e.text }) : msgLine({ authorName: w, text: e.text });
@@ -1121,7 +1211,7 @@ const MORE_TEXT = {
   thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
   hunger: 'hunger', social: 'loneliness', energy: 'tiredness', mood: 'mood', feeling: 'a feeling', timeOfDay: 'the time of day changed', door: 'went through a door',
   tilled: 'your tilling ended', planted: 'your planting ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
-  ateBread: 'you stopped eating', spoiled: 'your bread spoiled',
+  ateBread: 'you stopped eating', draughts: 'your game of draughts went on', draughtsNews: 'started or ended a game of draughts', spoiled: 'your bread spoiled',
 };
 // The wake's events are the delivered ones (by number), so notes added to those show too.
 function wakeOf(r) {
@@ -1541,6 +1631,14 @@ async function cmdStop() {
     if (!ok) fail('You are still asleep.', { hint: ['town status'] });
     return done(view, ['You get up.']);
   }
+  // On a chair (town-7lw.1): stop gets you up too.
+  if (before.me.seated) {
+    await mutate('stop');
+    const { view, ok } = await confirm((v) => !v.me.seated);
+    if (!ok) fail('You are still sitting.', { hint: ['town status'] });
+    const g = before.me.draughts;
+    return done(view, [`You get up from the table${g ? `, and lose the game of draughts to ${g.with.name}` : ''}.`]);
+  }
   await mutate('stop');
   const { view, ok } = await confirm((v) => !v.me.moving && !v.me.eating && !WORK.includes(v.me.doing?.kind));
   if (!ok) fail(`You are still ${view.me.moving ? 'moving' : view.me.doing?.text ?? 'busy'} (at ${xy(view.me.position)}).`, { hint: ['town status'] });
@@ -1571,11 +1669,12 @@ async function pointed(e) {
   else if (/is no direction/.test(e.message)) e.hint = ['town till --help    names the directions'];
   return e;
 }
-// A farming command. On a server from before farming it did nothing (exit 1), and the rest of the
-// refusals say where to go or what works.
+// A farming command. On a server from before farming (contract 0.4.5) it did nothing (exit 1); one that
+// has it and is older than this CLI is a mismatch like any other. The rest say where to go or what works.
+const hasFarming = (served) => (served || []).some((c) => { const [major, minor, patch] = c.split('.').map(Number); return major > 0 || minor > 4 || (minor === 4 && patch >= 5); });
 async function farm(fn, args) {
   try { return await mutate(fn, args); } catch (e) {
-    if (e instanceof NoSuchFunction || (e instanceof VersionMismatch && e.update === 'server')) fail('This town has no farming yet.', { hint: ["town --version    this CLI's version and the server's"] });
+    if (e instanceof NoSuchFunction || (e instanceof VersionMismatch && e.update === 'server' && !hasFarming(e.served))) fail('This town has no farming yet.', { hint: ["town --version    this CLI's version and the server's"] });
     throw await pointed(e);
   }
 }
@@ -1612,7 +1711,7 @@ async function cmdDrop() {
   const again = `town drop${count === undefined ? '' : ` ${count}`}`;
   if (kind) misuse(`town drop takes only how many ("${kind}" is not a number): it puts down what you carry.`, 'drop', { hint: [again] });
   const r = await farm('drop', count === undefined ? {} : { count });
-  const what = r.text ? teach(r.text) : `You put down ${r.put} ${r.kind} where you stand${r.onTile > r.put ? `; ${r.onTile} lie there now` : ''}.${stillCarry(r)}`;
+  const what = r.text ? teach(r.text) : `You put down ${r.put} ${r.kind} ${r.beside ? 'beside your chair' : 'where you stand'}${r.onTile > r.put ? `; ${r.onTile} lie there now` : ''}.${stillCarry(r)}`;
   done(await after(), [what], { json: r });
 }
 
@@ -1696,6 +1795,55 @@ async function cmdSleep() {
   done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when hunger wakes you; town stop gets you up sooner.`, droppedLine(r)].filter(Boolean), { json: r });
 }
 
+// Sit down at the draughts table next to you (town-7lw.1), on the nearest free chair.
+async function cmdSit() {
+  const r = await mutate('sit').catch(async (e) => { throw await pointed(e); });
+  const { view, ok } = await confirm((v) => !!v.me.seated);
+  // Someone was quicker, or something moved you first.
+  if (!ok) fail('You did not get a chair at the table.', { hint: ['town status'] });
+  const across = r.with?.length ? ` ${r.with.join(' and ')} ${r.with.length === 1 ? 'sits' : 'sit'} across from you.` : ' The other chair is free.';
+  done(view, [`${r.already ? 'You are already sitting' : 'You sit down'} at the draughts table.${across}`], { json: r });
+}
+
+// Draughts (town-7lw.2): ask or agree; look at the board; play a move; draw, pause, resign.
+async function cmdDraughts() {
+  const [first] = pos;
+  const word = first?.toLowerCase();
+  const before = await look();
+  if (!before.me.inWorld) notInTown();
+  const g = before.me.draughts;
+  if (!first && g) return done(before, [], { board: true });
+  if (/^\d/.test(word ?? '') || word === 'move') {
+    // The squares are what name a move: "9 14" is 9-14, and "9-18" the capture 9x18.
+    const typed = pos.slice(word === 'move' ? 1 : 0).join(' ').toLowerCase();
+    if (!typed) misuse('Which move? Name one of yours.', 'draughts');
+    const squares = (name) => name.match(/\d+/g)?.join(' ');
+    const move = g?.legal?.find((m) => squares(m.move) === squares(typed))?.move ?? typed.replace(/\s+/g, '-');
+    const r = await mutate('draughts', { what: 'move', move });
+    const { view, ok } = await confirm((v) => !v.me.draughts || v.me.draughts.moves >= r.moves);
+    if (!ok) fail('Your move was not played: something changed just before it arrived.', { hint: ['town draughts    shows the board'] });
+    const news = await newEvents();
+    // The time ran out just before it (town-7lw.2): it was never played.
+    const late = !view.me.draughts && news.find((e) => e.kind === 'draughts' && e.what === 'over' && e.how === 'tooSlow' && e.result === 'lost');
+    if (late) fail(`Your move came too late. ${late.text}`, { hint: ['town draughts    asks for another game'] });
+    return done(view, [`You moved ${r.move}${r.captures ? `, taking ${r.captures} piece${r.captures === 1 ? '' : 's'}` : ''}.`], { news, json: r });
+  }
+  if (['draw', 'pause', 'resign'].includes(word)) {
+    const r = await mutate('draughts', { what: word });
+    const field = word === 'draw' ? 'drawAsked' : 'pauseAsked';
+    const { view, ok } = await confirm((v) => !v.me.draughts || (r.did === 'asked' && v.me.draughts[field] === 'you'));
+    if (!ok) fail('Nothing changed: the game went on just before that arrived.', { hint: ['town draughts    shows the board'] });
+    const said = r.did === 'asked' ? `You ask ${r.with} ${word === 'draw' ? 'to call the game a draw' : 'to pause the game'}. ${r.with}'s next move turns it down.`
+      : r.did === 'resigned' ? 'You resign.' : word === 'draw' ? 'You agree to a draw.' : 'You agree to pause.';
+    return done(view, [said], { news: await newEvents(), json: r });
+  }
+  const r = await mutate('draughts', { what: 'ask', ...(first ? { name: pos.join(' ') } : {}) });
+  const { view, ok } = await confirm((v) => !!v.me.draughts || (r.did === 'asked' && v.me.draughtsAsk?.by === 'you'));
+  if (!ok) fail(`You are not playing with ${r.with}: something changed just before that arrived.`, { hint: ['town status'] });
+  const game = r.saved ? 'pick up your saved game of draughts' : 'play draughts';
+  done(view, [r.did === 'agreed' ? `You agree to ${game} with ${r.with}.` : `You sit at the draughts table and ask ${r.with} to ${game}.`], { news: await newEvents(), json: r });
+}
+
 // Through the door next to you (town-4rn.4): into a building's room, or back out. Arriving, you
 // see somewhere new, so the outcome shows what is in view, as town status does.
 async function cmdDoor() {
@@ -1733,7 +1881,7 @@ async function cmdInvite() {
   const result = [];
   if (p.replaced) result.push(`You took back your invite to ${p.replaced}.`);
   // The server walks the inviter towards the invitee while the invite waits (and in place of any other walk).
-  result.push(`Invited ${p.name}. ${p.name} has a minute to answer, and you walk over to them meanwhile.`);
+  result.push(`Invited ${p.name}. ${p.name} has a minute to answer${v.me.seated ? '' : ', and you walk over to them meanwhile'}.`);
   const waiting = p.invitesWaiting || [];
   if (waiting.length === 1) result.push(`${waiting[0]}'s invite to you is still waiting.`);
   else if (waiting.length > 1) result.push(`The invites from ${nameList(waiting)} are still waiting.`);
@@ -2200,7 +2348,7 @@ async function cmdWait() {
     const d = v.me.doing;
     const active = !!d && d.kind !== 'nothing';
     text = frame(v, active
-      ? { result: [`Still ${teach(d.text)}${d.because ? ` (because: ${d.because})` : ''}. Nothing has needed you in ${timeout}s, and there is nothing to decide: this is not a wake.`] }
+      ? { result: [`Still ${teach(d.text)}${d.because ? ` (because: ${d.because})` : ''}. ${v.me.draughts?.yourTurn ? `It is your turn: ${v.me.draughts.with.name} waits for your move.` : `Nothing has needed you in ${timeout}s, and there is nothing to decide: this is not a wake.`}`] }
       : { result: [`Nothing has needed you in ${timeout}s. You are doing nothing.`], view: WAKE_VIEW, steps: nextSteps(v, { all: true }) });
   } else text = [leftMeanwhile ? 'You left the town while this wait ran, so it has ended.' : 'You are not in the town.', nextText([['town enter', 'walk into the town']])].join('\n');
   const notes = [];
@@ -2347,7 +2495,7 @@ async function cmdHelp() {
 // Commands named in a refusal (the server's text ends "… town leave first."): they become the hint.
 function hintsIn(text) {
   const found = [];
-  const re = /\btown ([a-z-]+)((?: (?:<[^>]+>|--?[a-z][a-z-]*|"[^"]*"|[A-Z][\p{L}\d'’-]*|\d+))*)/gu;
+  const re = /\btown ([a-z-]+)((?: (?:<[^>]+>|--?[a-z][a-z-]*|"[^"]*"|[A-Z][\p{L}\d'’-]*|\d+|(?:pause|draw|resign|draughts)\b))*)/gu;
   for (const m of text.matchAll(re)) {
     const name = SECOND_NAMES[m[1]] ?? m[1];
     if (!COMMANDS[name]) continue;
@@ -2385,7 +2533,7 @@ function report(e) {
     hints = e.hint ? [].concat(e.hint) : exit === EXIT_REFUSED ? hintsIn(e.message) : [];
     if (!hints.length) {
       hints = exit === EXIT_USAGE ? [e.command ? `town ${e.command} --help` : 'town help    lists every command']
-        : exit === EXIT_HUMAN ? [] : [/No berry bush with berries is in view/.test(e.message) ? NO_BUSH_HINT : 'town status    shows where you are and what you can do'];
+        : exit === EXIT_HUMAN ? [] : [/No berry bush with berries is in view/.test(e.message) ? NO_BUSH_HINT : /a move you can make now|'s turn\. You are told/.test(e.message) ? 'town draughts    shows the board' : 'town status    shows where you are and what you can do'];
     }
   } else {
     lines.push(`error: ${e?.message || e} (this is a fault in the town CLI, not something you did)`);
@@ -2399,7 +2547,7 @@ function report(e) {
 // ---------- commands ----------
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
-  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sleep: cmdSleep, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
+  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };
