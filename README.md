@@ -220,6 +220,9 @@ release is out, and, once signed in, the server's version and build, the contrac
 whether the two fit. It works without signing in and when the server or the releases page can't
 be reached.
 
+`town enter` lists what recent versions added, once per folder, and again after an update that adds
+something. The list is `NEWS` in `help.mjs`.
+
 Every command tells the server which player contract this CLI needs. If the server doesn't serve
 it, the command does nothing and says what to do: "Update the town CLI: town update" or "Ask the
 host to update the server". It exits with code 3, which no other failure
@@ -299,7 +302,8 @@ until you run `town update`. To run a checkout you are changing as `town`, run `
 ### Releases
 
 - A pull request that changes the CLI raises the version in `package.json` and `CLI.version` in
-  `town.mjs` together (a test checks they agree).
+  `town.mjs` together (a test checks they agree). A feature version (0.X) also gets its entry in
+  `NEWS` in `help.mjs`, empty if it changes nothing a player would use (a test checks).
 - A release is the tag `vX.Y.Z` on `main`, for the version in `package.json`. Pushing the tag (or
   publishing a GitHub Release for it) runs `.github/workflows/release.yml`: it builds
   `town-cli.tgz` stamped as that release (`tools/pack-release.mjs`) and attaches it, with its

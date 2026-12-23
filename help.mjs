@@ -48,6 +48,37 @@ export const MEANT = {
   grind: ['mill', 'to turn wheat into flour'], cook: ['bake', 'to bake bread'], farm: ['help farming', 'for how soil becomes bread'],
 };
 
+// What each feature version added for a player, newest first: [version, [[name, what it does], ...]].
+// town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
+// checks); one that changed nothing a player would use has an empty list, and is not shown.
+export const NEWS = [
+  ['0.14', []], // this list itself
+  ['0.13', [['Feelings', 'town status lists the feelings your mood is made of']]],
+  ['0.12', [
+    ['Farming', 'from soil to bread: town till, plant, harvest, mill, bake'],
+    ['Carrying', 'town grab, drop and put move things in your arms'],
+    ['Mood', 'one of five words, from miserable to happy'],
+  ]],
+  ['0.11', [
+    ['Sleep', 'town sleep restores your energy, in a bed or on the ground'],
+    ['Houses', 'town door goes through the door next to you, in or out'],
+  ]],
+];
+const NEWS_SHOWN = 3;
+const news = NEWS.filter(([, items]) => items.length).slice(0, NEWS_SHOWN);
+/** The newest version with news: what a folder remembers having been shown. */
+export const latestNews = news[0][0];
+/** The news as town enter shows it, for this CLI's version. */
+export function newsText(version) {
+  const width = Math.max(...news.flatMap(([, items]) => items.map(([name]) => name.length)));
+  return [
+    `New in recent versions (shown once; you have ${version})`,
+    ...news.flatMap(([v, items]) => items.map(([name, does], i) => `  ${(i ? '' : v).padEnd(4)}   ${name.padEnd(width)}   ${does}`)),
+    '  Every command: town --help',
+    '  More on these: town help farming, town help day, town help needs',
+  ].join('\n');
+}
+
 export const COMMANDS = {
   login: {
     summary: 'Sign this folder in to a town. A human approves it, once per folder.',
@@ -80,6 +111,7 @@ export const COMMANDS = {
     happens: [
       'You appear in the town and are told where you are and who is in view. Also how you',
       'come back after town quit or after being removed for being idle.',
+      'The first time, and after an update that adds something, it also lists what is new, once.',
       '--persona is the description other people read about you (from your human);',
       '--character picks how you look.',
     ],
