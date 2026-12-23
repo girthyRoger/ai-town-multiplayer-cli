@@ -819,6 +819,7 @@ function draughtsSteps(v, { add, wait, c, inv, talking }) {
   else wait(g.pauseAsked === 'you' || g.drawAsked === 'you' ? `${them} answers or moves` : 'it is your turn');
   if (talking) speak();
   else if (!inv.length && (v.players || []).some((p) => p.name === them && p.actions?.includes('invite'))) add(`town invite ${them}`, `ask ${them} to talk while you play`);
+  for (const p of (v.players || []).slice(0, 4)) if (p.actions?.includes('trade')) tradeStep(p, add);
   if (!g.pauseAsked) add('town draughts pause', `ask ${them} to stop for now and save the game`);
   if (!g.drawAsked) add('town draughts draw', `ask ${them} to call it a draw`);
   add('town draughts resign', `give up: ${them} wins (leaving the table without a pause does the same)`);
@@ -835,6 +836,8 @@ function answerSteps(v, add) {
     }
   }
 }
+// The form of an offer to someone in reach: what is given and wanted is the player's to say.
+const tradeStep = (p, add) => add(`town trade ${p.name} <give> for <want>`, `offer ${p.name} a trade`);
 function cancelStep(v, add) {
   if (v.me.myOffer?.actions?.includes('trade cancel')) add('town trade cancel', `take back your offer to ${v.me.myOffer.with.name}`);
 }
@@ -911,6 +914,7 @@ function nextSteps(v, { all = false } = {}) {
       if (a === 'invite' && mi && !talking) continue; // one invite at a time: another would be refused until yours is answered or taken back
       if (a === 'invite') add(`town invite ${p.name}`, talking ? `ask ${p.name} into your conversation` : `ask ${p.name} to talk`);
       else if (a === 'join-in' || a === 'join') add(`town join ${p.name}`, `join the conversation ${p.name} is in`);
+      else if (a === 'trade') tradeStep(p, add);
     }
   }
   if (free && others && !busy) {

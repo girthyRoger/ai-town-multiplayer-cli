@@ -49,7 +49,7 @@ export function view(over = {}) {
 }
 export const talking = (over = {}) => ({
   conversation: { id: 'c:1', state: 'talking', role: 'inviter', with: withMoss, messages: [line('p:1', 'Ada', 'Morning, Moss.', 10), line('p:2', 'Moss', 'Morning, Ada.', 20)], startedAt: Date.now() - 60000, ...over },
-  players: [{ ...MOSS, distance: 1, status: 'talking', withName: 'you', actions: [] }, { ...ROSA, actions: [] }], // the server offers no joining while you are in a conversation
+  players: [{ ...MOSS, distance: 1, status: 'talking', withName: 'you', actions: ['trade'] }, { ...ROSA, actions: [] }], // the server offers no joining while you are in a conversation, and a trade as outside one
   me: { doing: { kind: 'talking', text: 'talking with Moss' }, needs: {} },
 });
 const idle = { status: 'ok', cursor: 5, events: [], upTo: 5, more: false, held: 0, worldId: 'w1', inWorld: true };
@@ -239,6 +239,12 @@ function market(s, { no, near, nearest, room }) {
     }
     return given.map((i) => ({ what: /^coins?$/i.test(i.what) ? 'coins' : i.what.toLowerCase(), count: i.count, when: 'now' }));
   }
+  /** Why an offer to them is refused whatever is on it; none: look has `trade` among their actions. */
+  function cantTradeWith(me, to) {
+    if (to.cli) return `${to.name} can't trade${to.cli === 'older' ? ": their town CLI is older and doesn't know how" : ''}.`;
+    if (to.asleep) return `${to.name} can't trade: ${to.name} is asleep.`;
+    return reach(me, to) ? null : `${to.name} is ${Math.round(Math.hypot(to.at.x - me.at.x, to.at.y - me.at.y))} cells east: too far away to trade.`;
+  }
   /** town:trade, as `me` (Ada, or by name one of the others). */
   function trade({ what, name, give, want }, me = ada) {
     if (what === 'offer') {
@@ -248,9 +254,8 @@ function market(s, { no, near, nearest, room }) {
       const sides = [readSide(give), readSide(want)];
       for (const side of sides) if (side.refuse) return side;
       if (!sides[0].length && !sides[1].length) return no('There is nothing on either side of that offer.');
-      if (to.cli) return no(`${to.name} can't trade${to.cli === 'older' ? ": their town CLI is older and doesn't know how" : ''}.`);
-      if (to.asleep) return no(`${to.name} can't trade: ${to.name} is asleep.`);
-      if (!reach(me, to)) return no(`${to.name} is ${Math.round(Math.hypot(to.at.x - me.at.x, to.at.y - me.at.y))} cells east: too far away to trade.`);
+      const refused = cantTradeWith(me, to);
+      if (refused) return no(refused);
       const short = lacking(sides[0], me);
       if (short) return no(short.item.what === 'coins' ? `You have only ${coinsText(me.coins)}.` : me.carrying?.kind === short.item.what ? `You're carrying only ${me.carrying.count} ${me.carrying.kind}.` : `You're not carrying any ${short.item.what}.`);
       const o = { id: `${me.id}/${++made}`, from: me, to, give: sides[0].map((i) => ({ ...i, ...(me.carrying?.kind === i.what && me.carrying.freshness ? { freshness: me.carrying.freshness } : {}) })), want: sides[1] };
@@ -299,7 +304,7 @@ function market(s, { no, near, nearest, room }) {
   }
   const ending = (name, how) => { const p = named(name); for (const o of s.offers.filter((x) => x.from === p || x.to === p)) over(o, { how, by: p }); return p; };
   return {
-    actionsAtChest, inStore, deposit, withdraw, read, trade, offersSeen, entering,
+    actionsAtChest, inStore, deposit, withdraw, read, trade, canTrade: (p) => !cantTradeWith(ada, p), offersSeen, entering,
     standing: () => standing(s.coins, today()),
     pending: () => { step(); return queue.splice(0); },
     /** What the others, the host and the time do. */
@@ -435,7 +440,7 @@ export function farm(over = {}) {
     ].sort((a, b) => a.distance - b.distance);
   };
   const people = () => s.others.map((p) => ({ playerId: p.id, name: p.name, description: '', position: p.at, distance: Math.round(off(p.at.x, p.at.y) * 100) / 100, direction: way(p.at.x, p.at.y), status: 'free', movement: { kind: 'standing' },
-    ...(p.asleep ? { asleep: true } : {}), ...(p.carrying ? { carrying: p.carrying } : {}), actions: p.asleep ? [] : ['invite'] }));
+    ...(p.asleep ? { asleep: true } : {}), ...(p.carrying ? { carrying: p.carrying } : {}), actions: [...(p.asleep ? [] : ['invite']), ...(m.canTrade(p) ? ['trade'] : [])] }));
   // How Ada is, as a wake tells it: during a conversation neither her mood nor her standing.
   const howSheIs = () => (s.talking ? { needs: {} } : { needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, standing: m.standing() });
   const seen = () => (!s.inWorld ? view({ players: [], places: [], things: [], me: { inWorld: false } }) : s.talking ? view({ ...talking(), me: { ...talking().me, coins: s.coins, standing: m.standing() } }) : awake());

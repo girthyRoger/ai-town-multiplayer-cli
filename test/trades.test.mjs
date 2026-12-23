@@ -28,7 +28,9 @@ const wheat = (count) => ({ kind: 'wheat', count });
 const near = (over = {}) => ({ name: 'Bo', at: { x: 5, y: 4 }, ...over });
 const rosa = (over = {}) => ({ name: 'Rosa', at: { x: 4, y: 3 }, ...over });
 const c = (count) => [{ what: 'coins', count }], b = (count) => [{ what: 'bread', count }];
-const trades = (r) => next(r).filter((x) => x.startsWith('town trade'));
+// In Next: the commands about offers that stand, and the form of a new offer, per person.
+const trades = (r) => next(r).filter((x) => x.startsWith('town trade') && !x.includes('<give>'));
+const forms = (r) => next(r).filter((x) => x.includes('<give>'));
 const sentTrades = (seen) => seen.filter((x) => x.fn === 'trade').map(({ args: { token, contract, ...args } }) => args);
 
 test('an offer is typed as it is said, and sent as two sides', async () => {
@@ -110,6 +112,30 @@ test('Next offers only what the server does, in a conversation and at draughts t
     const shown = async (me) => trades(await once({ before: { ...base, me: { ...base.me, ...me } } }, ['status']));
     assert.deepEqual(await shown({ offers: [offer(['trade accept', 'trade decline'])], myOffer: mine(['trade cancel']) }), ['town trade accept', 'town trade decline', 'town trade cancel'], name);
     assert.deepEqual(await shown({ offers: [offer([])], myOffer: mine([]) }), [], name);
+  }
+});
+
+test('Next shows the form of an offer for each person the server says can be offered one, and names no terms; their row in status is as before', async () => {
+  const form = (name) => `town trade ${name} <give> for <want>`;
+  // Bo and Mary Ann in reach, Cy two cells off.
+  const others = [near(), near({ name: 'Mary Ann', at: { x: 3, y: 4 } }), near({ name: 'Cy', at: { x: 6, y: 4 } })];
+  const p = await play({ others, carrying: fresh(2) });
+  const status = await p.go('status');
+  assert.deepEqual(forms(status), [form('Bo'), form('Mary Ann')]);
+  assert.match(status.out, /\n  town invite Bo +ask Bo to talk\n  town trade Bo <give> for <want> +offer Bo a trade\n/);
+  assert.deepEqual([row(status, 'Bo'), row(status, 'Cy')], [['Bo', '1 cell east', 'free, standing'], ['Cy', '2 cells east', 'free, standing']]);
+  p.close();
+  const none = await play({ others: [near({ name: 'Dee', asleep: true }), near({ name: 'Eve', cli: 'older' }), near({ name: 'Stella', cli: 'none' })] });
+  const quiet = await none.go('status');
+  assert.deepEqual([forms(quiet), next(quiet).filter((x) => x.startsWith('town invite'))], [[], ['town invite Eve', 'town invite Stella']]);
+  none.close();
+  // It is the server's `actions` that decide, not how near they are: in a conversation and at draughts.
+  for (const name of ['say', 'draughts, on your turn']) {
+    const scene = SCENES[name], seen = scene.after ?? scene.before, base = typeof seen === 'function' ? seen() : seen;
+    for (const [actions, shown] of [[['trade'], [form('Moss')]], [[], []]]) {
+      const players = [{ ...base.players[0], distance: 1, actions }];
+      assert.deepEqual(forms(await once({ before: { ...base, players } }, ['status'])), shown, name);
+    }
   }
 });
 

@@ -254,7 +254,7 @@ test('status reads and never delivers; needs and Next follow the state; old name
   s = await standin({ before: SCENES.say.before });
   const talking = (await run(town, s.home, ['status'])).out;
   assert.match(talking, /^You: Ada, at \(4, 4\), talking with Moss\.\nConversation: with Moss\. Moss spoke last\.\n  Ada: "Morning, Moss\."\n  Moss: "Morning, Ada\."\n/);
-  assert.match(talking, /Next:\n  town say "…" +speak to Moss\n  town wait +block until someone speaks\n  town leave -m "…" +say a last line and leave\n  town leave +leave the conversation\n$/);
+  assert.match(talking, /Next:\n  town say "…" +speak to Moss\n  town wait +block until someone speaks\n  town trade Moss <give> for <want> +offer Moss a trade\n  town leave -m "…" +say a last line and leave\n  town leave +leave the conversation\n$/);
   s.close();
   // Hungry with nothing to eat in sight: the screen says so, where a bush would be listed.
   s = await standin({ before: view({ things: [] }) });
