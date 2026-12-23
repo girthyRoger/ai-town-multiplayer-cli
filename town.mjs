@@ -108,7 +108,8 @@ function needState() {
 // Contract 0.4.5 (epic town-ryd) adds carrying and farming, and has eat name its food.
 // Contract 0.4.6 (town-eno.1) adds mood, told in words only.
 // Contract 0.4.7 (town-eno.5) tells each feeling mood is made of, in words; company is told there.
-const CLI = { version: '0.14.1', build: 'dev', contract: '0.4.8' };
+// Contract 0.4.9 (town-3fb.2, town-3fb.3) adds coins, and the stand where the town buys: town sell.
+const CLI = { version: '0.15.0', build: 'dev', contract: '0.4.9' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -536,6 +537,7 @@ const xy = (p) => (p ? `(${Math.round(p.x)}, ${Math.round(p.y)})` : '(?)');
 const samePos = (a, b) => !!a && !!b && Math.round(a.x) === Math.round(b.x) && Math.round(a.y) === Math.round(b.y);
 const trunc = (s, n) => { s = (s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const cells = (n) => `${n} cell${n === 1 ? '' : 's'}`;
+const coins = (n) => `${n} coin${n === 1 ? '' : 's'}`;
 // Distance and 8-way direction as the server reports them for things in view.
 function where(p) {
   if (!p.direction || p.distance < 0.5) return 'right here';
@@ -697,14 +699,18 @@ const THING_ACTION = {
   harvest: () => ['town harvest', 'reap the ripe wheat in reach into your arms'],
   mill: () => ['town mill', 'turn all the wheat you carry into flour'],
   bake: () => ['town bake', 'bake bread at the oven, into your arms'],
+  sell: (t) => ['town sell', `sell what you carry at the ${t.kind}`],
 };
 const commandsAt = (t) => (t.actions || []).map((a) => (THING_ACTION[a] ?? (a === `put ${t.kind}` ? THING_ACTION.put : null))?.(t)).filter(Boolean);
-// The kinds of thing on that way. The server gives each an action only when you could do it now.
+// The kinds of thing on that way, and the stand, where what comes of it is sold (town-3fb.3). The
+// server gives each an action only when you could do it now.
 const isStack = (t) => t.count !== undefined;
-const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill', 'oven'].includes(t.kind);
-// A field is one line, its cells counted by state; a stack says how many, and how bread looks.
+const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand'].includes(t.kind);
+// A field is one line, its cells counted by state; a stack says how many, and how bread looks. What
+// buys says what it pays and how many it still wants, which the server tells only in reach of it.
 const farmState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
   : isStack(t) ? `${t.count} ${t.state}${t.freshness ? `, ${t.freshness}` : ''}`
+  : t.buys ? `still buys today: ${t.buys.map((b) => `${b.wants} ${b.kind} at ${coins(b.price)} each`).join(', ')}`
   : t.state ?? (t.kind === 'water' ? 'open water' : ''));
 const isTable = (t) => t.kind === 'draughts table';
 // Next to a thing: close enough to use it (the server decides; this is only for what Next offers).
@@ -1489,6 +1495,8 @@ async function recentLines(n) {
 // `town status` (and `town look`): where you are, what is happening, what you can do. It shows
 // the town as it is now and never delivers an event; it does not count the ones being held
 // either (town-ol3.7). Before sign-in, or outside the town, it says which step is next.
+// Your coins (town-3fb.2): in status and town character only, and nobody else's anywhere.
+const coinsLine = (v) => (v.me.coins !== undefined ? [`Coins: ${v.me.coins}.`] : []);
 // The time of day, as a word (town-4rn.1): the town's day is about an hour, night included.
 const timeLine = (v) => (v.time?.phase ? [`Time: ${v.time.phase}.`] : []);
 async function cmdStatus() {
@@ -1502,7 +1510,7 @@ async function cmdStatus() {
   if (!v.me.inWorld) {
     return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, nextText(nextSteps(v))].join('\n'));
   }
-  printJSONorText(json, frame(v, { middle: [...feelingLines(v.me.feelings), ...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
+  printJSONorText(json, frame(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
 }
 
 // Where you are on the way in, and the one next step: the bare command, and status before sign-in.
@@ -1577,6 +1585,7 @@ async function cmdCharacter() {
     ...feelingLines(c.feelings), // company is told here, not among the needs (town-eno.6)
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),
+    ...(c.coins !== undefined ? [`Coins: ${c.coins}`] : []), // kept while you are away
     ...(c.inWorld ? [] : ['You are not in the town now; this is how you left it.', nextText([['town enter', 'walk into the town']])]),
   ].join('\n'));
 }
@@ -1691,6 +1700,8 @@ async function farm(fn, args) {
     throw await pointed(e);
   }
 }
+// A server that lacks a function says so before it checks the contract: ask what it serves.
+const tooOld = async () => mismatch('server', await post(state.url, 'query', 'version', { contract: CLI.contract }).then((r) => r.contracts, () => null));
 // It is done as soon as it is sent, and look answers for it at once.
 const after = () => look().catch(() => null);
 // Work that takes a while: once look shows it (or it is already over).
@@ -1742,6 +1753,23 @@ async function cmdPut() {
   done(await after(), [`You put ${r.put} ${r.kind} into the ${r.into}. ${looksNow(r.into, r.state)}${stillCarry(r)}`], { json: r });
 }
 
+// To whatever buys in reach (town-3fb.3): the stand, for now. What is sold is what you carry, so only
+// how many is taken. The server's `text` says when fewer were wanted than offered, and how many of
+// those are left; with a count, more than those may still be carried.
+async function cmdSell() {
+  const { kind, count } = kindAndCount();
+  const again = `town sell${count === undefined ? '' : ` ${count}`}`;
+  if (kind) misuse(`town sell takes only how many ("${kind}" is not a number): it sells what you carry.`, 'sell', { hint: [again] });
+  let r;
+  try { r = await mutate('sell', count === undefined ? {} : { count }); }
+  catch (e) {
+    if (e instanceof NoSuchFunction) throw await tooOld();
+    throw await pointed(e);
+  }
+  const rest = !r.text ? stillCarry(r) : ` ${teach(r.text)}${r.holding && r.holding.count !== r.unsold ? ` You still carry ${stackText(r.holding)} in all.` : ''}`;
+  done(await after(), [`You sold ${r.sold} ${r.kind} at the ${r.to} for ${coins(r.paid)}, and have ${coins(r.coins)} now.${rest}`], { json: r });
+}
+
 async function cmdTill() {
   const direction = pos.join('-'); // "north west" is north-west
   const r = await farm('till', { ...(direction ? { direction } : {}), ...because() });
@@ -1788,10 +1816,8 @@ async function cmdEat() {
   try { r = await mutate('eat', { ...(food ? { food } : {}), ...because() }); }
   catch (e) {
     if (!(e instanceof NoSuchFunction)) throw await pointed(e);
-    // A server without town:eat, or whose eat names no food, says so before checking the contract:
-    // ask what it serves.
-    const served = await post(state.url, 'query', 'version', { contract: CLI.contract }).then((r) => r.contracts, () => null);
-    throw mismatch('server', served);
+    // Without town:eat, or with one that names no food.
+    throw await tooOld();
   }
   // The meal has started whatever this look shows (a short one may already be over).
   const view = await confirm((v) => !!v.me.eating, 2000).then((c) => c.view, () => null);
@@ -2477,6 +2503,7 @@ const TOPIC_NAMES = {
   memories: 'memory', login: 'setup', 'sign-in': 'setup', security: 'setup', exit: 'setup', 'exit-codes': 'setup', errors: 'setup',
   farm: 'farming', soil: 'farming', field: 'farming', wheat: 'farming', flour: 'farming', bread: 'farming', water: 'farming', barrel: 'farming', windmill: 'farming', oven: 'farming',
   tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
+  coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',
 };
 // The command a typed name stands for: its own name, or the one it is a second name of.
@@ -2560,7 +2587,7 @@ function report(e) {
 // ---------- commands ----------
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
-  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
+  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sell: cmdSell, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };

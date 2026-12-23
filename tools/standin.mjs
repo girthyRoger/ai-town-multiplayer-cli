@@ -56,6 +56,12 @@ const atTable = (me = {}) => ({ things: [{ ...TABLE, state: 'taken', sitters: ['
 const draughtsGame = (over = {}) => ({ with: withMoss, colour: 'red', yourTurn: true, board: `${'r'.repeat(12)}........${'b'.repeat(12)}`, moves: 0, pieces: { you: 12, them: 12 }, quiet: 0,
   legal: [{ move: '9-13', captures: 0 }, { move: '9-14', captures: 0 }], ...over });
 
+// What the town pays at the stand, and how many of each it buys a day (convex/aiTown/buyers.ts there).
+const BUYS = { wheat: { price: 1, limit: 20 }, flour: { price: 2, limit: 15 }, bread: { price: 5, limit: 10 } };
+/** The stand next to Ada, as look shows it in reach: `wants` replaces how many of a kind it still buys. */
+export const stand = (actions = [], wants = {}) => ({ id: 'stand:1', kind: 'stand', distance: 1, direction: 'south', nearest: { x: 4, y: 5 }, near: { id: 'copse', name: 'the copse' }, cells: [[4, 5]],
+  buys: Object.entries(BUYS).map(([kind, { price, limit }]) => ({ kind, price, wants: wants[kind] ?? limit })), actions });
+
 export const SCENES = {
   status: { argv: ['status'], old: ['look'], before: view({ lastConversation: { id: 'c:0', with: withMoss, members: [withMoss], reached: 'talking', role: 'inviter', reason: 'left', by: 'them', byName: 'Moss', numMessages: 4 } }) },
   who: { argv: ['who'], before: view() },
@@ -93,18 +99,22 @@ export const SCENES = {
   'draughts, asking': { argv: ['draughts', 'Moss'], before: view({ things: [TABLE] }), after: view(atTable({ draughtsAsk: { by: 'you', to: 'Moss' } })), calls: { draughts: { did: 'asked', with: 'Moss' }, listen: idle } },
   'draughts, moving': { argv: ['draughts', '9', '14'], before: view(atTable({ draughts: draughtsGame() })), after: view(atTable({ draughts: draughtsGame({ moves: 1, yourTurn: false, legal: undefined }) })),
     calls: { draughts: { did: 'moved', with: 'Moss', move: '9-14', captures: 0, moves: 1 }, listen: idle } },
+  sell: { argv: ['sell', '2'], before: view({ things: [stand(['sell'])], me: { coins: 0, carrying: { kind: 'bread', count: 3, freshness: 'fresh' } } }),
+    after: view({ things: [stand(['sell'], { bread: 8 })], me: { coins: 10, carrying: { kind: 'bread', count: 1, freshness: 'fresh' } } }),
+    calls: { sell: { kind: 'bread', sold: 2, to: 'stand', paid: 10, coins: 10, holding: { kind: 'bread', count: 1, freshness: 'fresh' } } } },
   'draughts, on your turn': { argv: ['draughts'], before: view({ ...atTable({ draughts: draughtsGame() }), invites: [{ id: 'c:2', with: withMoss, at: 1 }] }) },
 };
 
 /**
  * A small farm to play through, from ripe wheat to eating a bread (epic town-ryd): a scene that
  * keeps what its commands change. Ada stands at (4, 4) beside a field, with a windmill, a barrel and
- * an oven in view. It answers and refuses in the server's words (convex/town.ts there), walks at
+ * an oven in view, and the stand further on (`stand: null`: none). What the stand has bought is of one
+ * `day`, as on the server, so the next day it buys afresh. It answers and refuses in the server's words (convex/town.ts there), walks at
  * once, and ends work at the next `listen`. `over` replaces any of what it starts with.
  */
 export function farm(over = {}) {
   const s = {
-    at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', mood: 'neutral', feelings: [], barrel: 5, oven: { flour: 0, water: 0 }, stacks: [],
+    at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', mood: 'neutral', feelings: [], barrel: 5, oven: { flour: 0, water: 0 }, stacks: [], coins: 0, stand: [18, 8], day: 1, bought: { day: 1 },
     plots: [[3, 3, 'ripe'], [4, 3, 'ripe'], [5, 3, 'ripe'], [6, 3, 'growing']].map(([x, y, state]) => ({ x, y, state, crop: 'wheat' })), ...over,
   };
   let seq = 5;
@@ -119,8 +129,16 @@ export function farm(over = {}) {
   const inOven = () => (s.doing === 'baking' ? 'baking' : s.oven.flour && s.oven.water ? 'ready to bake' : s.oven.flour ? 'has flour, no water' : s.oven.water ? 'has water, no flour' : 'empty');
   const inBarrel = () => ['empty', 'some water', 'half full', 'nearly full', 'full'][s.barrel >= 25 ? 4 : s.barrel >= 20 ? 3 : s.barrel >= 10 ? 2 : s.barrel ? 1 : 0];
   const ripe = () => s.plots.filter((p) => p.state === 'ripe' && near(p.x, p.y));
-  const SPOTS = { windmill: [10, 4], barrel: [14, 4], oven: [14, 8] };
-  const at = (kind) => near(...SPOTS[kind]);
+  const SPOTS = { windmill: [10, 4], barrel: [14, 4], oven: [14, 8], ...(s.stand ? { stand: s.stand } : {}) };
+  const at = (kind) => !!SPOTS[kind] && near(...SPOTS[kind]);
+  const boughtToday = (kind) => (s.bought.day === s.day ? s.bought[kind] ?? 0 : 0);
+  const wants = (kind) => Math.max(0, BUYS[kind].limit - boughtToday(kind));
+  // Why a sale at the stand is refused, in the order the server checks; null when it is not.
+  const cantSell = (count) => (!s.carrying ? "You're not carrying anything."
+    : !BUYS[s.carrying.kind] ? `The town does not buy ${s.carrying.kind}.`
+    : s.carrying.freshness === 'stale' ? `The town does not buy stale ${s.carrying.kind}.`
+    : count > s.carrying.count ? `You're carrying only ${s.carrying.count} ${s.carrying.kind}.`
+    : !wants(s.carrying.kind) ? `The town has bought all the ${s.carrying.kind} it wants today.` : null);
   const thing = (id, kind, [x, y], place, own) => ({ id, kind, ...own, distance: Math.round(off(x, y) * 100) / 100, direction: way(x, y), nearest: { x, y }, near: place, cells: own.cells ?? [[x, y]] });
   const things = () => {
     const c = s.carrying?.kind;
@@ -137,12 +155,14 @@ export function farm(over = {}) {
       thing('windmill:east', 'windmill', SPOTS.windmill, mill, { actions: at('windmill') && c === 'wheat' ? ['mill'] : [] }),
       thing('barrel:1', 'barrel', SPOTS.barrel, bakery, { state: inBarrel(), actions: [...(at('barrel') && s.barrel && room('water') ? ['grab'] : []), ...put('barrel')] }),
       thing('oven:1', 'oven', SPOTS.oven, bakery, { state: inOven(), actions: [...put('oven'), ...(at('oven') && inOven() === 'ready to bake' && room('bread') ? ['bake'] : [])] }),
+      ...(s.stand ? [thing('stand:1', 'stand', s.stand, bakery, { ...(at('stand') ? { buys: Object.entries(BUYS).map(([kind, { price }]) => ({ kind, price, wants: wants(kind) })) } : {}),
+        actions: at('stand') && !cantSell() ? ['sell'] : [] })] : []),
     ].sort((a, b) => a.distance - b.distance);
   };
-  const seen = () => view({ players: [], places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, feelings: s.feelings,
+  const seen = () => view({ players: [], places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, feelings: s.feelings, coins: s.coins,
     ...(s.carrying ? { carrying: { ...s.carrying, ...(s.carrying.kind === 'bread' ? { actions: ['eat bread'] } : {}) } } : {}),
     ...(s.doing === 'eating' ? { eating: { kind: 'bread' } } : {}), doing: s.doing ? { kind: s.doing, text: s.doing === 'eating' ? 'eating bread' : s.doing } : { kind: 'nothing', text: 'doing nothing' } } });
-  const nearest = (kind) => { const t = things().find((x) => x.kind === kind); return ` Nearest: ${kind === 'windmill' ? 'the east windmill' : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`} ${Math.round(t.distance)} cells ${t.direction}.`; };
+  const nearest = (kind) => { const t = things().find((x) => x.kind === kind); return ` Nearest: ${kind === 'windmill' ? 'the east windmill' : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`} ${Math.round(t.distance)} cells ${t.direction}${kind === 'windmill' ? '' : `, by ${t.near.name}`}.`; };
   // What each kind of work leaves when it ends, and the event that tells it.
   const END = {
     harvesting: () => { const r = ripe(); r.forEach((p) => { p.state = 'bare'; delete p.crop; }); take('wheat', r.length * 2); return { kind: 'harvested', crop: 'wheat', tiles: r.length, gained: r.length * 2, reason: 'done', text: `You harvested ${r.length} tiles: ${r.length * 2} wheat. No ripe wheat is left within reach.` }; },
@@ -154,7 +174,7 @@ export function farm(over = {}) {
     log: { worldId: 'w1', inWorld: true, events: [] },
     moveTo: ({ target }) => {
       const t = things().find((x) => x.kind === target);
-      if (!t) return no(`You can't see any ${target} from here.`);
+      if (!t) return no(`You can't see ${SPOTS[target] || target === 'stand' ? (target === 'oven' ? 'an' : 'a') : 'any'} ${target} from here.`);
       if (!near(t.nearest.x, t.nearest.y)) s.at = { x: t.nearest.x + Math.sign(s.at.x - t.nearest.x), y: t.nearest.y + Math.sign(s.at.y - t.nearest.y) };
       return { kind: 'thing', name: `a ${target}`, thingId: t.id, destination: s.at, gap: 1, stranded: false, already: false };
     },
@@ -187,6 +207,16 @@ export function farm(over = {}) {
       if (takes[0] === 'barrel') s.barrel += n; else s.oven[what] += n;
       return { kind: what, put: n, into: takes[0], state: takes[0] === 'barrel' ? inBarrel() : inOven(), holding: null };
     },
+    sell: ({ count }) => {
+      if (count !== undefined && !(Number.isInteger(count) && count >= 1)) return no('Give a whole number of at least 1, or none for all of it.');
+      if (!at('stand')) return no(`There's nothing that buys within reach${s.stand ? `.${nearest('stand')}` : ', and nothing in view.'}`);
+      const why = cantSell(count);
+      if (why) return no(why);
+      const { kind } = s.carrying, offered = count ?? s.carrying.count, sold = Math.min(offered, wants(kind)), paid = sold * BUYS[kind].price, unsold = offered - sold;
+      s.bought = { ...(s.bought.day === s.day ? s.bought : { day: s.day }), [kind]: boughtToday(kind) + sold };
+      s.coins += paid; give(sold);
+      return { kind, sold, to: 'stand', paid, coins: s.coins, holding: s.carrying, ...(unsold ? { unsold, text: `The town wanted only ${sold} more ${kind} today. The other ${unsold} you still carry.` } : {}) };
+    },
     bake: ({ count }) => (!at('oven') ? no(`There's no oven within reach.${nearest('oven')}`)
       : inOven() !== 'ready to bake' ? no(`This oven has no ${s.oven.flour ? 'water' : s.oven.water ? 'flour' : 'flour and no water'} in it.`)
       : s.carrying && s.carrying.kind !== 'bread' ? no(`You're carrying ${s.carrying.count} ${s.carrying.kind}, and what you bake goes into your arms, which hold only one kind of thing at a time. town drop puts it down.`)
@@ -210,7 +240,11 @@ export function farm(over = {}) {
   return { before: seen, calls, state: s };
 }
 
-/** A stand-in server playing `scene`: look is `before` until the command's own call, then `after`. */
+/**
+ * A stand-in server playing `scene`: look is `before` until the command's own call, then `after`.
+ * `served`: the contracts of an older server, which refuses a CLI that needs a later one, and has no
+ * function that came since (`lacks`).
+ */
 export async function standin(scene) {
   let acted = false;
   const seen = [];
@@ -221,12 +255,18 @@ export async function standin(scene) {
     const fn = req.url.split('/api/run/town/')[1];
     seen.push({ fn, args });
     const reply = (value) => res.end(JSON.stringify({ status: 'success', value }));
+    if (scene.served) {
+      if (fn === 'version') return reply({ compatible: false, update: 'server', contracts: scene.served, server: { version: '0.13.1', build: 'test' }, signIn: null });
+      res.statusCode = 400;
+      if (scene.lacks?.includes(fn)) return res.end(JSON.stringify({ status: 'error', errorMessage: `Could not find public function for 'town:${fn}'` }));
+      return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: scene.served } }));
+    }
     if (fn === 'look') {
       const v = acted && scene.after ? scene.after : scene.before;
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.8'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.9'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

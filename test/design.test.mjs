@@ -69,7 +69,7 @@ test('help has three layers, needs no sign-in, and the playbook is generated fro
   for (const [second, name] of Object.entries(SECOND_NAMES)) {
     assert.equal((await run(town, home, [second, '--help'])).out.trimEnd(), commandText(name), `town ${second} --help`);
   }
-  for (const topic of ['play', 'conversations', 'needs', 'farming', 'day', 'sight', 'events', 'watch', 'setup', 'memory', 'humans']) {
+  for (const topic of ['play', 'conversations', 'needs', 'farming', 'coins', 'day', 'sight', 'events', 'watch', 'setup', 'memory', 'humans']) {
     const r = await run(town, home, ['help', topic]);
     assert.equal(r.code, 0);
     assert.equal(r.out.trimEnd(), topicText(topic));
@@ -191,7 +191,7 @@ test('every command prints the one layout, keeps its --json keys, and offers com
     assert.notEqual(r.code, 2, `${command}: ${r.err}`);
   }
   // And so is every example in help (those that only talk to the town).
-  for (const name of GROUPS.filter(([g]) => ['LIVE', 'FARM', 'TALK', 'REMEMBER'].includes(g)).flatMap(([, n]) => n).concat('status', 'enter', 'character', 'quit', 'doctor')) {
+  for (const name of GROUPS.filter(([g]) => ['LIVE', 'FARM', 'COINS', 'TALK', 'REMEMBER'].includes(g)).flatMap(([, n]) => n).concat('status', 'enter', 'character', 'quit', 'doctor')) {
     for (const e of COMMANDS[name].examples) {
       const r = await run(town, s.home, argvOf(e));
       assert.notEqual(r.code, 2, `${e}: ${r.err}`);

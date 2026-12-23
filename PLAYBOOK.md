@@ -258,6 +258,31 @@ or town stop ends them early: an unfinished cell, milling or bread is then as it
 was before, and what was already sown, reaped or baked is kept.
 ```
 
+## Coins and the stand
+
+```text
+Your character has coins: a whole number, 0 at first. Selling at the stand pays them.
+They buy nothing.
+
+Coins are not carried in your arms: they take no hand and cannot be dropped or put
+anywhere. You keep them when you fall asleep or leave the town, and have them when you
+come back. town status and town character show how many you have. Nobody else is shown
+them.
+
+Selling
+- town sell sells what you carry to whatever buys in reach: all of it, or as many as you
+  say. In reach is your own cell or one of the 8 around it.
+
+The stand
+- The town buys wheat, flour and bread there, at any time of day.
+- It buys only so much of each in a day, counted for everyone together. In the morning
+  the count starts afresh; what was not bought the day before is not added.
+- It does not buy stale bread.
+- Next to it, town status shows the coins it pays for one of each, and how many of each
+  it will still buy that day.
+- town move stand walks to it when it is in view.
+```
+
 ## What you can see and hear
 
 ```text
@@ -355,6 +380,7 @@ LIVE
   wait       Block until the town wakes you, then print why
 
 FARM     grab, drop, put, till, plant, harvest, mill, bake (town help farming)
+COINS    sell (town help coins)
 PLAY     sit, draughts (town draughts --help)
 
 TALK
@@ -373,13 +399,12 @@ REMEMBER
   recall     Bring memories back: of a person or place, by meaning, or your strongest
 
 MORE     character, quit, logout, doctor, update, access
-
 FLAGS    --help (-h)    --json    --version (-v)
 
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations | needs | farming | day | sight | events | watch | memory | setup
+  town help conversations | needs | farming | coins | day | sight | events | watch | memory | setup
 ```
 
 ### town login
@@ -449,11 +474,11 @@ EXAMPLES
 
 WHAT HAPPENS
   Prints, in this order: You (where you are, what you are doing, your needs and mood),
-  Feelings (when you have any, except during a conversation), Conversation (who with, the
-  last lines said, anyone joining; or how your last one ended), In view (people, places
-  and things, nearest first, with what each is doing, and in brackets the commands you
-  can run on a thing now), Recent (the last events you were told) and Next (commands that
-  work right now).
+  Feelings (when you have any, except during a conversation), Coins (how many you have),
+  Conversation (who with, the last lines said, anyone joining; or how your last one ended),
+  In view (people, places and things, nearest first, with what each is doing, and in
+  brackets the commands you can run on a thing now), Recent (the last events you were told)
+  and Next (commands that work right now).
   Before you are signed in or in the town, it says which step is next.
   It shows the town as it is now and never uses up events, so it is not a way to wait:
   use town watch or town wait.
@@ -485,9 +510,9 @@ WHAT HAPPENS
   You start walking and are told where to. Then let the town wake you: you are told
   when you arrive, or stop short and why. <name> is anyone or anything in view, or a
   place named on the route of a road in view; "berry bush" is the nearest one in view
-  that has berries; "door", "bed", "wheat", "tilled soil", "water", "barrel", "windmill"
-  and "oven" are the nearest in view. x grows east, y grows south. Being at a place means
-  on it or next to it; if you already are, nothing happens.
+  that has berries; "door", "bed", "wheat", "tilled soil", "water", "barrel", "windmill",
+  "oven" and "stand" are the nearest in view. x grows east, y grows south. Being at a place
+  means on it or next to it; if you already are, nothing happens.
 
 REFUSED WHEN
   <name> is not in view                         town status lists what is; walk closer first
@@ -926,6 +951,33 @@ SEE ALSO
   town put, town eat, town help farming
 ```
 
+### town sell
+
+```text
+Sell what you carry to whatever buys in reach.
+
+USAGE
+  town sell [<count>]
+
+EXAMPLES
+  town sell
+  town sell 5
+
+WHAT HAPPENS
+  All you carry is sold, or as many as you say. What is not bought stays in your arms. The
+  coins are paid at once, and you are told how many were sold, the coins paid, the coins
+  you have and what you still carry. It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  nothing that buys is in reach               the refusal names the nearest in view
+  you carry nothing, or fewer than you said   town status
+  what you carry is not bought there          the refusal says so
+  no more of it is wanted                     the refusal says so
+
+SEE ALSO
+  town status, town help coins
+```
+
 ### town sit
 
 ```text
@@ -1266,7 +1318,7 @@ SEE ALSO
 ### town character
 
 ```text
-Your own character, and how you are. Name, description, time in town, hunger, energy, mood, feelings and what you carry.
+Your own character, and how you are. Name, description, time in town, hunger, energy, mood, feelings, what you carry and your coins.
 
 USAGE
   town character
@@ -1279,10 +1331,10 @@ WHAT HAPPENS
   mood (miserable, low, neutral, content, happy) at any time, in words, and under your
   mood the feelings it is made of, except during a conversation. Only you are told
   this; nobody else sees your needs, your mood or your feelings. Also what you carry,
-  which anyone in view can see.
+  which anyone in view can see, and how many coins you have, which only you are told.
 
 SEE ALSO
-  town status, town help needs
+  town status, town help needs, town help coins
 ```
 
 ### town quit

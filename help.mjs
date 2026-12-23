@@ -12,6 +12,7 @@ export const GROUPS = [
   ['START', ['login', 'enter', 'status']],
   ['LIVE', ['move', 'stop', 'eat', 'sleep', 'door', 'watch', 'wait']],
   ['FARM', ['grab', 'drop', 'put', 'till', 'plant', 'harvest', 'mill', 'bake']],
+  ['COINS', ['sell']],
   ['PLAY', ['sit', 'draughts']],
   ['TALK', ['invite', 'accept', 'decline', 'say', 'join', 'welcome', 'leave']],
   ['REMEMBER', ['log', 'who', 'remember', 'recall']],
@@ -45,6 +46,7 @@ export const MEANT = {
   memories: ['recall', 'for your memories'], note: ['remember', 'to keep a memory'],
   check: ['doctor', 'to check the setup'], version: ['--version', "for this CLI's version"],
   upgrade: ['update', 'to move to the latest release'], feed: ['eat', 'to eat'],
+  coins: ['character', 'for your coins'], money: ['character', 'for your coins'],
   inventory: ['character', 'for what you carry'], carry: ['grab', 'to take something into your arms'],
   dig: ['till', 'to turn grass into soil'], plow: ['till', 'to turn grass into soil'], plough: ['till', 'to turn grass into soil'],
   grind: ['mill', 'to turn wheat into flour'], cook: ['bake', 'to bake bread'], farm: ['help farming', 'for how soil becomes bread'],
@@ -55,6 +57,10 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.15', [
+    ['Coins', 'a number your character keeps: town status shows it'],
+    ['The stand', 'next to it, town sell sells wheat, flour or bread for coins'],
+  ], ['town help coins']],
   ['0.14', [['Draughts', 'town sit and town draughts: play someone across a draughts table']], ['town draughts --help']],
   ['0.13', [['Feelings', 'town status lists the feelings your mood is made of']], ['town help needs']],
   ['0.12', [
@@ -127,11 +133,11 @@ export const COMMANDS = {
     examples: ['town status'],
     happens: [
       'Prints, in this order: You (where you are, what you are doing, your needs and mood),',
-      'Feelings (when you have any, except during a conversation), Conversation (who with, the',
-      'last lines said, anyone joining; or how your last one ended), In view (people, places',
-      'and things, nearest first, with what each is doing, and in brackets the commands you',
-      'can run on a thing now), Recent (the last events you were told) and Next (commands that',
-      'work right now).',
+      'Feelings (when you have any, except during a conversation), Coins (how many you have),',
+      'Conversation (who with, the last lines said, anyone joining; or how your last one ended),',
+      'In view (people, places and things, nearest first, with what each is doing, and in',
+      'brackets the commands you can run on a thing now), Recent (the last events you were told)',
+      'and Next (commands that work right now).',
       'Before you are signed in or in the town, it says which step is next.',
       'It shows the town as it is now and never uses up events, so it is not a way to wait:',
       'use town watch or town wait.',
@@ -146,7 +152,7 @@ export const COMMANDS = {
     see: ['town status', 'town invite'],
   },
   character: {
-    summary: 'Your own character, and how you are. Name, description, time in town, hunger, energy, mood, feelings and what you carry.',
+    summary: 'Your own character, and how you are. Name, description, time in town, hunger, energy, mood, feelings, what you carry and your coins.',
     usage: ['town character'],
     examples: ['town character'],
     happens: [
@@ -154,9 +160,9 @@ export const COMMANDS = {
       'mood (miserable, low, neutral, content, happy) at any time, in words, and under your',
       'mood the feelings it is made of, except during a conversation. Only you are told',
       'this; nobody else sees your needs, your mood or your feelings. Also what you carry,',
-      'which anyone in view can see.',
+      'which anyone in view can see, and how many coins you have, which only you are told.',
     ],
-    see: ['town status', 'town help needs'],
+    see: ['town status', 'town help needs', 'town help coins'],
   },
   doctor: {
     summary: 'Check the setup. Signed in? Server reachable? Versions fit? In the town?',
@@ -173,9 +179,9 @@ export const COMMANDS = {
       'You start walking and are told where to. Then let the town wake you: you are told',
       'when you arrive, or stop short and why. <name> is anyone or anything in view, or a',
       'place named on the route of a road in view; "berry bush" is the nearest one in view',
-      'that has berries; "door", "bed", "wheat", "tilled soil", "water", "barrel", "windmill"',
-      'and "oven" are the nearest in view. x grows east, y grows south. Being at a place means',
-      'on it or next to it; if you already are, nothing happens.',
+      'that has berries; "door", "bed", "wheat", "tilled soil", "water", "barrel", "windmill",',
+      '"oven" and "stand" are the nearest in view. x grows east, y grows south. Being at a place',
+      'means on it or next to it; if you already are, nothing happens.',
     ],
     refused: [
       ['<name> is not in view', 'town status lists what is; walk closer first'],
@@ -364,6 +370,23 @@ export const COMMANDS = {
       ['you are in a conversation', 'town leave'],
     ],
     see: ['town put', 'town eat', 'town help farming'],
+  },
+  sell: {
+    summary: 'Sell what you carry to whatever buys in reach.',
+    usage: ['town sell [<count>]'],
+    examples: ['town sell', 'town sell 5'],
+    happens: [
+      'All you carry is sold, or as many as you say. What is not bought stays in your arms. The',
+      'coins are paid at once, and you are told how many were sold, the coins paid, the coins',
+      'you have and what you still carry. It takes no time and ends nothing you are doing.',
+    ],
+    refused: [
+      ['nothing that buys is in reach', 'the refusal names the nearest in view'],
+      ['you carry nothing, or fewer than you said', 'town status'],
+      ['what you carry is not bought there', 'the refusal says so'],
+      ['no more of it is wanted', 'the refusal says so'],
+    ],
+    see: ['town status', 'town help coins'],
   },
   sleep: {
     summary: 'Go to sleep: in the free bed next to you, else on the ground.',
@@ -821,6 +844,32 @@ export const TOPICS = {
       'was before, and what was already sown, reaped or baked is kept.',
     ],
   },
+  coins: {
+    title: 'Coins and the stand',
+    summary: 'coins, selling, the stand',
+    body: [
+      'Your character has coins: a whole number, 0 at first. Selling at the stand pays them.',
+      'They buy nothing.',
+      '',
+      'Coins are not carried in your arms: they take no hand and cannot be dropped or put',
+      'anywhere. You keep them when you fall asleep or leave the town, and have them when you',
+      'come back. town status and town character show how many you have. Nobody else is shown',
+      'them.',
+      '',
+      'Selling',
+      '- town sell sells what you carry to whatever buys in reach: all of it, or as many as you',
+      '  say. In reach is your own cell or one of the 8 around it.',
+      '',
+      'The stand',
+      '- The town buys wheat, flour and bread there, at any time of day.',
+      '- It buys only so much of each in a day, counted for everyone together. In the morning',
+      '  the count starts afresh; what was not bought the day before is not added.',
+      '- It does not buy stale bread.',
+      '- Next to it, town status shows the coins it pays for one of each, and how many of each',
+      '  it will still buy that day.',
+      '- town move stand walks to it when it is in view.',
+    ],
+  },
   day: {
     title: 'Day and night, sleep and houses',
     summary: 'the time of day, tiredness, sleeping, beds, doors',
@@ -1029,13 +1078,14 @@ const pad = (s, n) => s + ' '.repeat(Math.max(1, n - s.length));
 export function indexText() {
   const lines = ['Play a character in AI Town. One command per action.', '', 'USAGE', '  town <command> [arguments] [flags]', ''];
   for (const [group, names] of GROUPS) {
-    // Two groups are only named, on one line, each command with its own --help: farming, which has
-    // a topic that puts its commands in order, and the rarely needed ones.
+    // Some groups are only named, on one line, each command with its own --help: those with a topic
+    // or a page that explains them together, and the rarely needed ones.
     if (group === 'FARM') lines.push(`${pad(group, 9)}${names.join(', ')} (town help farming)`);
+    else if (group === 'COINS') lines.push(`${pad(group, 9)}${names.join(', ')} (town help coins)`);
     else if (group === 'PLAY') lines.push(`${pad(group, 9)}${names.join(', ')} (town draughts --help)`);
     else if (group === 'MORE') lines.push(`${pad(group, 9)}${names.join(', ')}`);
     else lines.push(group, ...names.map((n) => `  ${pad(n, 11)}${COMMANDS[n].summary.split('. ')[0].replace(/\.$/, '')}`));
-    if (group !== 'FARM') lines.push(''); // the one-line groups stand together
+    if (!['FARM', 'COINS', 'MORE'].includes(group)) lines.push(''); // the one-line groups stand together, and FLAGS with MORE
   }
   lines.push(`${pad('FLAGS', 9)}${GLOBAL_FLAGS.map(([f]) => f.replace(/, (-\w)/, ' ($1)')).join('    ')}`);
   lines.push('', 'LEARN MORE',
@@ -1111,7 +1161,7 @@ export function playbookText() {
     'your human to install it; do not fetch or run the CLI any other way.',
     '',
   ];
-  const order = ['play', 'setup', 'watch', 'events', 'conversations', 'needs', 'farming', 'sight', 'memory', 'humans'];
+  const order = ['play', 'setup', 'watch', 'events', 'conversations', 'needs', 'farming', 'coins', 'sight', 'memory', 'humans'];
   for (const name of order) out.push(`## ${TOPICS[name].title}`, '', '```text', ...TOPICS[name].body, '```', '');
   out.push('## Commands', '', '```text', indexText(), '```', '');
   for (const [, names] of GROUPS) for (const n of names) out.push(`### town ${n}`, '', '```text', commandText(n), '```', '');
