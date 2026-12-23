@@ -1766,7 +1766,7 @@ async function cmdSell() {
     if (e instanceof NoSuchFunction) throw await tooOld();
     throw await pointed(e);
   }
-  const rest = !r.text ? stillCarry(r) : ` ${teach(r.text)}${r.holding && r.holding.count !== r.unsold ? ` You still carry ${stackText(r.holding)} in all.` : ''}`;
+  const rest = `${r.text ? ` ${teach(r.text)}` : ''}${stillCarry(r)}`;
   done(await after(), [`You sold ${r.sold} ${r.kind} at the ${r.to} for ${coins(r.paid)}, and have ${coins(r.coins)} now.${rest}`], { json: r });
 }
 

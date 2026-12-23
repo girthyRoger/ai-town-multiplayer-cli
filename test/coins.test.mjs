@@ -50,7 +50,7 @@ test('a sale of more than the town still wants says so in its words; the next is
   const s = await seller({ carrying: { kind: 'wheat', count: 6 }, bought: { day: 1, wheat: 18 } });
   const part = await run(town, s.home, ['sell']);
   assert.equal(part.code, 0, part.err);
-  assert.match(part.out, /^You sold 2 wheat at the stand for 2 coins, and have 2 coins now\. The town wanted only 2 more wheat today\. The other 4 you still carry\.\nYou: Ada, at \(18, 7\), doing nothing, carrying 4 wheat; hungry\.\n/);
+  assert.match(part.out, /^You sold 2 wheat at the stand for 2 coins, and have 2 coins now\. The town wanted only 2 more wheat today\. You still carry 4 wheat\.\nYou: Ada, at \(18, 7\), doing nothing, carrying 4 wheat; hungry\.\n/);
   assert.ok(!next(part).includes('town sell'));
   assert.deepEqual(refusal(await run(town, s.home, ['sell'])), ['error: The town has bought all the wheat it wants today.', 'hint: town status    shows where you are and what you can do']);
   s.close();
@@ -58,7 +58,7 @@ test('a sale of more than the town still wants says so in its words; the next is
   assert.match((await once(farm({ at: AT, day: 2, carrying: { kind: 'wheat', count: 4 }, bought: { day: 1, wheat: 20 } }), ['sell'])).out, /^You sold 4 wheat /);
   // With a count, "the other" are of those offered: the whole is said too.
   const some = await once(farm({ at: AT, carrying: { kind: 'wheat', count: 10 }, bought: { day: 1, wheat: 18 } }), ['sell', '6']);
-  assert.match(some.out, /today\. The other 4 you still carry\. You still carry 8 wheat in all\.\n/);
+  assert.match(some.out, /today\. You still carry 8 wheat\.\n/);
 });
 
 test('each refusal is shown with its reason, exits 1, and changes nothing', async () => {
