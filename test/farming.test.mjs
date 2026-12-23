@@ -282,6 +282,9 @@ test('a town without farming says so in one line for each farming command, and n
       assert.equal(r.err, "error: This town has no farming yet.\nhint: town --version    this CLI's version and the server's\n");
     }
   }
+  // One that has farming, but is older than this CLI: a mismatch, as for every command.
+  const behind = await once({ before: view(), calls: { till: { refuse: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: ['0.4.7', '0.3.0'] } } } }, ['till']);
+  assert.deepEqual([behind.code, /it serves 0\.4\.7, 0\.3\.0/.test(behind.err)], [3, true]);
   // Eating is older than farming: there the server is what needs updating, as for every command.
   assert.equal((await once({ before: view(), calls: { eat: { refuse: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: ['0.4.4'] } } } }, ['eat', 'berries'])).code, 3);
 });

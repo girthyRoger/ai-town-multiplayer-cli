@@ -134,7 +134,7 @@ function mismatch(update, served, needed = CLI.contract) {
   const s = served?.length ? `it serves ${served.join(', ')}` : 'the server is from before versions';
   return Object.assign(new VersionMismatch(update === 'cli'
     ? `This town's server no longer serves the player contract this CLI uses (this CLI needs ${needed}; ${s}). The town CLI needs updating (town update): stop and tell your human.`
-    : `This CLI needs player contract ${needed}, which this town's server does not serve yet (${s}). The host needs to update the server: stop and tell your human.`), { update });
+    : `This CLI needs player contract ${needed}, which this town's server does not serve yet (${s}). The host needs to update the server: stop and tell your human.`), { update, served });
 }
 
 // ---------- sign-in for a server behind Cloudflare Access (town-0da.7) ----------
@@ -783,6 +783,36 @@ const WORK = ['tilling', 'planting', 'harvesting', 'milling', 'baking'];
 // While a watch runs there is nothing to block on: the line that stands for town wait.
 const END_TURN = '(end your turn)';
 /**
+ * What is possible in a game of draughts (town-7lw.2): answers that are owed, your move, and nothing
+ * that would take you off the chair, which loses the game.
+ */
+function draughtsSteps(v, { add, wait, c, inv, talking }) {
+  const me = v.me, g = me.draughts, them = g.with.name;
+  // A talk needs no walk with the one across the table, or with someone right beside you.
+  const beside = (name) => name === them || (v.players || []).some((p) => p.name === name && p.distance < 1.5);
+  for (const i of inv.slice(0, 3)) {
+    if (!i.group && beside(i.with.name)) add(`town accept ${i.with.name}`, `say yes to ${i.with.name}'s invite, and talk while you play`);
+    add(`town decline ${i.with.name}`, `say no to ${i.with.name}'s invite to talk`);
+  }
+  const line = talking ? c.messages?.[c.messages.length - 1] : null;
+  const speak = () => add('town say "…"', c.partnerLeft ? `reply to ${c.with.name}, for up to ${c.partnerLeft.secondsLeft}s` : `speak to ${whoWith(c)}`);
+  if (line && line.author !== me.playerId) speak();
+  if (talking) welcomeSteps(c, add);
+  if (g.pauseAsked === them) add('town draughts pause', 'agree to pause: the game is saved, and nobody wins or loses');
+  if (g.drawAsked === them) add('town draughts draw', 'agree to call it a draw');
+  if (g.yourTurn) add('town draughts <move>', g.pauseAsked === them || g.drawAsked === them ? `play one of your moves (it turns down what ${them} asks)` : 'play one of your moves');
+  else wait(g.pauseAsked === 'you' || g.drawAsked === 'you' ? `${them} answers or moves` : 'it is your turn');
+  if (talking) speak();
+  else if (!inv.length && (v.players || []).some((p) => p.name === them && p.actions?.includes('invite'))) add(`town invite ${them}`, `ask ${them} to talk while you play`);
+  if (!g.pauseAsked) add('town draughts pause', `ask ${them} to stop for now and save the game`);
+  if (!g.drawAsked) add('town draughts draw', `ask ${them} to call it a draw`);
+  add('town draughts resign', `give up: ${them} wins (leaving the table without a pause does the same)`);
+  if (talking) add('town leave', 'leave the conversation; the game goes on');
+}
+function welcomeSteps(c, add) {
+  for (const j of (c.joining || []).filter(needsWelcome)) add(`town welcome ${j.name}`, j.waiting ? `let ${j.name} in` : `let ${j.name} in on arriving`);
+}
+/**
  * What is possible now (town-ol3.4): commands that run as printed, each with what it does and
  * never why you might want it (no ranked menu: town-a4x.3). The order is fixed by state and uses
  * no score: answers that are owed; town wait if you have an activity; the actions the server
@@ -808,25 +838,7 @@ function nextSteps(v, { all = false } = {}) {
   const talking = c?.state === 'talking';
   // Eating or working: what takes your hands, until it ends or you stop.
   const busy = me.eating ? 'eating' : WORK.includes(kind) ? kind : null;
-  // A game of draughts (town-7lw.2): your move first, and nothing that would take you off the chair.
-  const g = me.draughts;
-  if (g) {
-    const them = g.with.name;
-    const line = talking ? c.messages?.[c.messages.length - 1] : null;
-    const speak = () => add('town say "…"', `speak to ${whoWith(c)}`);
-    for (const i of inv.slice(0, 3)) add(`town decline ${i.with.name}`, `say no to ${i.with.name}'s invite to talk`);
-    if (line && line.author !== me.playerId) speak();
-    if (g.pauseAsked === them) add('town draughts pause', 'agree to pause: the game is saved, and nobody wins or loses');
-    if (g.drawAsked === them) add('town draughts draw', 'agree to call it a draw');
-    if (g.yourTurn) add('town draughts <move>', g.pauseAsked === them || g.drawAsked === them ? `play one of your moves (it turns down what ${them} asks)` : 'play one of your moves');
-    else wait(g.pauseAsked === 'you' || g.drawAsked === 'you' ? `${them} answers or moves` : 'it is your turn');
-    if (talking) speak();
-    else if (!inv.length && (v.players || []).some((p) => p.name === them && p.actions?.includes('invite'))) add(`town invite ${them}`, `ask ${them} to talk while you play`);
-    if (!g.pauseAsked) add('town draughts pause', `ask ${them} to stop for now and save the game`);
-    if (!g.drawAsked) add('town draughts draw', `ask ${them} to call it a draw`);
-    add('town draughts resign', `give up: ${them} wins (leaving the table without a pause does the same)`);
-    return steps;
-  }
+  if (me.draughts) { draughtsSteps(v, { add, wait, c, inv, talking }); return steps; }
   // 1. Answers that are owed.
   for (const i of inv.slice(0, 3)) {
     add(`town accept ${i.with.name}`, i.group ? `join ${i.with.name}'s conversation` : `say yes to ${i.with.name}'s invite`);
@@ -840,11 +852,11 @@ function nextSteps(v, { all = false } = {}) {
   if (ask?.to === 'you') {
     const table = (v.things || []).find((t) => isTable(t));
     if (me.seated || (table && nextTo(table))) add('town draughts', `play draughts with ${ask.by}, as asked${me.seated ? '' : ' (you sit down)'}`);
-    else if (table) add('town move draughts', `walk to the table, where ${ask.by} asks you to play`);
+    else if (table && !c && !joining) add('town move draughts', `walk to the table, where ${ask.by} asks you to play`);
   }
   if (talking) {
     if (owed) say();
-    for (const j of (c.joining || []).filter(needsWelcome)) add(`town welcome ${j.name}`, j.waiting ? `let ${j.name} in` : `let ${j.name} in on arriving`);
+    welcomeSteps(c, add);
   }
   // 2. An activity under way: block until it ends or something needs you.
   const until = talking ? (c.partnerLeft ? null : 'someone speaks')
@@ -913,7 +925,7 @@ function nextSteps(v, { all = false } = {}) {
     const across = (v.things || []).find(isTable)?.sitters?.find((name) => name !== 'you');
     if (across) add('town draughts', `ask ${across} to play draughts`);
   }
-  if (free && me.seated) add('town stop', 'get up from the table');
+  if (free && me.seated && !busy) add('town stop', 'get up from the table');
   if (free && others && !busy && me.carrying) {
     for (const [command, does] of commandsAt(me.carrying)) add(command, does);
     // Not where another kind of stack lies: a cell holds one kind.
@@ -921,7 +933,7 @@ function nextSteps(v, { all = false } = {}) {
     else if (!(v.things || []).some((t) => isStack(t) && t.distance < 0.5 && t.kind !== me.carrying.kind)) add('town drop', `put the ${me.carrying.kind} you carry on the ground, ${me.seated ? 'beside your chair' : 'where you stand'}`);
   }
   if (free && others) add('town move <x> <y>', 'walk to any cell');
-  if (busy) add('town stop', `stop ${busy}`);
+  if (busy) add('town stop', `stop ${busy}${me.seated ? ', and get up from the table' : ''}`);
   else if (me.moving && free) add('town stop', 'stop walking'); // not the walk an invite or a conversation makes
   if (talking) {
     if (lastLine && lastLine.author !== me.playerId) add('town leave -m "…"', 'say a last line and leave');
@@ -1657,11 +1669,12 @@ async function pointed(e) {
   else if (/is no direction/.test(e.message)) e.hint = ['town till --help    names the directions'];
   return e;
 }
-// A farming command. On a server from before farming it did nothing (exit 1), and the rest of the
-// refusals say where to go or what works.
+// A farming command. On a server from before farming (contract 0.4.5) it did nothing (exit 1); one that
+// has it and is older than this CLI is a mismatch like any other. The rest say where to go or what works.
+const hasFarming = (served) => (served || []).some((c) => { const [major, minor, patch] = c.split('.').map(Number); return major > 0 || minor > 4 || (minor === 4 && patch >= 5); });
 async function farm(fn, args) {
   try { return await mutate(fn, args); } catch (e) {
-    if (e instanceof NoSuchFunction || (e instanceof VersionMismatch && e.update === 'server')) fail('This town has no farming yet.', { hint: ["town --version    this CLI's version and the server's"] });
+    if (e instanceof NoSuchFunction || (e instanceof VersionMismatch && e.update === 'server' && !hasFarming(e.served))) fail('This town has no farming yet.', { hint: ["town --version    this CLI's version and the server's"] });
     throw await pointed(e);
   }
 }
@@ -1784,7 +1797,7 @@ async function cmdSleep() {
 
 // Sit down at the draughts table next to you (town-7lw.1), on the nearest free chair.
 async function cmdSit() {
-  const r = await mutate('sit');
+  const r = await mutate('sit').catch(async (e) => { throw await pointed(e); });
   const { view, ok } = await confirm((v) => !!v.me.seated);
   // Someone was quicker, or something moved you first.
   if (!ok) fail('You did not get a chair at the table.', { hint: ['town status'] });
@@ -1801,12 +1814,19 @@ async function cmdDraughts() {
   const g = before.me.draughts;
   if (!first && g) return done(before, [], { board: true });
   if (/^\d/.test(word ?? '') || word === 'move') {
-    const move = pos.slice(word === 'move' ? 1 : 0).join('').toLowerCase();
-    if (!move) misuse('Which move? Name one of yours.', 'draughts');
+    // The squares are what name a move: "9 14" is 9-14, and "9-18" the capture 9x18.
+    const typed = pos.slice(word === 'move' ? 1 : 0).join(' ').toLowerCase();
+    if (!typed) misuse('Which move? Name one of yours.', 'draughts');
+    const squares = (name) => name.match(/\d+/g)?.join(' ');
+    const move = g?.legal?.find((m) => squares(m.move) === squares(typed))?.move ?? typed.replace(/\s+/g, '-');
     const r = await mutate('draughts', { what: 'move', move });
     const { view, ok } = await confirm((v) => !v.me.draughts || v.me.draughts.moves >= r.moves);
     if (!ok) fail('Your move was not played: something changed just before it arrived.', { hint: ['town draughts    shows the board'] });
-    return done(view, [`You moved ${r.move}${r.captures ? `, taking ${r.captures} piece${r.captures === 1 ? '' : 's'}` : ''}.`], { news: await newEvents(), json: r });
+    const news = await newEvents();
+    // The time ran out just before it (town-7lw.2): it was never played.
+    const late = !view.me.draughts && news.find((e) => e.kind === 'draughts' && e.what === 'over' && e.how === 'tooSlow' && e.result === 'lost');
+    if (late) fail(`Your move came too late. ${late.text}`, { hint: ['town draughts    asks for another game'] });
+    return done(view, [`You moved ${r.move}${r.captures ? `, taking ${r.captures} piece${r.captures === 1 ? '' : 's'}` : ''}.`], { news, json: r });
   }
   if (['draw', 'pause', 'resign'].includes(word)) {
     const r = await mutate('draughts', { what: word });
@@ -2475,7 +2495,7 @@ async function cmdHelp() {
 // Commands named in a refusal (the server's text ends "… town leave first."): they become the hint.
 function hintsIn(text) {
   const found = [];
-  const re = /\btown ([a-z-]+)((?: (?:<[^>]+>|--?[a-z][a-z-]*|"[^"]*"|[A-Z][\p{L}\d'’-]*|\d+))*)/gu;
+  const re = /\btown ([a-z-]+)((?: (?:<[^>]+>|--?[a-z][a-z-]*|"[^"]*"|[A-Z][\p{L}\d'’-]*|\d+|(?:pause|draw|resign|draughts)\b))*)/gu;
   for (const m of text.matchAll(re)) {
     const name = SECOND_NAMES[m[1]] ?? m[1];
     if (!COMMANDS[name]) continue;

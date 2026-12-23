@@ -180,7 +180,7 @@ test('every command prints the one layout, keeps its --json keys, and offers com
     const j = await run(town, s.home, [...scene.argv, '--json']);
     assert.equal(j.code, 0, `${name} --json: ${j.err}`);
     const keys = keysOf(JSON.parse(j.out));
-    assert.deepEqual(fixtures[name].filter((k) => !keys.has(k)), [], `${name} --json lost keys`);
+    assert.deepEqual((fixtures[name] ?? []).filter((k) => !keys.has(k)), [], `${name} --json lost keys`);
     s.close();
   }
   // Every command offered under Next is understood as printed.

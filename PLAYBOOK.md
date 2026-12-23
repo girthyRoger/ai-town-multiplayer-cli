@@ -984,13 +984,14 @@ WHAT HAPPENS
   the move ends there; kings move and capture both ways.
   
   You win when the other player has no pieces left or no move to make. The game is a draw
-  after 20 moves each with no capture and no man moved, so being ahead does not win by
-  itself: whoever is ahead has to press on. It is also a draw when you both agree to one.
+  after 20 moves each with no capture and no man moved, however many pieces each has left.
+  It is also a draw when you both agree to one.
   You are reminded after 2 minutes without a move on your turn, and lose after 5.
   
   When you both agree to pause, the game is saved, and you two pick it up where it stood
   when you next play each other. Leaving the table without that loses the game: walking off,
-  town stop, sleeping, a door, or leaving the town. You can talk while you play.
+  town stop, a door, sleeping, falling asleep from exhaustion, or leaving the town. You can
+  talk while you play.
 
 REFUSED WHEN
   no table is next to you            town move draughts

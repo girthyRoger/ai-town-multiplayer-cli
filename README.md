@@ -230,8 +230,8 @@ uses. A CLI can also use one newer addition for one command without needing it e
 contract 0.4.4 everywhere (day, night and rest: energy, sleep, the time of day, the rooms in the houses).
 From 0.12.0 it needs 0.4.6 everywhere (0.4.5: carrying and farming, from soil to bread, and `eat`
 names its food; 0.4.6: mood, told in words), and from 0.13.0 it needs 0.4.7 (each feeling mood is
-made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`): against a server without it, a farming command says
-"This town has no farming yet." and exits with code 1, and every other command exits with code 3. Server changes that leave the contract alone or only add to it need no CLI update (see
+made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`): against a server without it, every command exits with code 3.
+On a server from before farming (contract 0.4.5), a farming command says "This town has no farming yet." and exits with code 1. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 
 ## Servers behind Cloudflare Access

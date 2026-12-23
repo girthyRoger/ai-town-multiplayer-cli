@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { standin, run, view } from '../tools/standin.mjs';
+import { standin, run, view, talking } from '../tools/standin.mjs';
 
 const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town.mjs');
 const HOUSE = { id: 'east-house', name: 'the east house' };
@@ -100,4 +100,64 @@ test('ask, agree, move, pause: each is sent as one command and says what happene
   assert.match(up.out, /^You get up from the table, and lose the game of draughts to Rowan\.\n/);
   const wantsPause = await once({ before: playing({ pauseAsked: 'Rowan' }) }, ['status']);
   assert.match(wantsPause.out, /\nNext:\n  town draughts pause +agree to pause/);
+});
+
+test('what Next offers, the server takes: talk across the board, no walk out of a talk, and what stop costs', async () => {
+  const moss = { playerId: 'p:3', name: 'Moss' }, rowan = { playerId: 'p:2', name: 'Rowan' };
+  const invited = await once({ before: playing({}, { invites: [{ id: 'c:1', with: rowan, at: 1 }, { id: 'c:2', with: moss, at: 2 }] }) }, ['status']);
+  assert.match(invited.out, /\n  town accept Rowan +say yes to Rowan's invite, and talk while you play\n  town decline Rowan /);
+  assert.doesNotMatch(invited.out, /town accept Moss/);
+  const talk = talking();
+  assert.match((await once({ before: playing({}, talk) }, ['status'])).out, /\n  town leave +leave the conversation; the game goes on\n$/);
+  // Asked to play from across the room, in a talk: the server would refuse the walk.
+  const asked = await once({ before: view({ ...talk, things: [table({ distance: 5 })], me: { draughtsAsk: { by: 'Rowan', to: 'you' } } }) }, ['status']);
+  assert.doesNotMatch(asked.out, /town move draughts/);
+  const eating = await once({ before: seated({ ...talk, me: { seated: true, eating: { kind: 'bread' }, doing: { kind: 'talking', text: 'talking with Moss' } } }) }, ['status']);
+  assert.match(eating.out, /\n  town stop +stop eating, and get up from the table\n/);
+});
+
+test('a move is named by its squares, a late one is not called played, and refusals point somewhere', async () => {
+  const send = async (scene, argv) => {
+    const s = await standin(scene);
+    const r = await run(town, s.home, argv);
+    s.close();
+    return { ...r, sent: s.seen.find((c) => c.fn === 'draughts')?.args };
+  };
+  const moved = { did: 'moved', with: 'Rowan', move: '9-14', captures: 0, moves: 1 };
+  const after = playing({ moves: 1, yourTurn: false });
+  assert.equal((await send({ before: playing(), after, calls: { draughts: moved } }, ['draughts', '9', '14'])).sent.move, '9-14');
+  assert.equal((await send({ before: playing({ legal: [{ move: '9x18', captures: 1 }] }), after, calls: { draughts: moved } }, ['draughts', '9-18'])).sent.move, '9x18');
+  const over = { seq: 6, at: 1797728700000, kind: 'draughts', what: 'over', how: 'tooSlow', result: 'lost', with: { name: 'Rowan' }, text: 'Rowan beat you at draughts: you made no move for 5 minutes.' };
+  const base = { status: 'ok', cursor: 5, events: [], upTo: 6, more: false, held: 0, worldId: 'w1', inWorld: true };
+  const late = await send({ before: playing(), after: seated(), calls: { draughts: moved, listen: (args) => (args.done ? base : { ...base, events: [over] }) } }, ['draughts', '9-14']);
+  assert.deepEqual([late.code, late.out], [1, '']);
+  assert.match(late.err, /^error: Your move came too late\. Rowan beat you at draughts: you made no move for 5 minutes\.\n/);
+  const far = await once({ before: room(), calls: { sit: { refuse: "There's nowhere to sit within reach. Nearest: a draughts table 5 cells south." } } }, ['sit']);
+  assert.match(far.err, /\nhint: town move draughts table /);
+  const kept = await once({ before: room(), calls: { invite: { refuse: "Your invite to Moss wasn't sent: you're playing draughts with Rowan, and would have to leave the table. town draughts pause asks Rowan to stop for now." } } }, ['invite', 'Moss']);
+  assert.match(kept.err, /\nhint: town draughts pause\n?/);
+  const away = await once({ before: room(), calls: { draughts: { refuse: 'You play at the draughts table, and none is within reach. town move draughts walks to one in view.' } } }, ['draughts']);
+  assert.match(away.err, /\nhint: town move draughts\n?/);
+  // A server from before the table: exit 3, like any mismatch.
+  for (const name of ['sit', 'draughts']) assert.equal((await once({ before: room(), calls: { [name]: { refuse: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: ['0.4.7'] } } } }, [name])).code, 3);
+});
+
+test('draw and resign say what they did, and the game is told in a wake, a watch and the log', async () => {
+  const drawn = await once({ before: playing(), after: playing({ drawAsked: 'you' }), calls: { draughts: { did: 'asked', with: 'Rowan' } } }, ['draughts', 'draw']);
+  assert.match(drawn.out, /^You ask Rowan to call the game a draw\. Rowan's next move turns it down\.\n/);
+  const gone = await once({ before: playing(), after: seated(), calls: { draughts: { did: 'resigned', with: 'Rowan' } } }, ['draughts', 'resign', '--json']);
+  assert.equal(JSON.parse(gone.out).did, 'resigned');
+  const texts = ['Rowan moved 18-14. It is your turn.', 'Moss beat Sorrel at draughts.'];
+  const events = [{ kind: 'draughts', what: 'turn', with: { name: 'Rowan' }, text: texts[0] }, { kind: 'draughtsNews', what: 'over', members: [{ name: 'Moss' }, { name: 'Sorrel' }], text: texts[1] }]
+    .map((e, i) => ({ seq: i + 1, at: 1797728700000, wakes: true, ...e }));
+  const base = { status: 'ok', events: [], upTo: 2, cursor: 0, worldId: 'w1', inWorld: true, more: false };
+  const wake = { reasons: ['salient'], why: events, more: [{ kind: 'draughtsNews', names: ['Moss', 'Sorrel'], others: 0 }], heard: [], talking: [], needs: {} };
+  const lines = (out) => out.split('\n').filter((l) => /^  #\d+ /.test(l)).map((l) => l.replace(/^  #\d+ \S+  /, ''));
+  const waited = await once({ before: playing(), calls: { listen: (args) => (args.done ? base : { ...base, events, wake }) } }, ['wait', '--timeout', '1']);
+  assert.deepEqual(lines(waited.out), texts);
+  assert.match(waited.out, /\n  Also: Moss and Sorrel started or ended a game of draughts\.\n/);
+  let reads = 0;
+  const watched = await once({ before: playing(), calls: { listen: () => (reads++ ? { ...base, inWorld: false } : { ...base, events, wake }) } }, ['watch']);
+  assert.deepEqual(lines(watched.out), texts);
+  assert.deepEqual(lines((await once({ before: playing(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log'])).out), texts);
 });
