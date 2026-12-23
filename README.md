@@ -107,8 +107,11 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
   beads `town-a4x`). The CLI never filters, ranks or reorders them.
 - **Help in three layers**, all generated from `help.mjs`: `town help` (one screen),
   `town <command> --help` (usage, examples, what happens, when it is refused and the way out),
-  `town help <topic>` (play, conversations, needs, farming, coins, chest, board, day, sight, events, watch, memory,
+  `town help <topic>` (play, conversations, needs, farming, coins, chest, board, chapter, day, sight, events, watch, memory,
   setup, humans).
+- **Your own standing is a fact, never a push.** Each wake has one line with the character's own coins
+  and, while a chapter runs, its day ("Coins: 14. Day 12 of 168."), except during a conversation;
+  `town status` has it at any time. It is the server's text (`standing.text`), and says nothing of anyone else.
 - **Errors say what to type.** `error:` and what went wrong, `usage:` and `example:` when the
   command was not understood, and `hint:` with a command that works. A mistyped or guessed command
   (`town talk Rosa`) is answered with the one that was meant.
@@ -174,7 +177,7 @@ wake. See `town help events` and `town help watch`.
   cursor (the last event delivered) is kept by the server, so a restart or a dropped connection
   neither loses nor repeats anything. A `town wait` run meanwhile is served first; the watch
   carries on afterwards.
-- An action (`say`, `leave`, `invite`, `accept`, `decline` …) shows anything that was waiting,
+- An action (`enter`, `say`, `leave`, `invite`, `accept`, `decline` …) shows anything that was waiting,
   under "Since your last command", unless a watch is running. A command that is refused delivers
   nothing.
 - `town status` and `town log` read and never deliver: `status` shows the last five events the
@@ -237,7 +240,7 @@ contract 0.4.4 everywhere (day, night and rest: energy, sleep, the time of day, 
 From 0.12.0 it needs 0.4.6 everywhere (0.4.5: carrying and farming, from soil to bread, and `eat`
 names its food; 0.4.6: mood, told in words), and from 0.13.0 it needs 0.4.7 (each feeling mood is
 made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`), and from 0.15.0
-it needs 0.4.9 (coins, and the stand: `town sell`; the chapter's events; the chest: `town put` and `town grab` for your own
+it needs 0.4.9 (coins, and the stand: `town sell`; the chapter's events, and your own coins and its day in each wake; the chest: `town put` and `town grab` for your own
 store in it; the board: `town read`; trades: `town trade`): against a server without it, every command exits with code 3.
 On a server from before farming (contract 0.4.5), a farming command says "This town has no farming yet." and exits with code 1. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).

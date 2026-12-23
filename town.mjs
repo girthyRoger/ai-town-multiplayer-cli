@@ -109,8 +109,9 @@ function needState() {
 // Contract 0.4.6 (town-eno.1) adds mood, told in words only.
 // Contract 0.4.7 (town-eno.5) tells each feeling mood is made of, in words; company is told there.
 // Contract 0.4.9 (epic town-3fb) adds coins, and the stand where the town buys: town sell; the chapter's
-// events; the chest, where each character has a store of their own: town put and town grab … from chest;
-// the board: town read; and trades: town trade.
+// events; a player's own standing (their coins and the chapter's day), in a wake and in look; the chest,
+// where each character has a store of their own: town put and town grab … from chest; the board: town
+// read; and trades: town trade.
 const CLI = { version: '0.15.0', build: 'dev', contract: '0.4.9' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
@@ -1282,7 +1283,7 @@ function wakeText(w, v) {
   // The server's own last line: how the latest conversation or invite in this wake ended.
   if (w.last && !w.why.some((e) => e.seq === w.last.seq)) result.push(`Last: ${eventText(w.last)}`);
   if (!v?.me?.inWorld) return [...result, nextText([['town enter', 'walk into the town']])].join('\n');
-  return frame(v, { result, needs: w.needs ?? {}, view: WAKE_VIEW, effects: w.effects || [], steps: nextSteps(v, { all: true }) });
+  return frame(v, { result, needs: w.needs ?? {}, middle: standingLines(w.standing), view: WAKE_VIEW, effects: w.effects || [], steps: nextSteps(v, { all: true }) });
 }
 
 // As JSON (--json, --forward-to): the event as the server gives it, plus `line`, the text shown.
@@ -1482,7 +1483,11 @@ async function cmdEnter() {
   const result = [`You are in the town as ${view.me.name}.`];
   if (first) result.push('', 'How to play (shown once; again with: town help play)', ...TOPICS.play.body.map((l) => '  ' + l), ...(news.length ? [] : ['']));
   result.push(...news);
-  printJSONorText({ ok, look: view }, frame(view, { result, view: STATUS_VIEW, steps: nextSteps(view, { all: true }) }));
+  // What you are told on coming in, such as the chapter that is running (town-3fb.7), is told here;
+  // the first wake then does not repeat it.
+  const told = await newEvents();
+  result.push(...since(told));
+  printJSONorText({ ok, events: told.map(eventJSON), look: view }, frame(view, { result, view: STATUS_VIEW, steps: nextSteps(view, { all: true }) }));
 }
 
 // The conversation as status shows it: who with and whose turn, the last lines, anyone joining;
@@ -1530,8 +1535,12 @@ async function recentLines(n) {
 // `town status` (and `town look`): where you are, what is happening, what you can do. It shows
 // the town as it is now and never delivers an event; it does not count the ones being held
 // either (town-ol3.7). Before sign-in, or outside the town, it says which step is next.
-// Your coins (town-3fb.2): in status and town character only, and nobody else's but in town read.
-const coinsLine = (v) => (v.me.coins !== undefined ? [`Coins: ${v.me.coins}.`] : []);
+// Your own coins and the chapter's day (town-3fb.7), in the server's words: "Coins: 14. Day 12 of 168."
+// A wake prints its own `standing`, which the server leaves out during a conversation; status prints
+// look's, which is there at any time. Nobody else's coins are shown but in town read.
+const standingLines = (standing) => (standing?.text ? [standing.text] : []);
+// From a server that sends no standing yet, the coins alone (town-3fb.2).
+const coinsLine = (v) => (v.me.standing ? standingLines(v.me.standing) : v.me.coins !== undefined ? [`Coins: ${v.me.coins}.`] : []);
 // Offers to trade waiting for an answer (town-3fb.5): those made to you, then yours, each with the
 // commands that answer it.
 const offerLines = (v) => {
@@ -2611,6 +2620,7 @@ const TOPIC_NAMES = {
   farm: 'farming', soil: 'farming', field: 'farming', wheat: 'farming', flour: 'farming', bread: 'farming', water: 'farming', barrel: 'farming', windmill: 'farming', oven: 'farming',
   tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
+  chapters: 'chapter',
   stores: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',
 };

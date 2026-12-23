@@ -108,7 +108,7 @@ test('coins are a number in status and character, there while away, and on no ot
   assert.match(await sheet({ carrying: null, coins: 25 }), /\nCarrying: nothing\nCoins: 25\n$/);
   assert.match(await sheet({ carrying: null, coins: 0 }), /\nCoins: 0\n/);
   assert.match(await sheet({ inWorld: false, carrying: null, coins: 25 }), /\nCoins: 25\nYou are not in the town now; this is how you left it\.\n/);
-  // An action and a wake do not tell them, and nobody else's are shown, even if they were sent.
+  // An action does not tell them, nor a wake sent none (town-3fb.7), and nobody else's are shown, even if they were sent.
   const before = view({ me: { coins: 12 }, players: [{ ...view().players[0], coins: 7 }] });
   const listen = (args) => (args.done ? { status: 'ok', events: [], upTo: 6 } : { status: 'ok', cursor: 5, upTo: 6, more: false, worldId: 'w1', inWorld: true, events: [{ seq: 6, at: 1, kind: 'hunger', state: 'hungry', wakes: true }],
     wake: { reasons: ['salient'], why: [{ seq: 6, at: 1, kind: 'hunger', state: 'hungry' }], more: [], heard: [], talking: [], needs: {}, effects: ['A stand: the town buys wheat, flour and bread here. Next to one, town sell sells what you carry.'] } });

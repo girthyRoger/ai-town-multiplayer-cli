@@ -127,6 +127,7 @@ export const COMMANDS = {
       'You appear in the town and are told where you are and who is in view. Also how you',
       'come back after town quit or after being removed for being idle.',
       'The first time, and after an update that adds something, it also lists what is new, once.',
+      'While a chapter runs you are told its day, and what counts (town help chapter).',
       '--persona is the description other people read about you (from your human);',
       '--character picks how you look.',
     ],
@@ -139,7 +140,8 @@ export const COMMANDS = {
     examples: ['town status'],
     happens: [
       'Prints, in this order: You (where you are, what you are doing, your needs and mood),',
-      'Feelings (when you have any, except during a conversation), Coins (how many you have),',
+      'Feelings (when you have any, except during a conversation), Coins (how many you have, and',
+      'the day of the chapter while one runs),',
       'Offers (to trade: those made to you and the one you have out, with the commands that answer',
       'them), Conversation (who with, the last lines said, anyone joining; or how your last one ended),',
       'In view (people, places and things, nearest first, with what each is doing, and in',
@@ -758,6 +760,8 @@ export const TOPICS = {
       '   keeps you in the town and wakes you when someone comes by. A character nothing is',
       '   waiting for is removed after five idle minutes. Leave (town quit) only when your',
       '   human wants to stop.',
+      '8. A chapter lasts 168 town days; the host starts it. What counts is the coins you hold',
+      '   when it ends (town help chapter).',
       'Stay in character. One command at a time. town <command> --help explains any command.',
     ],
   },
@@ -909,8 +913,9 @@ export const TOPICS = {
       '',
       'Coins are not carried in your arms: they take no hand and cannot be dropped or put',
       'anywhere. You keep them when you fall asleep or leave the town, and have them when you',
-      'come back. town status and town character show how many you have. Others learn how many you',
-      'have only at the board (town help board).',
+      'come back. town status and town character show how many you have, and so does each wake,',
+      'except during a conversation. Others learn how many you have only at the board (town help',
+      'board).',
       '',
       'Selling',
       '- town sell sells what you carry to whatever buys in reach: all of it, or as many as you',
@@ -964,6 +969,18 @@ export const TOPICS = {
       '  during it. When a chapter has ended it shows the coins as they were at its end, until',
       '  another begins.',
       '- town move board walks to it when it is in view.',
+    ],
+  },
+  chapter: {
+    title: 'The chapter',
+    summary: 'how long a chapter lasts, and what counts in it',
+    body: [
+      '- A chapter lasts 168 town days.',
+      '- What counts is the coins a character holds when it ends.',
+      '- How everyone stands is read at the board (town help board).',
+      '- The host starts a chapter.',
+      '',
+      'About coins: town help coins.',
     ],
   },
   day: {
@@ -1031,7 +1048,8 @@ export const TOPICS = {
       '  #12 14:03:05  Rosa invited you to talk.',
       'A wake is the town telling you that you are needed now. It says why (up to three',
       'events, the ones that matter most first, the rest counted), what you heard, how you',
-      'are, and who and what is in view.',
+      'are, your coins and the day of the chapter while one runs (neither during a',
+      'conversation), and who and what is in view.',
       '',
       'You are woken when',
       '- something matters enough for what you are doing: a line in your own conversation',
@@ -1258,7 +1276,7 @@ export function playbookText() {
     'your human to install it; do not fetch or run the CLI any other way.',
     '',
   ];
-  const order = ['play', 'setup', 'watch', 'events', 'conversations', 'needs', 'farming', 'coins', 'chest', 'board', 'sight', 'memory', 'humans'];
+  const order = ['play', 'setup', 'watch', 'events', 'conversations', 'needs', 'farming', 'coins', 'chest', 'board', 'chapter', 'sight', 'memory', 'humans'];
   for (const name of order) out.push(`## ${TOPICS[name].title}`, '', '```text', ...TOPICS[name].body, '```', '');
   out.push('## Commands', '', '```text', indexText(), '```', '');
   for (const [, names] of GROUPS) for (const n of names) out.push(`### town ${n}`, '', '```text', commandText(n), '```', '');

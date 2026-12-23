@@ -26,6 +26,13 @@ export const FEELINGS = {
 };
 const ATE = 'You ate a bread: it lifts your mood somewhat.';
 
+/** A player's own standing as the server sends it: their coins, and the chapter's day ({ day, days }) or null. */
+export function standing(coins, today = null) {
+  const last = !!today && today.day === today.days;
+  return { coins, chapter: today && { ...today, ...(last ? { last } : {}) },
+    text: `Coins: ${coins}.${today ? ` Day ${today.day} of ${today.days}${last ? ', the last' : ''}.` : ''}` };
+}
+
 /** What `look` returns: someone doing nothing at (4, 4), Moss, Rosa, a berry bush and the pond in view. */
 export function view(over = {}) {
   return {
@@ -36,7 +43,8 @@ export function view(over = {}) {
     conversation: null, invites: [], myInvite: null, left: [], endings: [], lastConversation: null,
     eventLog: { last: 9, delivered: 5, following: false },
     ...over,
-    me: { name: 'Ada', inWorld: true, playerId: 'p:1', position: { x: 4, y: 4 }, moving: false, doing: { kind: 'nothing', text: 'doing nothing' }, needs: { hunger: 'hungry', social: 'fine' }, ...over.me },
+    me: { name: 'Ada', inWorld: true, playerId: 'p:1', position: { x: 4, y: 4 }, moving: false, doing: { kind: 'nothing', text: 'doing nothing' }, needs: { hunger: 'hungry', social: 'fine' },
+      ...(over.me?.coins !== undefined && over.me.inWorld !== false ? { standing: standing(over.me.coins) } : {}), ...over.me },
   };
 }
 export const talking = (over = {}) => ({
@@ -155,7 +163,14 @@ function market(s, { no, near, nearest, room }) {
     const rows = all().filter((p) => p.cli !== 'none').map((p) => ({ name: p.name, coins: p.coins })).sort((a, b) => b.coins - a.coins || a.name.localeCompare(b.name));
     s.written = { asOf, standings: rows.map((r) => ({ place: rows.findIndex((x) => x.coins === r.coins) + 1, ...r })) };
   };
-  const chapterTold = (event) => tell(ada, { kind: 'chapter', wakes: true, ...event });
+  // Told to those in the town. What someone away missed of a chapter's end is not played here.
+  const chapterTold = (event) => { if (s.inWorld) tell(ada, { kind: 'chapter', wakes: true, ...event }); };
+  /** Ada comes into the town: she is told of the chapter running, every time, and once however often she came in unheard. */
+  const entering = () => {
+    if (!today()) return;
+    for (let i = queue.length; i--;) if (queue[i].kind === 'chapter' && queue[i].what !== 'ended') queue.splice(i, 1);
+    chapterTold({ what: 'running', ...today(), onEntering: true, text: `A chapter is running: day ${s.chapter.day} of ${DAYS}. What counts is the coins you hold when it ends.` });
+  };
   const endChapter = () => { s.chapter.ended = true; chapterTold({ what: 'ended', coins: s.coins, text: `The chapter has ended. You held ${coinsText(s.coins)}.` }); write('end'); };
   const host = {
     startChapter() { s.chapter = { day: 1 }; for (const p of all()) p.coins = 0; chapterTold({ what: 'began', day: 1, days: DAYS, text: `A chapter has begun. It lasts ${DAYS} days. What counts is the coins you hold when it ends.` }); write('start'); },
@@ -280,7 +295,8 @@ function market(s, { no, near, nearest, room }) {
   }
   const ending = (name, how) => { const p = named(name); for (const o of s.offers.filter((x) => x.from === p || x.to === p)) over(o, { how, by: p }); return p; };
   return {
-    stored, atChest, actionsAtChest, fromStore, intoStore, read, trade, offersSeen,
+    stored, atChest, actionsAtChest, fromStore, intoStore, read, trade, offersSeen, entering,
+    standing: () => standing(s.coins, today()),
     pending: () => { step(); return queue.splice(0); },
     /** What the others, the host and the time do. */
     town: {
@@ -357,12 +373,13 @@ export const SCENES = {
  * `day`, as on the server, so the next day it buys afresh. With `chest` or `board` ([x, y]) there is one, with
  * `others` ([{ name, at }]) there are people to trade with; `town` in what it returns is what they, the host and
  * the time do (see market). It answers and refuses in the server's words (convex/town.ts there), walks at
- * once, and ends work at the next `listen`. `over` replaces any of what it starts with.
+ * once, and ends work at the next `listen`. `inWorld: false` starts Ada outside the town, and `talking` puts her
+ * in a conversation with Moss: then a wake has no `standing`, and look still does. `over` replaces any of what it starts with.
  */
 export function farm(over = {}) {
   const s = {
     at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', mood: 'neutral', feelings: [], barrel: 5, oven: { flour: 0, water: 0 }, stacks: [], coins: 0, stand: [18, 8], day: 1, bought: { day: 1 },
-    chest: null, store: {}, spoiled: [], board: null, written: null, sections: [], chapter: null, others: [], offers: [], explained: [],
+    chest: null, store: {}, spoiled: [], board: null, written: null, sections: [], chapter: null, others: [], offers: [], explained: [], inWorld: true, talking: false,
     plots: [[3, 3, 'ripe'], [4, 3, 'ripe'], [5, 3, 'ripe'], [6, 3, 'growing']].map(([x, y, state]) => ({ x, y, state, crop: 'wheat' })), ...over,
   };
   let seq = 5;
@@ -413,7 +430,10 @@ export function farm(over = {}) {
   };
   const people = () => s.others.map((p) => ({ playerId: p.id, name: p.name, description: '', position: p.at, distance: Math.round(off(p.at.x, p.at.y) * 100) / 100, direction: way(p.at.x, p.at.y), status: 'free', movement: { kind: 'standing' },
     ...(p.asleep ? { asleep: true } : {}), ...(p.carrying ? { carrying: p.carrying } : {}), actions: p.asleep ? [] : ['invite'] }));
-  const seen = () => view({ players: people(), places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, feelings: s.feelings, coins: s.coins, ...m.offersSeen(),
+  // How Ada is, as a wake tells it: during a conversation neither her mood nor her standing.
+  const howSheIs = () => (s.talking ? { needs: {} } : { needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, standing: m.standing() });
+  const seen = () => (!s.inWorld ? view({ players: [], places: [], things: [], me: { inWorld: false } }) : s.talking ? view({ ...talking(), me: { ...talking().me, coins: s.coins, standing: m.standing() } }) : awake());
+  const awake = () => view({ players: people(), places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, feelings: s.feelings, coins: s.coins, standing: m.standing(), ...m.offersSeen(),
     ...(s.carrying ? { carrying: { ...s.carrying, ...(s.carrying.kind === 'bread' ? { actions: ['eat bread'] } : {}) } } : {}),
     ...(s.doing === 'eating' ? { eating: { kind: 'bread' } } : {}), doing: s.doing ? { kind: s.doing, text: s.doing === 'eating' ? 'eating bread' : s.doing } : { kind: 'nothing', text: 'doing nothing' } } });
   const nearest = (kind) => { const t = things().find((x) => x.kind === kind); return ` Nearest: ${kind === 'windmill' ? 'the east windmill' : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`} ${Math.round(t.distance)} cells ${t.direction}${kind === 'windmill' ? '' : `, by ${t.near.name}`}.`; };
@@ -426,6 +446,8 @@ export function farm(over = {}) {
     eating: () => { give(1); s.hunger = 'fine'; s.mood = 'content'; s.feelings = [FEELINGS.ateBread]; return { kind: 'ateBread', reason: 'full', state: 'fine', text: `You ate a bread, and you are full. ${ATE}`, moodText: ATE, feelingText: ATE }; },
   };
   const calls = {
+    join: () => { if (!s.inWorld) { s.inWorld = true; m.entering(); } return null; },
+    leaveWorld: () => { s.inWorld = false; s.carrying = null; return null; },
     log: { worldId: 'w1', inWorld: true, events: [] },
     moveTo: ({ target }) => {
       const t = things().find((x) => x.kind === target);
@@ -499,7 +521,7 @@ export function farm(over = {}) {
         // Told once: what a chest and a board are.
         const effects = Object.keys(EFFECTS).filter((k) => SPOTS[k] && !s.explained.includes(k) && args.observe);
         s.explained.push(...effects);
-        return { ...idle, cursor: happened[0].seq - 1, events: happened, upTo: seq, ...(args.observe ? { wake: { reasons: ['salient'], why: happened.slice(0, 3), more: [], heard: [], talking: [], needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, effects: effects.map((k) => EFFECTS[k]) } } : {}) };
+        return { ...idle, cursor: happened[0].seq - 1, events: happened, upTo: seq, ...(args.observe ? { wake: { reasons: ['salient'], why: happened.slice(0, 3), more: [], heard: [], talking: [], ...howSheIs(), effects: effects.map((k) => EFFECTS[k]) } } : {}) };
       }
       if (!s.doing) return { ...idle, cursor: seq, upTo: seq };
       const mood = s.mood;
@@ -507,7 +529,7 @@ export function farm(over = {}) {
       s.doing = null;
       // A change of mood's word is an event of its own, after the one that tells what happened.
       const felt = s.mood === mood ? [] : [{ seq: ++seq, at: Date.now(), wakes: false, kind: 'mood', state: s.mood, text: `You ate a bread. You feel ${s.mood}.` }];
-      return { ...idle, events: [event, ...felt], upTo: seq, wake: { reasons: ['activityEnded'], why: [event, ...felt], more: [], heard: [], talking: [], needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood } } };
+      return { ...idle, events: [event, ...felt], upTo: seq, wake: { reasons: ['activityEnded'], why: [event, ...felt], more: [], heard: [], talking: [], ...howSheIs() } };
     },
   };
   return { before: seen, calls, state: s, town: m.town };
