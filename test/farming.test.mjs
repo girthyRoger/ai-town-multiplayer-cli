@@ -151,7 +151,7 @@ test('eat names its food; without one the refusal prints each command that works
 });
 
 test('other names work and are not taught', async () => {
-  const names = { grab: [['take'], ['get'], ['pick', 'up']], drop: [['put', 'down']], put: [['store'], ['pour'], ['fill'], ['load']], plant: [['sow']], harvest: [['reap']] };
+  const names = { grab: [['take'], ['get'], ['pick', 'up']], drop: [['put', 'down']], put: [['pour'], ['fill'], ['load']], plant: [['sow']], harvest: [['reap']] };
   const reply = { grab: { kind: 'wheat', taken: 1, left: 0, holding: null }, drop: { kind: 'wheat', put: 1, onTile: 1, holding: null }, put: { kind: 'water', put: 1, into: 'barrel', state: 'full', holding: null }, plant: { crop: 'wheat', tiles: 1, already: true }, harvest: { tiles: 1, already: true } };
   const words = { grab: ['wheat', '3'], drop: ['3'], put: ['barrel', '1'], plant: ['wheat'], harvest: [] };
   // Taught: everything but the line on a command's own page that lists its other names.

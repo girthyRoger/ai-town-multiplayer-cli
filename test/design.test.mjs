@@ -31,7 +31,7 @@ function commandsIn(text) {
     else block = null;
   }
   // The command is what stands before the gap; what only the player can choose is filled in.
-  return found.map((c) => c.split(/\s{2,}/)[0].replace('<name>', 'Moss').replace('<x> <y>', '10 12').replace('"…"', 'hello').replace('<town address>', 'http://127.0.0.1:1'));
+  return found.map((c) => c.split(/\s{2,}/)[0].replace('<name>', 'Moss').replace('<kind>', 'wheat').replace('<x> <y>', '10 12').replace('"…"', 'hello').replace('<town address>', 'http://127.0.0.1:1'));
 }
 const argvOf = (command) => command.replace(/^town /, '').match(/"[^"]*"|\S+/g).map((w) => w.replace(/^"|"$/g, ''));
 // A town where everything typed correctly is either done or refused, at once: to see that a

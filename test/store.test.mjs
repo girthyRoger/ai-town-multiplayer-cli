@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { standin, run, view, farm, SCENES } from '../tools/standin.mjs';
-import { TOPICS, NEWS, commandText, playbookText, topicText } from '../help.mjs';
+import { standin, run, view, farm, chest } from '../tools/standin.mjs';
+import { TOPICS, commandText, playbookText, topicText } from '../help.mjs';
 
 const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town.mjs');
 const once = async (scene, argv) => { const s = await standin(scene); const r = await run(town, s.home, argv); s.close(); return { ...r, seen: s.seen }; };
@@ -26,72 +26,99 @@ const wait = ['wait', '--timeout', '1'];
 const wheat = (count) => ({ kind: 'wheat', count });
 const fresh = (count) => ({ kind: 'bread', count, freshness: 'fresh' });
 const CHEST = [4, 5];
+const ADVICE = /\b(?:should|better|best|worth|try to|tip:|recommend|most(?! it)|goal|aim|win|rich|safe)\b/i;
 const sent = (p, fn) => p.s.seen.filter((c) => c.fn === fn).map(({ args: { token, contract, ...args } }) => args);
 
-test('put and grab move things between the arms and the store, all or a count, and say what is there after', async () => {
-  const p = await play({ chest: CHEST, carrying: wheat(12) });
-  assert.equal(first(await p.go('put 5')), 'You put 5 wheat into the chest. Your store there now has 5 wheat. You still carry 7 wheat.');
-  assert.equal(first(await p.go('put chest')), 'You put 7 wheat into the chest. Your store there now has 12 wheat.');
-  assert.equal(first(await p.go('grab wheat 2')), 'You took 2 wheat out of your store in the chest; 10 left in it.');
-  assert.equal(first(await p.go('grab wheat from the chest')), 'You took 10 wheat out of your store in the chest; none is left in it.');
-  assert.deepEqual(sent(p, 'put'), [{ count: 5 }, { kind: 'chest' }]);
-  assert.deepEqual(sent(p, 'grab'), [{ kind: 'wheat', count: 2 }, { kind: 'wheat', from: 'chest' }]);
+const LISTED = /\b(?:40|43|44|75|15) (?:wheat|flour|bread)|(?:wheat|flour|bread) \d+ of|"holds"|"items"|"store":|your store:/i;
+
+test('town store lists every kind with the most the store holds, and changes nothing', async () => {
+  const p = await play({ chest: CHEST, store: { wheat: 40, bread: 3 } });
+  assert.equal(first(await p.go('store')), 'Your store in the chest: wheat 40 of 75, flour 0 of 75, bread 3 of 15 (fresh).');
+  const json = JSON.parse((await p.go('store', '--json')).out);
+  assert.deepEqual([json.ok, json.kind, json.items], [true, 'chest', [{ kind: 'wheat', count: 40, holds: 75 }, { kind: 'flour', count: 0, holds: 75 }, { kind: 'bread', count: 3, holds: 15, freshness: 'fresh' }]]);
+  assert.deepEqual(p.state.store, { wheat: 40, bread: 3 });
   p.close();
-  // What does not fit stays in the arms; bread is told with its freshness, several kinds together.
+  assert.equal(first(await once(farm({ chest: CHEST }), ['store'])), 'Your store in the chest: wheat 0 of 75, flour 0 of 75, bread 0 of 15.');
+});
+
+test('deposit and withdraw move things between the arms and the store, all or a count, and say what it then has', async () => {
+  const p = await play({ chest: CHEST, carrying: wheat(12) });
+  assert.equal(first(await p.go('deposit 5')), 'You put 5 wheat into your store in the chest. It now has wheat 5 of 75. You still carry 7 wheat.');
+  assert.equal(first(await p.go('deposit')), 'You put 7 wheat into your store in the chest. It now has wheat 12 of 75.');
+  assert.equal(first(await p.go('withdraw wheat 2')), 'You took 2 wheat out of your store in the chest. It now has wheat 10 of 75. You carry 2 wheat.');
+  assert.equal(first(await p.go('withdraw wheat')), 'You took 10 wheat out of your store in the chest. It now has wheat 0 of 75. You carry 12 wheat.');
+  assert.deepEqual([sent(p, 'deposit'), sent(p, 'withdraw'), sent(p, 'put'), sent(p, 'grab')], [[{ count: 5 }, {}], [{ kind: 'wheat', count: 2 }, { kind: 'wheat' }], [], []]);
+  p.close();
+  // What does not fit stays in the arms; no more is taken than they hold.
   const q = await play({ chest: CHEST, carrying: fresh(5), store: { bread: 12, wheat: 40 } });
-  assert.equal(first(await q.go('put')), 'You put 3 bread into the chest. Your store there now has 40 wheat and 15 bread (fresh). You still carry 2 bread (fresh).');
-  assert.equal(first(await q.go('grab bread')), 'You took 3 bread out of your store in the chest; 12 left in it.');
-  const json = JSON.parse((await q.go('put', '1', '--json')).out);
-  assert.deepEqual([json.ok, json.kind, json.put, json.into, json.store], [true, 'bread', 1, 'chest', [wheat(40), fresh(13)]]);
+  assert.equal(first(await q.go('deposit')), 'You put 3 bread into your store in the chest. It now has bread 15 of 15 (fresh). 2 did not fit. You still carry 2 bread (fresh).');
+  assert.equal(first(await q.go('withdraw bread')), 'You took 3 bread out of your store in the chest. It now has bread 12 of 15 (fresh). You carry 5 bread (fresh).');
+  const json = JSON.parse((await q.go('deposit', '1', '--json')).out);
+  assert.deepEqual([json.ok, json.kind, json.deposited, json.into, json.store], [true, 'bread', 1, 'chest', { kind: 'bread', count: 13, holds: 15, freshness: 'fresh' }]);
   q.close();
 });
 
-test('what is in the store is in status next to the chest, and nowhere else', async () => {
-  const p = await play({ chest: [4, 9], carrying: wheat(12), store: { wheat: 40, bread: 3 } });
-  assert.deepEqual(row(await p.go('status'), 'chest'), ['chest', '5 cells south, by the bakery']);
-  assert.ok(!next(await p.go('status')).some((c) => /chest/.test(c) && c !== 'town move chest'));
-  const walked = await p.go('move chest');
-  assert.equal(first(walked), 'You are at (4, 8).');
-  assert.doesNotMatch(walked.out, /40 wheat|your store:/);
-  const near = await p.go('status');
-  assert.deepEqual(row(near, 'chest'), ['chest', '1 cell south, by the bakery', 'your store: 40 wheat, 3 bread (fresh) (town put chest, town grab wheat)']);
-  // A wake next to it, a conversation's screens and the character sheet do not tell it.
-  p.town.startChapter();
-  assert.doesNotMatch((await p.go(...wait)).out, /40 wheat|your store:/);
+test('put and grab do not reach a store', async () => {
+  const p = await play({ chest: CHEST, carrying: wheat(5), store: { flour: 9 } });
+  assert.deepEqual(refusal(await p.go('put')), ["error: There's nothing that takes wheat in reach. town drop puts it down.", 'hint: town drop']);
+  p.state.carrying = null;
+  assert.deepEqual(refusal(await p.go('grab flour')), ["error: There's no flour in reach, and none in view.", status]);
+  assert.deepEqual([p.state.store, p.state.carrying], [{ flour: 9 }, null]);
   p.close();
-  const none = await once(farm({ at: { x: 4, y: 4 }, chest: CHEST }), ['status']);
-  assert.deepEqual(row(none, 'chest'), ['chest', '1 cell south, by the bakery', 'your store: empty']);
+  for (const name of ['put', 'grab']) assert.doesNotMatch(commandText(name), /\bstore\b|chest|from </);
 });
 
-test('Next offers put and grab only when the server does, naming the ground or the chest when both have it', async () => {
-  const both = await once(farm({ at: { x: 4, y: 4 }, chest: CHEST, store: { wheat: 5 }, stacks: [{ kind: 'wheat', count: 3, x: 4, y: 4 }] }), ['status']);
-  assert.ok(next(both).includes('town grab wheat from chest') && next(both).includes('town grab wheat from ground'));
-  assert.ok(!next(both).includes('town grab wheat') && !next(both).some((c) => c.startsWith('town put')));
-  const thing = (actions, store) => ({ id: 'chest:1', kind: 'chest', distance: 1, direction: 'south', near: { id: 'copse', name: 'the copse' }, cells: [[4, 5]], store, actions });
-  const offered = async (actions, store = [wheat(5)]) => next(await once({ before: view({ players: [], things: [thing(actions, store)], me: { carrying: wheat(2) } }) }, ['status']));
-  assert.deepEqual((await offered([])).filter((c) => /put|grab/.test(c)), []);
-  assert.deepEqual((await offered(['put', 'grab wheat'])).filter((c) => /put|grab/.test(c)), ['town put chest', 'town grab wheat']);
+test('no status, wake, log or character sheet carries what is in the store, as text or --json, next to the chest or not', async () => {
+  for (const at of [{ x: 4, y: 4 }, { x: 4, y: 9 }]) {
+    const p = await play({ at, chest: CHEST, store: { wheat: 40, flour: 43, bread: 15 } });
+    const near = at.y === 4;
+    assert.deepEqual(row(await p.go('status'), 'chest'), near ? ['chest', '1 cell south, by the bakery', '(town store, town withdraw <kind>)'] : ['chest', '4 cells north, by the bakery']);
+    for (const argv of [['status'], ['log'], ['character'], wait]) {
+      for (const json of [[], ['--json']]) {
+        if (argv === wait) p.town.startChapter();
+        const r = await p.go(...argv, ...json);
+        if (argv !== wait) assert.ok(r.code === 0 || argv[0] === 'character', r.err);
+        else assert.match(r.out, /chapter has begun/i);
+        // What a chest is, told once, names what one holds, and is the same for everyone.
+        assert.doesNotMatch(r.out.replace(/up to 75 wheat, 75 flour and 15 bread/g, ''), LISTED, `${argv.join(' ')} ${json}`);
+      }
+    }
+    p.close();
+  }
+  // Nor what follows a walk to it, nor the screen after another command there.
+  const w = await play({ chest: [4, 9], store: { wheat: 40 } });
+  const walked = await w.go('move chest');
+  assert.equal(first(walked), 'You are at (4, 8).');
+  assert.doesNotMatch(walked.out, LISTED);
+  w.close();
+});
+
+test('Next and the chest\'s row offer a command only when the server does', async () => {
+  const offered = async (actions) => {
+    const r = await once({ before: view({ players: [], things: [chest(actions)], me: { carrying: wheat(2) } }) }, ['status']);
+    return [next(r).filter((c) => /^town (store|deposit|withdraw|put|grab)/.test(c)), row(r, 'chest')[2]];
+  };
+  assert.deepEqual(await offered([]), [[], undefined]);
+  assert.deepEqual(await offered(['store', 'withdraw']), [['town store', 'town withdraw <kind>'], '(town store, town withdraw <kind>)']);
+  assert.deepEqual(await offered(['store', 'deposit', 'withdraw']), [['town store', 'town deposit', 'town withdraw <kind>'], '(town store, town deposit, town withdraw <kind>)']);
+  const far = await once(farm({ chest: [4, 9], carrying: wheat(1) }), ['status']);
+  assert.deepEqual(next(far).filter((c) => /chest|store|deposit|withdraw/.test(c)), ['town move chest']);
 });
 
 test('each refusal is shown with its reason, exits 1, and hints only at what is named', async () => {
+  const far = "There's no store in reach. Nearest: a chest 5 cells south, by the bakery.", go = 'hint: town move chest    walks to it';
   const cases = [
-    [{ chest: [4, 9], carrying: wheat(1) }, 'put', "There's nothing that takes wheat in reach. Nearest: a chest 5 cells south, by the bakery. town drop puts it down.", 'hint: town move chest    walks to it', '      town drop'],
-    [{ chest: [4, 9], carrying: wheat(1) }, 'put chest', "There's no chest in reach. Nearest: a chest 5 cells south, by the bakery. town drop puts it down.", 'hint: town move chest    walks to it', '      town drop'],
-    [{ chest: [4, 9] }, 'grab wheat from chest', "There's no chest in reach. Nearest: a chest 5 cells south, by the bakery.", 'hint: town move chest    walks to it'],
-    [{}, 'grab wheat from chest', "There's no chest in reach, and none in view.", status],
-    [{ chest: CHEST }, 'put', "You're not carrying anything.", status],
-    [{ chest: CHEST, carrying: { kind: 'water', count: 2 } }, 'put chest', "A chest takes only wheat, flour and bread, and you're carrying 2 water. town drop tips it out.", 'hint: town drop'],
-    [{ chest: CHEST, carrying: wheat(5), store: { wheat: 75 } }, 'put', 'Your store is full of wheat: 75 is as much as it holds.', status],
-    [{ chest: CHEST, carrying: wheat(5) }, 'put 6', "You're carrying only 5 wheat.", status],
-    [{ chest: CHEST }, 'grab wheat from chest', "There's no wheat in your store.", status],
-    [{ chest: CHEST }, 'grab flour', "There's no flour in your store or on the ground in reach, and none in view.", status],
-    [{ chest: CHEST, store: { wheat: 40 } }, 'grab wheat 41', 'Your store has only 40 wheat.', status],
-    [{ chest: CHEST, store: { wheat: 40 }, carrying: { kind: 'flour', count: 1 } }, 'grab wheat', "You're carrying 1 flour, and you can carry only one kind of thing at a time. town drop puts it down.", 'hint: town drop'],
-    [{ chest: CHEST, store: { wheat: 40 }, carrying: wheat(25) }, 'grab wheat', 'Your arms are full: 25 wheat is as much as you can carry.', status],
-    [{ chest: CHEST, store: { wheat: 40 } }, 'grab from chest', 'Say what to grab: town grab wheat from chest.', 'hint: town grab wheat from chest'],
-    [{ chest: CHEST }, 'grab from chest', "There's nothing to grab from a chest in reach.", status],
-    [{ chest: CHEST, store: { wheat: 40 }, stacks: [{ kind: 'wheat', count: 9, x: 4, y: 4 }] }, 'grab wheat 6', "There's wheat in your store and on the ground in reach. Say which: town grab wheat 6 from chest, town grab wheat 6 from ground.", 'hint: town grab wheat 6 from chest', '      town grab wheat 6 from ground'],
-    [{ chest: CHEST }, 'grab wheat from oven', '"oven" is nothing you can grab from. What you can grab from: chest, ground.', status],
+    ...['store', 'deposit', 'withdraw wheat'].flatMap((c) => [[{ chest: [4, 9], carrying: wheat(1) }, c, far, go], [{}, c, "There's no store in reach, and none in view.", status]]),
+    [{ chest: CHEST }, 'deposit', "You're not carrying anything.", status],
+    [{ chest: CHEST, carrying: { kind: 'water', count: 2 } }, 'deposit', "A chest takes only wheat, flour and bread, and you're carrying 2 water.", status],
+    [{ chest: CHEST, carrying: wheat(5) }, 'deposit 6', "You're carrying only 5 wheat.", status],
+    [{ chest: CHEST, carrying: wheat(5) }, 'deposit 0', 'Give a whole number of at least 1, or none for all of it.', status],
+    [{ chest: CHEST, carrying: wheat(5), store: { wheat: 75 } }, 'deposit', 'Your store is full of wheat: 75 is as much as it holds.', status],
+    [{ chest: CHEST }, 'withdraw water', 'You can\'t withdraw "water". What can be withdrawn: wheat, flour, bread.', status],
+    [{ chest: CHEST }, 'withdraw wheat', "There's no wheat in your store.", status],
+    [{ chest: CHEST, store: { wheat: 40 }, carrying: { kind: 'flour', count: 1 } }, 'withdraw wheat', "You're carrying 1 flour, and you can carry only one kind of thing at a time.", status],
+    [{ chest: CHEST, store: { wheat: 40 }, carrying: wheat(25) }, 'withdraw wheat', 'Your arms are full: 25 wheat is as much as you can carry.', status],
+    [{ chest: CHEST, store: { wheat: 40 } }, 'withdraw wheat 41', 'Your store has only 40 wheat.', status],
   ];
   for (const [over, argv, error, ...hints] of cases) {
     const p = await play(over);
@@ -100,15 +127,16 @@ test('each refusal is shown with its reason, exits 1, and hints only at what is 
     assert.equal(JSON.stringify([p.state.carrying, p.state.store]), before);
     p.close();
   }
-  for (const [argv, fn, text] of [[['put'], 'put', "You are asleep and can't put anything down. town stop wakes you."], [['grab', 'wheat'], 'grab', "You are asleep and can't grab anything. town stop wakes you."]]) {
-    assert.deepEqual(refusal(await once({ before: view(), calls: { [fn]: { refuse: text } } }, argv)), [`error: ${text}`, 'hint: town stop']);
+  for (const [argv, text] of [[['store'], "You are asleep and can't look into your store. town stop wakes you."], [['deposit'], "You are asleep and can't deposit anything. town stop wakes you."], [['withdraw', 'wheat'], "You are asleep and can't withdraw anything. town stop wakes you."]]) {
+    assert.deepEqual(refusal(await once({ before: view(), calls: { [argv[0]]: { refuse: text } } }, argv)), [`error: ${text}`, 'hint: town stop']);
   }
-  // Nothing after "from", and two numbers, are not understood: nothing is sent.
-  for (const argv of [['grab', 'wheat', 'from'], ['grab', 'wheat', '2', 'from', 'chest', '3']]) {
+  // Not understood: nothing is sent.
+  for (const [argv, error, hint] of [[['store', 'wheat'], /takes no "wheat"/, 'town store'], [['deposit', 'wheat', '5'], /takes only how many/, 'town deposit 5'], [['withdraw'], /Withdraw what\?/, 'town withdraw --help'], [['withdraw', '5'], /Withdraw what\?/, 'town withdraw --help']]) {
     const r = await once({ before: view() }, argv);
     assert.equal(r.code, 2, argv.join(' '));
-    assert.match(r.err, /\nusage: town grab /);
-    assert.ok(!r.seen.some((c) => c.fn === 'grab'));
+    assert.match(r.err, error);
+    assert.ok(r.err.includes(`\nusage: town ${argv[0]}`) && r.err.trimEnd().endsWith(`hint: ${hint}`), r.err);
+    assert.deepEqual(r.seen, []);
   }
 });
 
@@ -125,7 +153,7 @@ test('bread that spoiled in the store is told at the chest; what a chest is, onc
   q.town.spoil();
   const r = await q.go(...wait);
   assert.deepEqual(told(r), ['3 bread in your store has spoiled.']);
-  assert.match(r.out, /\nGood to know:\n  A chest: you have a store of your own in it, for up to 75 wheat, 75 flour and 15 bread\./);
+  assert.match(r.out, /\nGood to know:\n  A chest: you have a store of your own in it, for up to 75 wheat, 75 flour and 15 bread\. Next to one, town store lists what is in yours, town deposit puts in what you carry, and town withdraw <kind> takes it out\./);
   q.close();
 });
 
@@ -137,15 +165,17 @@ test('town move chest walks to it, and is refused when none is in view', async (
   assert.equal(refusal(await once(farm({}), ['move', 'chest']))[0], "error: You can't see a chest from here.");
 });
 
-test("help: the chest's rules are the chest's; put and grab say only that they work on a store in reach", async () => {
+test("help: the chest's rules are the chest's; the commands say only that they work on a store in reach", async () => {
   const flat = topicText('chest').replace(/\s+/g, ' ');
-  for (const rule of ['Your store in the chest holds up to 75 wheat, 75 flour and 15 bread. It holds no water.', 'Bread keeps in it as it does in a room', 'Nobody else can see into it, put into it or take from it']) assert.ok(flat.includes(rule), rule);
+  for (const rule of ['Your store in the chest holds up to 75 wheat, 75 flour and 15 bread. It holds no water.', 'Bread keeps in it as it does in a room', 'Nobody else can see into it, put into it or take from it', 'What is in your store is told only by town store']) assert.ok(flat.includes(rule), rule);
+  assert.doesNotMatch(flat, /town (?:put|grab)\b/);
   assert.equal((await once({ before: view() }, ['help', 'chest'])).out.trimEnd(), topicText('chest'));
-  for (const name of ['put', 'grab']) {
+  for (const name of ['store', 'deposit', 'withdraw']) {
     const page = commandText(name);
     assert.match(page, /\bstore in reach\b/);
     assert.doesNotMatch(page.replace('town help chest', ''), /\bchest\b|75|\b15\b/);
+    assert.doesNotMatch(page, ADVICE);
   }
-  assert.doesNotMatch(flat, /\b(?:should|better|best|worth|try to|tip:|recommend|most|goal|aim|win|rich|safe)\b/i);
+  assert.doesNotMatch(flat, ADVICE);
   assert.ok(playbookText().includes(TOPICS.chest.body.join('\n')));
 });

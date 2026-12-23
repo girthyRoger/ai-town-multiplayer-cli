@@ -110,8 +110,8 @@ function needState() {
 // Contract 0.4.7 (town-eno.5) tells each feeling mood is made of, in words; company is told there.
 // Contract 0.4.9 (epic town-3fb) adds coins, and the stand where the town buys: town sell; the chapter's
 // events; a player's own standing (their coins and the chapter's day), in a wake and in look; the chest,
-// where each character has a store of their own: town put and town grab … from chest; the board: town
-// read; and trades: town trade.
+// where each character has a store of their own: town store, town deposit and town withdraw; the board:
+// town read; and trades: town trade.
 const CLI = { version: '0.15.0', build: 'dev', contract: '0.4.9' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
@@ -704,39 +704,32 @@ const THING_ACTION = {
   bake: () => ['town bake', 'bake bread at the oven, into your arms'],
   sell: (t) => ['town sell', `sell what you carry at the ${t.kind}`],
   read: (t) => ['town read', `read the ${t.kind}`],
+  store: (t) => ['town store', `see what is in your store in the ${t.kind}`],
+  deposit: (t) => ['town deposit', `put what you carry into your store in the ${t.kind}`],
+  withdraw: (t) => ['town withdraw <kind>', `take that kind out of your store in the ${t.kind}, into your arms`],
 };
-// Next to a store (town-3fb.4) the server names the kind: "grab wheat", or "grab wheat from chest" when
-// wheat lies on the ground in reach as well. Then the stack's own command says that it means the ground.
-function commandAt(a, t, things) {
-  const taken = /^grab (\S+)(?: from \S+)?$/.exec(a);
-  if (taken) return [`town ${a}`, `take ${taken[1]} out of your store into your arms`];
-  if (a === 'grab' && isStack(t) && things.some((x) => x.actions?.includes(`grab ${t.kind} from ${x.kind}`))) return [`town grab ${t.kind} from ground`, `take ${t.kind} from the ground into your arms`];
-  if (t.store && (a === 'put' || a === `put ${t.kind}`)) return [`town put ${t.kind}`, `put what you carry into your store in the ${t.kind}`];
-  return (THING_ACTION[a] ?? (a === `put ${t.kind}` ? THING_ACTION.put : null))?.(t);
-}
-const commandsAt = (t, things = []) => (t.actions || []).map((a) => commandAt(a, t, things)).filter(Boolean);
+const commandsAt = (t) => (t.actions || []).map((a) => (THING_ACTION[a] ?? (a === `put ${t.kind}` ? THING_ACTION.put : null))?.(t)).filter(Boolean);
 // The kinds of thing on that way, and those of epic town-3fb: the stand, where what comes of it is sold,
 // the chest and the board. The server gives each an action only when you could do it now.
 const isStack = (t) => t.count !== undefined;
 const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board'].includes(t.kind);
 // A field is one line, its cells counted by state; a stack says how many, and how bread looks. What
-// buys says what it pays and how many it still wants, and a store what is yours in it, which the server
-// tells only in reach of it.
+// buys says what it pays and how many it still wants, which the server tells only in reach of it. What is
+// in your store is told by town store alone (town-3fb.4).
 const farmState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
   : isStack(t) ? `${t.count} ${t.state}${t.freshness ? `, ${t.freshness}` : ''}`
   : t.buys ? `still buys today: ${t.buys.map((b) => `${b.wants} ${b.kind} at ${coins(b.price)} each`).join(', ')}`
-  : t.store ? `your store: ${t.store.map(stackText).join(', ') || 'empty'}`
   : t.state ?? (t.kind === 'water' ? 'open water' : ''));
 const isTable = (t) => t.kind === 'draughts table';
 // Next to a thing: close enough to use it (the server decides; this is only for what Next offers).
 const nextTo = (t) => t.distance <= 1.5;
-function thingRow(t, things) {
+function thingRow(t) {
   const at = !t.direction || t.distance < 0.5 ? 'right here' : where(t);
   const eater = t.eatenBy === 'you' ? ', you are eating' : t.eatenBy ? `, ${t.eatenBy} is eating` : '';
   // The draughts table's state comes in the server's words: who sits there.
   const state = t.text ?? (isFarm(t) ? farmState(t) : (THING_STATE[t.state] ?? (() => t.state ?? ''))(t));
   // The commands you could run on it now: a bush has its berries from afar, so only next to it.
-  const now = isFarm(t) || (nextTo(t) && !t.eatenBy) ? commandsAt(t, things).map(([command]) => command) : [];
+  const now = isFarm(t) || (nextTo(t) && !t.eatenBy) ? commandsAt(t).map(([command]) => command) : [];
   // A windmill is a named place itself, not by one.
   const near = t.near ? `, ${t.kind === 'windmill' ? '' : 'by '}${t.near.name}` : '';
   return [isTable(t) ? 'draughts' : t.kind, `${at}${near}`, [`${state}${eater}`, now.length ? `(${now.join(', ')})` : ''].filter(Boolean).join(' ')];
@@ -762,9 +755,8 @@ function landmarkOf(p, v) {
   }
   return best && best.d <= 6 ? best.name : null;
 }
-// A wake's snapshot is kept short (town-a4x.9): six people, then the rest by zone; five things. What is
-// in your store is not told in a wake (town-3fb.4): town status shows it, next to the chest.
-const WAKE_VIEW = { people: 6, things: 5, places: 0, stores: false };
+// A wake's snapshot is kept short (town-a4x.9): six people, then the rest by zone; five things.
+const WAKE_VIEW = { people: 6, things: 5, places: 0 };
 // Status shows everyone and every thing in view, and the eight nearest places.
 const STATUS_VIEW = { places: 8, map: true };
 // Through a door: everyone and every thing in view, the four nearest places.
@@ -773,10 +765,10 @@ const DOOR_VIEW = { places: 4, map: true };
  * In view: people nearest first with what each is doing, then things, then places. Only what the
  * server sends: nothing out of view is shown. `limits` caps each kind (a wake); status shows all.
  */
-function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinity, map = false, hungry = false, stores = true } = {}) {
+function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinity, map = false, hungry = false } = {}) {
   const ps = v.players || [], ts = v.things || [], pls = v.places || [];
   const shownP = ps.slice(0, people), shownT = ts.slice(0, things), shownPl = pls.slice(0, places);
-  const rows = table([...shownP.map(personRow), ...shownT.map((t) => thingRow(stores ? t : { ...t, store: undefined }, ts)), ...shownPl.map(placeRow)]);
+  const rows = table([...shownP.map(personRow), ...shownT.map(thingRow), ...shownPl.map(placeRow)]);
   const lines = ['In view:'];
   if (!ps.length) lines.push('  (no people)');
   lines.push(...rows.slice(0, shownP.length));
@@ -923,7 +915,7 @@ function nextSteps(v, { all = false } = {}) {
   }
   if (free && others && !busy) {
     const farm = (v.things || []).filter(isFarm);
-    for (const t of farm) for (const [command, does] of commandsAt(t, v.things)) add(command, does);
+    for (const t of farm) for (const [command, does] of commandsAt(t)) add(command, does);
     // And the walk to the nearest one, of a kind that is not in reach.
     const far = farm.find((t) => !farm.some((x) => x.kind === t.kind && nextTo(x)));
     if (far && !me.moving) add(`town move ${far.kind}`, `walk there, ${where(far)}`);
@@ -1769,21 +1761,11 @@ function kindAndCount(words = pos) {
 const looksNow = (kind, state) => `The ${kind} ${/^has /.test(state) ? `now ${state}` : /^some /.test(state) ? `now has ${state}` : `is now ${state}`}.`;
 const stillCarry = (r) => (r.holding ? ` You still carry ${stackText(r.holding)}.` : '');
 
-// Into your arms (town-ryd.1), or into your buckets (town-ryd.4), or out of your own store (town-3fb.4),
-// "from chest" when the ground has the same. `town pick up` is a second name.
+// Into your arms (town-ryd.1), or into your buckets (town-ryd.4). `town pick up` is a second name.
 async function cmdGrab() {
   if (cmd === 'pick' && pos[0]?.toLowerCase() === 'up') pos.shift();
-  const at = pos.findIndex((w) => /^from$/i.test(w));
-  const args = kindAndCount(at < 0 ? pos : pos.slice(0, at));
-  if (at >= 0) {
-    const { kind, count } = kindAndCount(pos.slice(at + 1));
-    if (!kind || (count !== undefined && args.count !== undefined)) misuse(kind ? 'How many? Give one number.' : 'From where? Name it after "from".', 'grab');
-    args.from = kind.replace(/^(a|an|the) /i, '');
-    if (count !== undefined) args.count = count;
-  }
-  const r = await farm('grab', args);
-  const what = r.store ? `You took ${r.taken} ${r.kind} out of your store in the ${r.from}; ${r.left ? `${r.left} left` : 'none is left'} in it.`
-    : r.kind === 'water'
+  const r = await farm('grab', kindAndCount());
+  const what = r.kind === 'water'
     ? `You filled ${r.taken} bucket${r.taken === 1 ? '' : 's'} with water${r.from ? ` from the ${r.from}. ${looksNow(r.from, r.state)}` : '.'}`
     : `You took ${r.taken} ${r.kind}; ${r.left ? `${r.left} left` : 'none is left'} there.`;
   done(await after(), [what], { json: r });
@@ -1799,8 +1781,8 @@ async function cmdDrop() {
   done(await after(), [what], { json: r });
 }
 
-// Into a barrel or an oven in reach, or your own store in a chest (town-3fb.4). The kind is the
-// thing it goes into: what goes in is what you carry, so "flour in the oven" is not guessed at (what is in an oven cannot be taken out again).
+// Into a barrel or an oven in reach. The kind is the thing it goes into: what goes in is what you
+// carry, so "flour in the oven" is not guessed at (what is in an oven cannot be taken out again).
 async function cmdPut() {
   const at = pos.findIndex((w) => /^(in|into)$/i.test(w));
   const args = kindAndCount(pos.slice(at + 1));
@@ -1810,9 +1792,7 @@ async function cmdPut() {
     misuse('town put names only what it goes into: what you carry is what is put there.', 'put', { hint: [['town put', into, count].filter((x) => x !== undefined).join(' ')] });
   }
   const r = await farm('put', args);
-  // How full a barrel or an oven is comes in words; what is in your own store, in numbers.
-  const now = r.store ? `Your store there now has ${nameList(r.store.map(stackText))}.` : looksNow(r.into, r.state);
-  done(await after(), [`You put ${r.put} ${r.kind} into the ${r.into}. ${now}${stillCarry(r)}`], { json: r });
+  done(await after(), [`You put ${r.put} ${r.kind} into the ${r.into}. ${looksNow(r.into, r.state)}${stillCarry(r)}`], { json: r });
 }
 
 // A command that came with contract 0.4.9 (epic town-3fb).
@@ -1841,6 +1821,29 @@ async function cmdRead() {
   const r = await coinsCall(() => call('query', 'read'));
   const said = (r.sections || []).flatMap((s) => [...(s.text ? [`  ${teach(s.text)}`] : []), ...(s.lines || []).map((l) => `    ${teach(l)}`)]);
   done(await after(), [`You read the ${r.kind}:`, ...said], { json: r });
+}
+
+// Your own store (town-3fb.4), in whatever store is in reach: the chest, for now. What is in it is told here
+// and nowhere else: `store` lists every kind it holds, and the other two say what it then has of theirs.
+const storedText = (i) => `${i.kind} ${i.count} of ${i.holds}${i.freshness ? ` (${i.freshness})` : ''}`;
+async function cmdStore() {
+  if (pos.length) misuse(`town store takes no "${pos.join(' ')}": it lists what is in your store.`, 'store', { hint: ['town store'] });
+  const r = await coinsCall(() => call('query', 'store'));
+  done(await after(), [`Your store in the ${r.kind}: ${r.items.map(storedText).join(', ')}.`], { json: r });
+}
+// What goes in is what you carry, so only how many is taken.
+async function cmdDeposit() {
+  const { kind, count } = kindAndCount();
+  if (kind) misuse(`town deposit takes only how many ("${kind}" is not a number): it puts in what you carry.`, 'deposit', { hint: [`town deposit${count === undefined ? '' : ` ${count}`}`] });
+  const r = await coinsCall(() => mutate('deposit', count === undefined ? {} : { count }));
+  const unstored = r.unstored ? ` ${r.unstored} did not fit.` : '';
+  done(await after(), [`You put ${r.deposited} ${r.kind} into your store in the ${r.into}. It now has ${storedText(r.store)}.${unstored}${stillCarry(r)}`], { json: r });
+}
+async function cmdWithdraw() {
+  const args = kindAndCount();
+  if (!args.kind) misuse('Withdraw what? Name one kind of thing.', 'withdraw');
+  const r = await coinsCall(() => mutate('withdraw', args));
+  done(await after(), [`You took ${r.withdrawn} ${r.kind} out of your store in the ${r.from}. It now has ${storedText(r.store)}. You carry ${stackText(r.holding)}.`], { json: r });
 }
 
 // Trades (town-3fb.5): offer someone in reach so much for so much; accept or decline an offer; take back
@@ -2621,7 +2624,7 @@ const TOPIC_NAMES = {
   tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
   chapters: 'chapter',
-  stores: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board',
+  stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',
 };
 // The command a typed name stands for: its own name, or the one it is a second name of.
@@ -2662,8 +2665,7 @@ function hintsIn(text) {
     if (name === 'wait') args = /^ (until (?:someone comes|(?:<[^>]+>|[A-Z][\p{L}\d'’-]*) is free|berries|wheat|hungry|lonely|tired)|for a while)/u.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
     // So have eat and put, when the words end there: "town eat bread, town put oven 2."
     if (['eat', 'put'].includes(name)) args = /^ [a-z]+(?: \d+)?(?=[,.;]|$)/.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
-    // "town grab wheat 5 from chest, …"; "town trade accept Rosa, …", whose name may be several words.
-    if (name === 'grab') args = /^ [a-z]+(?: \d+)?(?: from [a-z]+)?(?=[,.;]|$)/.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
+    // "town trade accept Rosa, …", whose name may be several words.
     if (name === 'trade') args = /^ (?:cancel|(?:accept|decline)(?: [^,;]+?)?)(?=[,;]|\.?$)/.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
     // What only the player can choose is left open, so the hint still reads as a command.
     if (!args && name === 'say') args = ' "…"';
@@ -2708,7 +2710,7 @@ function report(e) {
 // ---------- commands ----------
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
-  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sell: cmdSell, trade: cmdTrade, read: cmdRead, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
+  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sell: cmdSell, trade: cmdTrade, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };

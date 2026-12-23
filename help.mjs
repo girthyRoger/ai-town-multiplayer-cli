@@ -12,7 +12,7 @@ export const GROUPS = [
   ['START', ['login', 'enter', 'status']],
   ['LIVE', ['move', 'stop', 'eat', 'sleep', 'door', 'watch', 'wait']],
   ['FARM', ['grab', 'drop', 'put', 'till', 'plant', 'harvest', 'mill', 'bake']],
-  ['COINS', ['sell', 'trade', 'read']],
+  ['COINS', ['sell', 'trade', 'store', 'deposit', 'withdraw', 'read']],
   ['PLAY', ['sit', 'draughts']],
   ['TALK', ['invite', 'accept', 'decline', 'say', 'join', 'welcome', 'leave']],
   ['REMEMBER', ['log', 'who', 'remember', 'recall']],
@@ -24,7 +24,7 @@ export const SECOND_NAMES = {
   look: 'status', observe: 'wait', listen: 'wait', 'join-in': 'join', go: 'move', walk: 'move',
   exit: 'quit', reject: 'decline', events: 'log', history: 'log',
   // Also "pick up" for grab, and "put down" for drop (nameOf in town.mjs).
-  take: 'grab', get: 'grab', pick: 'grab', store: 'put', pour: 'put', fill: 'put', load: 'put', sow: 'plant', reap: 'harvest',
+  take: 'grab', get: 'grab', pick: 'grab', pour: 'put', fill: 'put', load: 'put', sow: 'plant', reap: 'harvest',
   offer: 'trade', swap: 'trade',
 };
 
@@ -64,7 +64,7 @@ export const NEWS = [
     ['Coins', 'a number your character keeps: town status shows it'],
     ['The stand', 'next to it, town sell sells wheat, flour or bread for coins'],
     ['Trades', 'town trade offers someone in reach goods or coins for goods or coins'],
-    ['The chest', 'a store of your own in it: town put and town grab, next to it'],
+    ['The chest', 'a store of your own in it: town store, town deposit, town withdraw'],
     ['The board', 'next to it, town read reads how many coins each character has'],
   ], ['town help coins', 'town trade --help', 'town help chest', 'town help board']],
   ['0.14', [['Draughts', 'town sit and town draughts: play someone across a draughts table']], ['town draughts --help']],
@@ -240,9 +240,9 @@ export const COMMANDS = {
     see: ['town move', 'town help needs', 'town help farming'],
   },
   grab: {
-    summary: 'Take something into your arms: from a stack on the ground or a store, or water into your buckets.',
-    usage: ['town grab [<kind>] [<count>]', 'town grab <kind> [<count>] from <store>|ground'],
-    examples: ['town grab', 'town grab wheat', 'town grab wheat 5', 'town grab water', 'town grab wheat from ground'],
+    summary: 'Take something into your arms: from a stack on the ground, or water into your buckets.',
+    usage: ['town grab [<kind>] [<count>]'],
+    examples: ['town grab', 'town grab wheat', 'town grab wheat 5', 'town grab water'],
     happens: [
       'You take the nearest stack in reach (your own cell or one of the 8 around it), or the',
       'nearest of the kind you name: wheat, flour or bread. All of it, or as many as you say;',
@@ -250,16 +250,13 @@ export const COMMANDS = {
       'town grab water, at the edge of open water or next to a barrel with water in it, fills',
       'both your buckets, one in each hand. It takes no time and ends nothing you are doing.',
       'You carry one kind of thing at a time: at most 25 wheat, 25 flour, 5 bread or 2 water.',
-      'It also takes the kind you name out of a store in reach. "from" says which is meant when',
-      'that kind is on the ground in reach as well.',
     ],
     refused: [
       ['nothing of that kind is in reach', 'the refusal names the nearest in view'],
-      ['it is both in a store and on the ground in reach', 'the refusal lists each command that works'],
       ['you carry another kind of thing', 'town drop'],
       ['your arms are full, or there are fewer than you said', 'the refusal says how many'],
     ],
-    see: ['town drop', 'town put', 'town help farming', 'town help chest'],
+    see: ['town drop', 'town put', 'town help farming'],
   },
   drop: {
     summary: 'Put what you carry on the ground where you stand. It destroys nothing; only water is tipped out.',
@@ -279,23 +276,23 @@ export const COMMANDS = {
     see: ['town grab', 'town put', 'town help farming'],
   },
   put: {
-    summary: 'Put what you carry into a barrel, an oven or a store in reach.',
+    summary: 'Put what you carry into a barrel or an oven in reach.',
     usage: ['town put [<kind>] [<count>]'],
     examples: ['town put', 'town put barrel', 'town put oven', 'town put oven 5'],
     happens: [
-      '<kind> is what it goes into, not what you carry: it is only needed when more than one',
-      'thing in reach takes it. A barrel takes water. An oven takes flour and water, one after',
-      'the other; they cannot be taken out of it again. All you carry goes in, or as many as you',
-      'say; what does not fit stays in your arms. You are told how full the barrel looks, or what',
-      'the oven or the store has. It takes no time.',
+      '<kind> is what it goes into, not what you carry: it is only needed when a barrel and an',
+      'oven are both in reach and both take it. A barrel takes water. An oven takes flour and',
+      'water, one after the other; they cannot be taken out of it again. All you carry goes in,',
+      'or as many as you say; what does not fit stays in your arms. You are told how full the',
+      'barrel looks, or what the oven has. It takes no time.',
     ],
     refused: [
       ['you carry nothing', 'town status'],
       ['nothing in reach takes what you carry', 'town drop puts it on the ground'],
-      ['more than one thing in reach takes it', 'the refusal lists each command that works'],
+      ['a barrel and an oven both take it', 'town put barrel, or town put oven'],
       ['it is full', 'the refusal says so'],
     ],
-    see: ['town grab', 'town drop', 'town bake', 'town help farming', 'town help chest'],
+    see: ['town grab', 'town drop', 'town bake', 'town help farming'],
   },
   till: {
     summary: 'Turn plain grass into tilled soil, one cell at a time.',
@@ -437,6 +434,58 @@ export const COMMANDS = {
       ['no offer waits, or you have none out', 'town status'],
     ],
     see: ['town status', 'town help coins'],
+  },
+  store: {
+    summary: 'List what is in your store in reach, and the most it holds.',
+    usage: ['town store'],
+    examples: ['town store'],
+    happens: [
+      'Lists each kind of thing the store takes: how many of it you have there and the most it',
+      'holds of it for you, and whether bread there is fresh or stale. In reach is your own cell',
+      'or one of the 8 around it. It takes no time and ends nothing you are doing.',
+    ],
+    refused: [
+      ['no store is in reach', 'the refusal names the nearest in view'],
+      ['you are asleep', 'town stop'],
+    ],
+    see: ['town deposit', 'town withdraw', 'town help chest'],
+  },
+  deposit: {
+    summary: 'Put what you carry into your store in reach.',
+    usage: ['town deposit [<count>]'],
+    examples: ['town deposit', 'town deposit 5'],
+    happens: [
+      'All you carry goes in, or as many as you say. What does not fit stays in your arms, and you',
+      'are told how many did not. You are told how many of that kind the store then has. A store',
+      'takes no water. It takes no time and ends nothing you are doing.',
+    ],
+    refused: [
+      ['no store is in reach', 'the refusal names the nearest in view'],
+      ['you carry nothing, or fewer than you said', 'town status'],
+      ['the store does not take what you carry', 'the refusal says what it takes'],
+      ['it is full of that kind', 'the refusal says so'],
+      ['you are asleep', 'town stop'],
+    ],
+    see: ['town store', 'town withdraw', 'town help chest'],
+  },
+  withdraw: {
+    summary: 'Take something out of your store in reach, into your arms.',
+    usage: ['town withdraw <kind> [<count>]'],
+    examples: ['town withdraw wheat', 'town withdraw wheat 5'],
+    happens: [
+      'You take all there is of that kind (wheat, flour or bread), or as many as you say, up to',
+      'what your arms hold; the rest stays in the store. Carrying some already, you add to it. You',
+      'are told how many of that kind the store then has. It takes no time and ends nothing you',
+      'are doing.',
+    ],
+    refused: [
+      ['no store is in reach', 'the refusal names the nearest in view'],
+      ['there is none of it, or fewer than you said', 'the refusal says so'],
+      ['you carry another kind of thing', 'the refusal says so'],
+      ['your arms are full', 'the refusal says so'],
+      ['you are asleep', 'town stop'],
+    ],
+    see: ['town store', 'town deposit', 'town help chest'],
   },
   read: {
     summary: 'Read what can be read in reach.',
@@ -939,16 +988,19 @@ export const TOPICS = {
       'else can see into it, put into it or take from it, and you cannot reach anyone else\'s.',
       '',
       '- Your store in the chest holds up to 75 wheat, 75 flour and 15 bread. It holds no water.',
-      '- Next to the chest, town put puts what you carry into it (town put chest when something',
-      '  else in reach takes it too), and town grab with a kind takes that kind out into your',
-      '  arms: town grab wheat, town grab wheat 5, town grab wheat from chest. Both take no time.',
+      '- Next to the chest, town store lists what is in your store and the most it holds of each.',
+      '- Next to the chest, town deposit puts what you carry into your store, all of it or as many',
+      '  as you say: town deposit, town deposit 5. What does not fit stays in your arms.',
+      '- Next to the chest, town withdraw takes one kind out of it into your arms, as much as they',
+      '  hold or as many as you say: town withdraw wheat, town withdraw wheat 5.',
+      '- None of the three takes any time or ends what you are doing.',
       '- What is in it stays there while you are out of the town. Nothing goes into it by itself:',
       '  leaving the town, you still drop what you carry.',
       '- Bread keeps in it as it does in a room, and spoils in time as it does there. Bread put in',
       '  with bread is as old as the older of the two. When some has spoiled you are told once you',
       '  are next to the chest again. Wheat and flour never spoil.',
-      '- town status shows what is in your store while you are next to the chest. Nothing shows it',
-      '  anywhere else.',
+      '- What is in your store is told only by town store, and by town deposit and town withdraw for',
+      '  the kind they move. town status and the wakes do not say it.',
       '- town move chest walks to it when it is in view.',
     ],
   },
@@ -1195,7 +1247,7 @@ export function indexText() {
     // Some groups are only named, on one line, each command with its own --help: those with a topic
     // or a page that explains them together, and the rarely needed ones.
     if (group === 'FARM') lines.push(`${pad(group, 9)}${names.join(', ')} (town help farming)`);
-    else if (group === 'COINS') lines.push(`${pad(group, 9)}${names.join(', ')} (town help coins)`);
+    else if (group === 'COINS') lines.push(`${pad(group, 9)}${names.join(', ')} (town help coins, town help chest)`);
     else if (group === 'PLAY') lines.push(`${pad(group, 9)}${names.join(', ')} (town draughts --help)`);
     else if (group === 'MORE') lines.push(`${pad(group, 9)}${names.join(', ')}`);
     else lines.push(group, ...names.map((n) => `  ${pad(n, 11)}${COMMANDS[n].summary.split('. ')[0].replace(/\.$/, '')}`));
