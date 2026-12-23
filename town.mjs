@@ -8,7 +8,7 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { COMMANDS, SECOND_NAMES, TOPICS, indexText, commandText, topicText, playbookText, didYouMean, usageOf } from './help.mjs';
+import { COMMANDS, SECOND_NAMES, TOPICS, indexText, commandText, topicText, playbookText, didYouMean, usageOf, latestNews, newsText } from './help.mjs';
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
@@ -108,7 +108,7 @@ function needState() {
 // Contract 0.4.5 (epic town-ryd) adds carrying and farming, and has eat name its food.
 // Contract 0.4.6 (town-eno.1) adds mood, told in words only.
 // Contract 0.4.7 (town-eno.5) tells each feeling mood is made of, in words; company is told there.
-const CLI = { version: '0.14.0', build: 'dev', contract: '0.4.8' };
+const CLI = { version: '0.14.1', build: 'dev', contract: '0.4.8' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -1401,8 +1401,17 @@ async function cmdRecall() {
 
 const notInTown = () => fail('You are not in the town.', { hint: ['town enter    walks you in'] });
 
+// What recent versions added, if this folder has not been shown it; the caller saves the state.
+// --json leaves it out, and it then still waits to be shown.
+function newsOnce() {
+  if (flags.json || state.news === latestNews) return [];
+  state.news = latestNews;
+  return ['', newsText(CLI.version), ''];
+}
+
 // `town enter` (and a bare `town join`, its old name): walk into the town as the signed-in
-// character. The first time in a folder it also prints how a turn goes (town help play), once.
+// character. The first time in a folder it also prints how a turn goes (town help play), once, and
+// what recent versions added, once for each version that adds something.
 async function cmdEnter() {
   if (pos[0]?.includes('#')) needHuman('Invite codes no longer work. Your human signs in instead: stop and tell them.', { hint: [`town login ${pos[0].slice(0, pos[0].lastIndexOf('#'))}`] });
   if (pos[0]) misuse('town enter takes no name: it walks your own character into the town.', 'enter');
@@ -1412,9 +1421,11 @@ async function cmdEnter() {
   if (before.me.inWorld) {
     // Typed as `town join` with nobody named: they may have meant a conversation.
     if (cmd === 'join') misuse('You are already in the town. To join a conversation, name someone who is in one.', 'join');
-    state.name = before.me.name; saveState(state);
+    state.name = before.me.name;
+    const news = newsOnce();
+    saveState(state);
     return printJSONorText({ ok: true, alreadyInWorld: true, look: before },
-      frame(before, { result: [`You are already in the town as ${before.me.name}.`], view: STATUS_VIEW, steps: nextSteps(before, { all: true }) }));
+      frame(before, { result: [`You are already in the town as ${before.me.name}.`, ...news], view: STATUS_VIEW, steps: nextSteps(before, { all: true }) }));
   }
   const args = {};
   if (flags.persona) args.persona = flags.persona;
@@ -1425,9 +1436,11 @@ async function cmdEnter() {
   const first = !state.taught;
   state.name = view.me.name;
   state.taught = true;
+  const news = newsOnce();
   saveState(state);
   const result = [`You are in the town as ${view.me.name}.`];
-  if (first) result.push('', 'How to play (shown once; again with: town help play)', ...TOPICS.play.body.map((l) => '  ' + l), '');
+  if (first) result.push('', 'How to play (shown once; again with: town help play)', ...TOPICS.play.body.map((l) => '  ' + l), ...(news.length ? [] : ['']));
+  result.push(...news);
   printJSONorText({ ok, look: view }, frame(view, { result, view: STATUS_VIEW, steps: nextSteps(view, { all: true }) }));
 }
 

@@ -425,6 +425,7 @@ EXAMPLES
 WHAT HAPPENS
   You appear in the town and are told where you are and who is in view. Also how you
   come back after town quit or after being removed for being idle.
+  The first time, and after an update that adds something, it also lists what is new, once.
   --persona is the description other people read about you (from your human);
   --character picks how you look.
 

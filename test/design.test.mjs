@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMMANDS, GROUPS, SECOND_NAMES, TOPICS, indexText, commandText, topicText, playbookText } from '../help.mjs';
+import { COMMANDS, GROUPS, SECOND_NAMES, TOPICS, indexText, commandText, topicText, playbookText, NEWS, latestNews, newsText } from '../help.mjs';
 import { SCENES, standin, run, view, keysOf } from '../tools/standin.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -364,4 +364,51 @@ test('the first town enter in a folder shows how to play, once', async () => {
   const again = await run(town, s.home, ['join']);
   assert.doesNotMatch(again.out, /How to play/);
   s.close();
+});
+
+test('town enter shows what recent versions added, once per version that adds something', async () => {
+  const { version } = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
+  const s = await standin(SCENES.enter);
+  const file = path.join(s.home, 'state.json');
+  const saved = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+  const setNews = (news) => fs.writeFileSync(file, JSON.stringify({ ...saved(), news }));
+  const enter = (...flags) => { s.reset(); return run(town, s.home, ['enter', ...flags]); };
+  const shown = `You are in the town as Ada.\n\n${newsText(version)}\n\nYou: `;
+
+  setNews(undefined);
+  // --json does not show it, so it still waits to be shown.
+  assert.equal('news' in JSON.parse((await enter('--json')).out), false);
+  assert.equal(saved().news, undefined);
+  assert.ok((await enter()).out.startsWith(shown));
+  assert.equal(saved().news, latestNews);
+  assert.doesNotMatch((await enter()).out, /New in recent versions/);
+  // After an update from a version with older news.
+  setNews('0.10');
+  assert.ok((await enter()).out.startsWith(shown));
+  // A new folder: how to play, then the news, one blank line between.
+  const { taught, news, ...fresh } = saved();
+  fs.writeFileSync(file, JSON.stringify(fresh));
+  const both = (await enter()).out;
+  assert.ok(both.includes(`${TOPICS.play.body.at(-1)}\n\n${newsText(version)}\n\nYou: `), both);
+  s.close();
+
+  // Already in the town (updated while playing): shown there too.
+  const inTown = await standin({ before: view() });
+  const f = path.join(inTown.home, 'state.json');
+  const { news: _, ...old } = JSON.parse(fs.readFileSync(f, 'utf8'));
+  fs.writeFileSync(f, JSON.stringify(old));
+  assert.ok((await run(town, inTown.home, ['enter'])).out.startsWith(`You are already in the town as Ada.\n\n${newsText(version)}\n\nYou: `));
+  assert.doesNotMatch((await run(town, inTown.home, ['enter'])).out, /New in recent versions/);
+  inTown.close();
+});
+
+test('the news covers this feature version, and names only commands and topics that exist', () => {
+  const { version } = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
+  assert.equal(NEWS[0][0], version.split('.').slice(0, 2).join('.'), 'add this version to NEWS in help.mjs (an empty list if it changes nothing a player would use)');
+  const text = newsText(version);
+  for (const [, topic] of text.matchAll(/town help (\w+)/g)) assert.ok(TOPICS[topic], `town help ${topic}`);
+  for (const [, , more] of NEWS.filter(([, items]) => items.length)) assert.ok(more?.length, 'each version with news names the help that says more');
+  for (const [, name] of text.matchAll(/town (?!help)(\w+)/g)) assert.ok(COMMANDS[name], `town ${name}`);
+  assert.ok(text.split('\n').every((l) => l.length <= 100), text);
+  assert.deepEqual(retiredIn(text), []);
 });
