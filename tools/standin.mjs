@@ -39,7 +39,7 @@ export function view(over = {}) {
     me: { name: 'Ada', inWorld: true, playerId: 'p:1', position: { x: 4, y: 4 }, moving: false, doing: { kind: 'nothing', text: 'doing nothing' }, needs: { hunger: 'hungry', social: 'fine' }, ...over.me },
   };
 }
-const talking = (over = {}) => ({
+export const talking = (over = {}) => ({
   conversation: { id: 'c:1', state: 'talking', role: 'inviter', with: withMoss, messages: [line('p:1', 'Ada', 'Morning, Moss.', 10), line('p:2', 'Moss', 'Morning, Ada.', 20)], startedAt: Date.now() - 60000, ...over },
   players: [{ ...MOSS, distance: 1, status: 'talking', withName: 'you', actions: [] }, { ...ROSA, actions: [] }], // the server offers no joining while you are in a conversation
   me: { doing: { kind: 'talking', text: 'talking with Moss' }, needs: {} },
@@ -49,6 +49,13 @@ const invited = { seq: 6, at: 1797728700000, kind: 'invited', conversationId: 'c
 
 // Scenes: `argv` as typed today, `old` as typed with CLI 0.9.2 (when the name changed), `before`
 // and `after` for look, `calls` for what each function returns, `stdin` when the command reads it.
+// The draughts table next to Ada, Moss on the other chair (town-7lw.1); and a game there (town-7lw.2).
+const TABLE = { id: 'table:1', kind: 'draughts table', state: 'one chair free', sitters: ['Moss'], text: 'Moss is seated; one chair is free', freeChairs: 1, distance: 1, direction: 'south', actions: ['sit'] };
+const atTable = (me = {}) => ({ things: [{ ...TABLE, state: 'taken', sitters: ['you', 'Moss'], text: 'you and Moss are seated', freeChairs: 0, actions: [] }],
+  me: { seated: true, doing: me.draughts ? { kind: 'playing', text: 'playing draughts with Moss' } : { kind: 'sitting', text: 'sitting at the draughts table' }, ...me } });
+const draughtsGame = (over = {}) => ({ with: withMoss, colour: 'red', yourTurn: true, board: `${'r'.repeat(12)}........${'b'.repeat(12)}`, moves: 0, pieces: { you: 12, them: 12 }, quiet: 0,
+  legal: [{ move: '9-13', captures: 0 }, { move: '9-14', captures: 0 }], ...over });
+
 export const SCENES = {
   status: { argv: ['status'], old: ['look'], before: view({ lastConversation: { id: 'c:0', with: withMoss, members: [withMoss], reached: 'talking', role: 'inviter', reason: 'left', by: 'them', byName: 'Moss', numMessages: 4 } }) },
   who: { argv: ['who'], before: view() },
@@ -82,6 +89,11 @@ export const SCENES = {
       wake: { reasons: ['salient'], why: [invited], more: [{ kind: 'outOfView', names: ['Sorrel'], others: 0 }], heard: [], talking: [], needs: { hunger: 'hungry', social: 'fine' }, effects: ['People in view can be talked with: town invite <name> asks a person in view to talk; town join-in <name> joins a conversation already going.'] } }) } },
   remember: { argv: ['remember', 'Moss', 'grows', 'beans'], before: view(), calls: { remember: { text: 'Moss grows beans', importance: 'notable', place: null, people: ['Moss'] } } },
   recall: { argv: ['recall'], before: view(), calls: { recall: { by: 'all', memories: [{ text: 'Moss grows beans', importance: 'notable', inTownAgoMs: 60000, keptAt: 1797728700000, place: null, people: ['Moss'] }] } } },
+  sit: { argv: ['sit'], before: view({ things: [TABLE] }), after: view(atTable()), calls: { sit: { already: false, with: ['Moss'] } } },
+  'draughts, asking': { argv: ['draughts', 'Moss'], before: view({ things: [TABLE] }), after: view(atTable({ draughtsAsk: { by: 'you', to: 'Moss' } })), calls: { draughts: { did: 'asked', with: 'Moss' }, listen: idle } },
+  'draughts, moving': { argv: ['draughts', '9', '14'], before: view(atTable({ draughts: draughtsGame() })), after: view(atTable({ draughts: draughtsGame({ moves: 1, yourTurn: false, legal: undefined }) })),
+    calls: { draughts: { did: 'moved', with: 'Moss', move: '9-14', captures: 0, moves: 1 }, listen: idle } },
+  'draughts, on your turn': { argv: ['draughts'], before: view({ ...atTable({ draughts: draughtsGame() }), invites: [{ id: 'c:2', with: withMoss, at: 1 }] }) },
 };
 
 /**
@@ -214,7 +226,7 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.7'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.8'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;
