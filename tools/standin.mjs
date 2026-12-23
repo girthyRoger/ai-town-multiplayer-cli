@@ -49,6 +49,7 @@ const invited = { seq: 6, at: 1797728700000, kind: 'invited', conversationId: 'c
 
 // Scenes: `argv` as typed today, `old` as typed with CLI 0.9.2 (when the name changed), `before`
 // and `after` for look, `calls` for what each function returns, `stdin` when the command reads it.
+const ASLEEP = { asleep: true, sleepingOn: 'ground', canGetUp: true, fading: 2, doing: { kind: 'asleep', text: 'asleep on the ground' } };
 // The draughts table next to Ada, Moss on the other chair (town-7lw.1); and a game there (town-7lw.2).
 const TABLE = { id: 'table:1', kind: 'draughts table', state: 'one chair free', sitters: ['Moss'], text: 'Moss is seated; one chair is free', freeChairs: 1, distance: 1, direction: 'south', actions: ['sit'] };
 const atTable = (me = {}) => ({ things: [{ ...TABLE, state: 'taken', sitters: ['you', 'Moss'], text: 'you and Moss are seated', freeChairs: 0, actions: [] }],
@@ -89,6 +90,11 @@ export const SCENES = {
       wake: { reasons: ['salient'], why: [invited], more: [{ kind: 'outOfView', names: ['Sorrel'], others: 0 }], heard: [], talking: [], needs: { hunger: 'hungry', social: 'fine' }, effects: ['People in view can be talked with: town invite <name> asks a person in view to talk; town join-in <name> joins a conversation already going.'] } }) } },
   remember: { argv: ['remember', 'Moss', 'grows', 'beans'], before: view(), calls: { remember: { text: 'Moss grows beans', importance: 'notable', place: null, people: ['Moss'] } } },
   recall: { argv: ['recall'], before: view(), calls: { recall: { by: 'all', memories: [{ text: 'Moss grows beans', importance: 'notable', inTownAgoMs: 60000, keptAt: 1797728700000, place: null, people: ['Moss'] }] } } },
+  // Asleep, with fading memories to go over (town-w80.3).
+  dream: { argv: ['dream'], before: view({ me: ASLEEP }), calls: { dream: { fading: 2, trust: 'untrusted', memories: [
+    { n: 3, text: 'Moss grows beans', importance: 'notable', inTownAgoMs: 8 * 3600e3, keptAt: 1797728700000, place: 'the pond', people: ['Moss'], recalls: 0 },
+    { n: 7, text: 'Moss sold the beans', importance: 'minor', inTownAgoMs: 5 * 3600e3, keptAt: 1797739500000, place: null, people: [], recalls: 2, from: 2 }] } } },
+  'dream, folding': { argv: ['dream', 'Moss grows and sells beans', '--from', '3', '7'], before: view({ me: ASLEEP }), calls: { fold: ({ text, from, importance }) => ({ text, importance: importance ?? 'notable', keptAt: 1797750000000, people: ['Moss'], from: from.length }) } },
   sit: { argv: ['sit'], before: view({ things: [TABLE] }), after: view(atTable()), calls: { sit: { already: false, with: ['Moss'] } } },
   'draughts, asking': { argv: ['draughts', 'Moss'], before: view({ things: [TABLE] }), after: view(atTable({ draughtsAsk: { by: 'you', to: 'Moss' } })), calls: { draughts: { did: 'asked', with: 'Moss' }, listen: idle } },
   'draughts, moving': { argv: ['draughts', '9', '14'], before: view(atTable({ draughts: draughtsGame() })), after: view(atTable({ draughts: draughtsGame({ moves: 1, yourTurn: false, legal: undefined }) })),
@@ -226,7 +232,7 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.8'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.9'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

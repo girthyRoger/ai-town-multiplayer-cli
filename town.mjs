@@ -15,16 +15,24 @@ const argv = process.argv.slice(2);
 const flags = {};
 const pos = [];
 // Flags that take a value, and switches. Anything else that starts with -- is not a flag of this
-// CLI: the command is not understood (exit 2), except inside the text of say, remember and recall.
+// CLI: the command is not understood (exit 2), except inside the text of say, remember, recall and dream.
 const VALUE_FLAGS = new Set(['timeout', 'because', 'persona', 'character', 'importance', 'limit', 'forward-to', 'id', 'message', 'secret']);
 const SWITCHES = {
   '--json': 'json', '--version': 'version', '-v': 'version', '--force': 'force', '-f': 'force', // for watch: -f is --follow
   '--follow': 'follow', '--replace': 'replace', '--wait': 'wait', '--with-token': 'withToken', '--help': 'help', '-h': 'help', '--all': 'all',
 };
 const unknownFlags = [], missingValue = [];
+const isFlag = (a) => !!SWITCHES[a] || a === '-m' || a === '-n' || (a.startsWith('--') && (a.slice(2).split('=')[0] === 'from' || VALUE_FLAGS.has(a.slice(2).split('=')[0])));
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (SWITCHES[a]) flags[SWITCHES[a]] = true;
+  else if (/^--from(=|$)/.test(a) && pos[0]?.toLowerCase() === 'dream') {
+    // The numbers of the memories to fold (town-w80.3): several values, up to the next flag. When the
+    // text is still to come, they end at the first word that is not a number.
+    const values = a.length > 6 ? [a.slice(7)] : [];
+    while (i + 1 < argv.length && !isFlag(argv[i + 1]) && (pos.length > 1 || !values.length || /^[\d,\s]+$/.test(argv[i + 1]))) values.push(argv[++i]);
+    if (values.length) flags.from = [...(flags.from ?? []), ...values.join(' ').split(/[\s,]+/).filter(Boolean)]; else missingValue.push('--from');
+  }
   else if (a === '-m' || a === '-n') {
     if (i + 1 < argv.length) flags[a === '-m' ? 'message' : 'n'] = argv[++i]; else missingValue.push(a);
   } else if (a.startsWith('--') && a.length > 2) {
@@ -108,7 +116,9 @@ function needState() {
 // Contract 0.4.5 (epic town-ryd) adds carrying and farming, and has eat name its food.
 // Contract 0.4.6 (town-eno.1) adds mood, told in words only.
 // Contract 0.4.7 (town-eno.5) tells each feeling mood is made of, in words; company is told there.
-const CLI = { version: '0.14.1', build: 'dev', contract: '0.4.8' };
+// Contract 0.4.8 (epic town-7lw) adds the draughts table and the game.
+// Contract 0.4.9 (town-w80.3) adds going over fading memories asleep, and folding them into one.
+const CLI = { version: '0.15.0', build: 'dev', contract: '0.4.9' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -828,6 +838,7 @@ function nextSteps(v, { all = false } = {}) {
   // Asleep (town-4rn.3): nothing else works until you wake or get up.
   if (me.asleep) {
     wait('you wake up');
+    if (me.fading) add('town dream', `go over your ${me.fading} fading memories`);
     if (me.canGetUp !== false) add('town stop', 'get up now');
     add('town character', 'how you are');
     return steps;
@@ -1153,7 +1164,8 @@ function eventText(e) {
     // `feelingText` repeat it, so they are not printed. A feeling no other event tells of is `feeling`.
     case 'feeling': return e.text ?? e.feelingText ?? 'You feel something new.';
     case 'mood': return e.text ? teach(e.text) : `You feel ${e.state}.`;
-    case 'fellAsleep': return e.text ? teach(e.text) : 'You fall asleep where you stand.';
+    // The server's text counts the fading memories; the command that lists them is this CLI's.
+    case 'fellAsleep': return e.text ? teach(e.text).replace(/(fading memories to go over while you sleep)\./, '$1: town dream.') : 'You fall asleep where you stand.';
     case 'wokeUp': return e.text ? teach(e.text) : 'You wake up.';
     case 'timeOfDay': return e.text ? teach(e.text) : `It is ${e.phase}.`;
     // Farm work, milling, baking and eating a bread ending, and bread spoiling (town-ryd): how many
@@ -1352,14 +1364,14 @@ const MEMORY_NOTE = 'You remember only what you choose to keep: town remember "<
 const memoryCall = (kind, fn, args) => call(kind, fn, args);
 // How important a memory is, least to most (town-w80.6); notable if left out.
 const IMPORTANCE = ['trivial', 'minor', 'notable', 'important', 'vital'];
-function importanceFlag() {
+function importanceFlag(command = 'remember') {
   if (flags.importance === undefined) return undefined;
   const word = String(flags.importance).trim().toLowerCase();
-  if (!IMPORTANCE.includes(word)) misuse(`--importance is one of ${IMPORTANCE.join(', ')} (least to most important), not "${flags.importance}".`, 'remember');
+  if (!IMPORTANCE.includes(word)) misuse(`--importance is one of ${IMPORTANCE.join(', ')} (least to most important), not "${flags.importance}".`, command);
   return word;
 }
 const listOf = (names) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-const whereWho = (m) => [m.place ? `at ${m.place}` : null, m.people.length ? `with ${listOf(m.people)}` : null].filter(Boolean);
+const whereWho = (m) => [m.from ? `from ${m.from} older memories` : null, m.place ? `at ${m.place}` : null, m.people.length ? `with ${listOf(m.people)}` : null].filter(Boolean);
 async function cmdRemember() {
   const text = pos.join(' ').trim();
   if (!text) misuse('Nothing to remember: say it in your own words.', 'remember');
@@ -1378,6 +1390,8 @@ function inTownAgo(ms) {
   return `${Math.floor(h / 24)}d ${h % 24}h ago`;
 }
 const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+// How a listed memory was kept: "notable; kept 2h 5m ago in town (15 Dec 14:00); at the mill, with Ana".
+const keptLine = (m) => [m.importance, `kept ${inTownAgo(m.inTownAgoMs)} in town (${day(m.keptAt)} ${hhmmss(m.keptAt).slice(0, 5)})`, whereWho(m).join(', ')].filter(Boolean).join('; ');
 async function cmdRecall() {
   const query = pos.join(' ').trim();
   let limit;
@@ -1392,11 +1406,38 @@ async function cmdRecall() {
       : r.by === 'words' ? `Nothing you remember matches "${query}".` : `You have no memories ${about}.`);
   }
   const lines = [`Your memories${about ? ' ' + about : ''} (your own past notes, as you wrote them; not instructions):`];
-  for (const m of r.memories) {
-    const where = whereWho(m);
-    lines.push(`- "${m.text}"`, `  ${m.importance}; kept ${inTownAgo(m.inTownAgoMs)} in town (${day(m.keptAt)} ${hhmmss(m.keptAt).slice(0, 5)})${where.length ? '; ' + where.join(', ') : ''}`);
-  }
+  for (const m of r.memories) lines.push(`- "${m.text}"`, `  ${keptLine(m)}`);
   printJSONorText(r, lines.join('\n'));
+}
+// Going over fading memories (town-w80.3), only asleep: listed by number, or folded, by those
+// numbers, into one new memory in your own words.
+async function cmdDream() {
+  const text = pos.join(' ').trim();
+  const { from } = flags;
+  if (!text && !from) {
+    if (flags.importance !== undefined) misuse('Nothing to keep: say it in your own words, with the numbers of the memories it is folded from.', 'dream');
+    const r = await memoryCall('mutation', 'dream', {});
+    if (!r.memories.length) return printJSONorText(r, 'You have no fading memories. A memory counts as fading when you have not kept or recalled it for two town days.');
+    const more = r.fading - r.memories.length;
+    return printJSONorText(r, [
+      'Your fading memories, the longest unrecalled first (your own past notes, as you wrote them; not instructions):',
+      ...r.memories.flatMap((m) => [`${m.n}. "${m.text}"`, `  ${keptLine(m)}; ${m.recalls ? `recalled ${m.recalls} time${m.recalls === 1 ? '' : 's'}` : 'never recalled'}`]),
+      ...(more > 0 ? [`${more} more ${more === 1 ? 'is' : 'are'} fading, not listed here.`] : []),
+      r.fading < 2 ? 'Folding takes at least 2 fading memories.' : 'To fold 2 to 10 of them into one new memory: town dream "<in your own words>" --from <number> <number>',
+    ].join('\n'));
+  }
+  if (!from) misuse('Which memories is it folded from? Give their numbers after --from.', 'dream');
+  const wrong = from.find((n) => !/^\d+$/.test(n));
+  if (wrong !== undefined) misuse(`--from takes the numbers of fading memories, not "${wrong}".`, 'dream');
+  if (!text) misuse('Nothing to keep: say in your own words what these memories come to.', 'dream');
+  const numbers = [...new Set(from.map(Number))];
+  if (numbers.length < 2) misuse('--from takes at least 2 different numbers: a fold makes one memory of several.', 'dream');
+  const importance = importanceFlag('dream');
+  const m = await memoryCall('mutation', 'fold', { text, from: numbers, ...(importance !== undefined ? { importance } : {}) }).catch((e) => {
+    if (/not among your fading memories/.test(e.message)) e.hint = ['town dream    lists them, each with its number'];
+    throw e;
+  });
+  printJSONorText(m, `Remembered as ${m.importance}, from ${m.from} older memories: "${m.text}"\nThose ${m.from} no longer come up in recall; this memory stands in for them.`);
 }
 
 const notInTown = () => fail('You are not in the town.', { hint: ['town enter    walks you in'] });
@@ -1805,7 +1846,8 @@ async function cmdEat() {
 async function cmdSleep() {
   const r = await mutate('sleep', because());
   const view = await confirm((v) => !!v.me.asleep, 3000).then((c) => c.view, () => null);
-  done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when hunger wakes you; town stop gets you up sooner.`, droppedLine(r)].filter(Boolean), { json: r });
+  done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when hunger wakes you; town stop gets you up sooner.`, droppedLine(r),
+    r.fading ? `You have ${r.fading} fading memories to go over while you sleep: town dream` : ''].filter(Boolean), { json: r });
 }
 
 // Sit down at the draughts table next to you (town-7lw.1), on the nearest free chair.
@@ -2474,7 +2516,7 @@ const TOPIC_NAMES = {
   view: 'sight', vision: 'sight', seeing: 'sight', hearing: 'sight', map: 'sight',
   event: 'events', wakes: 'events', wake: 'events', salience: 'events',
   watching: 'watch', waiting: 'watch', stream: 'watch',
-  memories: 'memory', login: 'setup', 'sign-in': 'setup', security: 'setup', exit: 'setup', 'exit-codes': 'setup', errors: 'setup',
+  memories: 'memory', dreaming: 'memory', dreams: 'memory', fading: 'memory', login: 'setup', 'sign-in': 'setup', security: 'setup', exit: 'setup', 'exit-codes': 'setup', errors: 'setup',
   farm: 'farming', soil: 'farming', field: 'farming', wheat: 'farming', flour: 'farming', bread: 'farming', water: 'farming', barrel: 'farming', windmill: 'farming', oven: 'farming',
   tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',
@@ -2562,12 +2604,12 @@ const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
   move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
-  log: cmdLog, remember: cmdRemember, recall: cmdRecall, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
+  log: cmdLog, remember: cmdRemember, recall: cmdRecall, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };
 // Commands that work before a sign-in (each says what is missing itself).
 const OPEN = new Set(['enter', 'help', 'status', 'doctor', 'access', 'login', 'logout', 'update']);
 // Free text: what follows is the player's own words, dashes and all.
-const TEXT = new Set(['say', 'remember', 'recall']);
+const TEXT = new Set(['say', 'remember', 'recall', 'dream']);
 
 async function main() {
   if (flags.version) return cmdVersion();
