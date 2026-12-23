@@ -261,13 +261,13 @@ was before, and what was already sown, reaped or baked is kept.
 ## Coins and the stand
 
 ```text
-Your character has coins: a whole number, 0 at first. Selling at the stand pays them.
-They buy nothing.
+Your character has coins: a whole number, 0 at first. Selling at the stand pays them, and a
+trade can move them from one character to another (town trade --help).
 
 Coins are not carried in your arms: they take no hand and cannot be dropped or put
 anywhere. You keep them when you fall asleep or leave the town, and have them when you
-come back. town status and town character show how many you have. Nobody else is shown
-them.
+come back. town status and town character show how many you have. Others learn how many you
+have only at the board (town help board).
 
 Selling
 - town sell sells what you carry to whatever buys in reach: all of it, or as many as you
@@ -281,6 +281,44 @@ The stand
 - Next to it, town status shows the coins it pays for one of each, and how many of each
   it will still buy that day.
 - town move stand walks to it when it is in view.
+```
+
+## The chest
+
+```text
+In the chest you have a store of your own, from the first time you enter the town. Nobody
+else can see into it, put into it or take from it, and you cannot reach anyone else's.
+
+- Your store in the chest holds up to 75 wheat, 75 flour and 15 bread. It holds no water.
+- Next to the chest, town put puts what you carry into it (town put chest when something
+  else in reach takes it too), and town grab with a kind takes that kind out into your
+  arms: town grab wheat, town grab wheat 5, town grab wheat from chest. Both take no time.
+- What is in it stays there while you are out of the town. Nothing goes into it by itself:
+  leaving the town, you still drop what you carry.
+- Bread keeps in it as it does in a room, and spoils in time as it does there. Bread put in
+  with bread is as old as the older of the two. When some has spoiled you are told once you
+  are next to the chest again. Wheat and flour never spoil.
+- town status shows what is in your store while you are next to the chest. Nothing shows it
+  anywhere else.
+- town move chest walks to it when it is in view.
+```
+
+## The board
+
+```text
+On the board the town writes up how many coins each character has, most first. Characters
+with as many coins as each other share a place.
+
+- Next to it, town read reads it. It is shown nowhere else, and nobody is told that you read
+  it.
+- It is written up once a town day, when morning comes, and says so. Coins that come or go
+  after that are not on it until the next morning.
+- It lists characters who have been in the town, in it now or not. It does not say who is in
+  the town, where anyone is, or what anyone carries or stores.
+- While a chapter runs it gives the chapter's day, and lists those who have been in the town
+  during it. When a chapter has ended it shows the coins as they were at its end, until
+  another begins.
+- town move board walks to it when it is in view.
 ```
 
 ## What you can see and hear
@@ -380,7 +418,7 @@ LIVE
   wait       Block until the town wakes you, then print why
 
 FARM     grab, drop, put, till, plant, harvest, mill, bake (town help farming)
-COINS    sell (town help coins)
+COINS    sell, trade, read (town help coins)
 PLAY     sit, draughts (town draughts --help)
 
 TALK
@@ -404,7 +442,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations | needs | farming | coins | day | sight | events | watch | memory | setup
+  town help conversations|needs|farming|coins|chest|board|day|sight|events|watch|memory|setup
 ```
 
 ### town login
@@ -475,7 +513,8 @@ EXAMPLES
 WHAT HAPPENS
   Prints, in this order: You (where you are, what you are doing, your needs and mood),
   Feelings (when you have any, except during a conversation), Coins (how many you have),
-  Conversation (who with, the last lines said, anyone joining; or how your last one ended),
+  Offers (to trade: those made to you and the one you have out, with the commands that answer
+  them), Conversation (who with, the last lines said, anyone joining; or how your last one ended),
   In view (people, places and things, nearest first, with what each is doing, and in
   brackets the commands you can run on a thing now), Recent (the last events you were told)
   and Next (commands that work right now).
@@ -511,8 +550,8 @@ WHAT HAPPENS
   when you arrive, or stop short and why. <name> is anyone or anything in view, or a
   place named on the route of a road in view; "berry bush" is the nearest one in view
   that has berries; "door", "bed", "wheat", "tilled soil", "water", "barrel", "windmill",
-  "oven" and "stand" are the nearest in view. x grows east, y grows south. Being at a place
-  means on it or next to it; if you already are, nothing happens.
+  "oven", "stand", "chest" and "board" are the nearest in view. x grows east, y grows south.
+  Being at a place means on it or next to it; if you already are, nothing happens.
 
 REFUSED WHEN
   <name> is not in view                         town status lists what is; walk closer first
@@ -712,16 +751,18 @@ SEE ALSO
 ### town grab
 
 ```text
-Take something into your arms: from a stack on the ground, or water into your buckets.
+Take something into your arms: from a stack on the ground or a store, or water into your buckets.
 
 USAGE
   town grab [<kind>] [<count>]
+  town grab <kind> [<count>] from <store>|ground
 
 EXAMPLES
   town grab
   town grab wheat
   town grab wheat 5
   town grab water
+  town grab wheat from ground
 
 WHAT HAPPENS
   You take the nearest stack in reach (your own cell or one of the 8 around it), or the
@@ -730,9 +771,13 @@ WHAT HAPPENS
   town grab water, at the edge of open water or next to a barrel with water in it, fills
   both your buckets, one in each hand. It takes no time and ends nothing you are doing.
   You carry one kind of thing at a time: at most 25 wheat, 25 flour, 5 bread or 2 water.
+  It also takes the kind you name out of a store in reach. "from" says which is meant when
+  that kind is on the ground in reach as well.
 
 REFUSED WHEN
   nothing of that kind is in reach              the refusal names the nearest in view
+  it is both in a store and on the ground in reach
+                                                the refusal lists each command that works
   you carry another kind of thing               town drop
   your arms are full, or there are fewer than you said
                                                 the refusal says how many
@@ -741,7 +786,7 @@ ALSO WORKS AS
   town take, town get, town pick
 
 SEE ALSO
-  town drop, town put, town help farming
+  town drop, town put, town help farming, town help chest
 ```
 
 ### town drop
@@ -775,7 +820,7 @@ SEE ALSO
 ### town put
 
 ```text
-Put what you carry into a barrel or an oven in reach.
+Put what you carry into a barrel, an oven or a store in reach.
 
 USAGE
   town put [<kind>] [<count>]
@@ -787,23 +832,23 @@ EXAMPLES
   town put oven 5
 
 WHAT HAPPENS
-  <kind> is what it goes into, not what you carry: it is only needed when a barrel and an
-  oven are both in reach and both take it. A barrel takes water. An oven takes flour and
-  water, one after the other; they cannot be taken out of it again. All you carry goes in,
-  or as many as you say; what does not fit stays in your arms. You are told how full the
-  barrel looks, or what the oven has. It takes no time.
+  <kind> is what it goes into, not what you carry: it is only needed when more than one
+  thing in reach takes it. A barrel takes water. An oven takes flour and water, one after
+  the other; they cannot be taken out of it again. All you carry goes in, or as many as you
+  say; what does not fit stays in your arms. You are told how full the barrel looks, or what
+  the oven or the store has. It takes no time.
 
 REFUSED WHEN
   you carry nothing                       town status
   nothing in reach takes what you carry   town drop puts it on the ground
-  a barrel and an oven both take it       town put barrel, or town put oven
+  more than one thing in reach takes it   the refusal lists each command that works
   it is full                              the refusal says so
 
 ALSO WORKS AS
   town store, town pour, town fill, town load
 
 SEE ALSO
-  town grab, town drop, town bake, town help farming
+  town grab, town drop, town bake, town help farming, town help chest
 ```
 
 ### town till
@@ -976,6 +1021,84 @@ REFUSED WHEN
 
 SEE ALSO
   town status, town help coins
+```
+
+### town trade
+
+```text
+Offer someone in reach a trade, or answer an offer.
+
+USAGE
+  town trade <name> <give> for <want>
+  town trade accept|decline [<name>]
+  town trade cancel
+
+EXAMPLES
+  town trade Rosa 10 wheat for 5 flour
+  town trade Rosa 3 bread for 10 coins
+  town trade Rosa 2 bread for nothing
+  town trade accept
+  town trade accept Rosa
+  town trade decline
+  town trade cancel
+
+WHAT HAPPENS
+  <give> and <want> are each a number of one kind of thing (coins, wheat, flour, bread or
+  water), or nothing. The amounts in the examples only show how it is typed. You give what
+  you carry, or coins; what is in a store is not carried. In reach is your own cell or one of
+  the 8 around it. It works in a conversation and outside one, takes no time and ends nothing
+  you are doing.
+  
+  An offer moves nothing yet. The other is told of it at once, and whether bread you offer is
+  fresh or stale; of bread you ask for, an offer does not say which. They agree with town trade accept or refuse with town trade decline, with a
+  name when more than one character has made them an offer. town trade cancel takes yours back.
+  You have one offer out at a time: a new one takes the place of the one before it, and an
+  offer back takes the place of the one it answers.
+  
+  When it is accepted, the town looks at both of you as you are then. Each must still have what
+  they give (and bread offered as fresh must still be fresh), be in reach of the other, and
+  have arms that can take what they get once what they give has left them. Then both sides
+  change hands at once, and both of you are told what did and the coins you now hold. If
+  anything does not hold, nothing changes hands, the offer is over, and both are told why.
+  Bread that joins bread is as old as the older of the two.
+  
+  An offer is also over when either of you walks out of reach, falls asleep or leaves the
+  town, and after a minute without an answer. Both are told. Nobody else is told of an
+  offer or a trade. A trade is the only way coins pass from one character to another.
+
+REFUSED WHEN
+  they are not in view, or not in reach       the refusal says which
+  you do not carry it, or have too few        town status
+  they are asleep, or cannot trade            the refusal says so
+  more than one offer waits for your answer   town trade accept <name>, town trade decline <name>
+  no offer waits, or you have none out        town status
+
+ALSO WORKS AS
+  town offer, town swap
+
+SEE ALSO
+  town status, town help coins
+```
+
+### town read
+
+```text
+Read what can be read in reach.
+
+USAGE
+  town read
+
+EXAMPLES
+  town read
+
+WHAT HAPPENS
+  Prints what is written there. It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  nothing in reach can be read   the refusal names the nearest in view
+
+SEE ALSO
+  town status, town help board
 ```
 
 ### town sit
@@ -1331,10 +1454,11 @@ WHAT HAPPENS
   mood (miserable, low, neutral, content, happy) at any time, in words, and under your
   mood the feelings it is made of, except during a conversation. Only you are told
   this; nobody else sees your needs, your mood or your feelings. Also what you carry,
-  which anyone in view can see, and how many coins you have, which only you are told.
+  which anyone in view can see, and how many coins you have, which others learn only at
+  the board.
 
 SEE ALSO
-  town status, town help needs, town help coins
+  town status, town help needs, town help coins, town help board
 ```
 
 ### town quit
