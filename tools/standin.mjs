@@ -78,17 +78,14 @@ const LIMIT = { wheat: 25, flour: 25, bread: 5, water: 2 };
 const coinsText = (n) => `${n} ${n === 1 ? 'coin' : 'coins'}`;
 const sideText = (side) => side.map((i) => (i.what === 'coins' ? coinsText(i.count) : `${i.count} ${i.freshness ? `${i.freshness} ` : ''}${i.what}`)).join(' and ') || 'nothing';
 const termsText = (o) => `${sideText(o.give)} for ${sideText(o.want)}`;
+// Why it failed, to the one whose side it was; the other is told only that they cannot give, or take, it.
 function failureText({ who, why, item, holding }, viewer) {
-  const you = who === viewer, name = who.name, what = item.what === 'coins' ? coinsText(item.count) : `${item.count} ${item.what}`;
-  if (why.startsWith('lacks')) {
-    const had = why === 'lacks, had', coin = item.what === 'coins';
-    if (had) return `${you ? 'You no longer' : `${name} no longer`} ${coin ? (you ? 'have' : 'has') : you ? 'carry' : 'carries'} ${what}.`;
-    return `${you ? "You don't" : `${name} doesn't`} ${coin ? 'have' : 'carry'} ${what}.`;
-  }
-  if (why === 'stale') return `${you ? 'Your' : `${name}'s`} ${item.what} is no longer fresh.`;
-  const arms = you ? 'Your arms' : `${name}'s arms`;
-  return holding.count >= LIMIT[holding.kind] ? `${arms} are full of ${holding.kind}.`
-    : holding.kind === item.what ? `${arms} have no room for ${item.count} more ${item.what}.` : `${arms} hold ${holding.count} ${holding.kind}.`;
+  if (who !== viewer) return `${who.name} cannot ${why === 'arms' ? 'take' : 'give'} what was agreed.`;
+  const what = item.what === 'coins' ? coinsText(item.count) : `${item.count} ${item.what}`;
+  if (why.startsWith('lacks')) return `${why === 'lacks, had' ? 'you no longer' : "you don't"} ${item.what === 'coins' ? 'have' : 'carry'} ${what}.`;
+  if (why === 'stale') return `your ${item.what} is no longer fresh.`;
+  return holding.count >= LIMIT[holding.kind] ? `your arms are full of ${holding.kind}.`
+    : holding.kind === item.what ? `your arms have no room for ${item.count} more ${item.what}.` : `your arms hold ${holding.count} ${holding.kind}.`;
 }
 function overText(o, { how, by, failure }, viewer) {
   const mine = o.from === viewer, other = (mine ? o.to : o.from).name, terms = termsText(o);
@@ -100,7 +97,7 @@ function overText(o, { how, by, failure }, viewer) {
     lapsed: `${it} has lapsed.`,
     apart: `${it} is over: you are no longer within reach of each other.`,
     asleep: `${it} is over: ${who} fell asleep.`, fainted: `${it} is over: ${who} fainted.`, left: `${it} is over: ${who} left the town.`,
-    failed: failure && `${it} came to nothing: ${failureText(failure, viewer).replace(/^You/, 'you')}`,
+    failed: failure && `${it} came to nothing: ${failureText(failure, viewer)}`,
   }[how];
 }
 
@@ -232,8 +229,8 @@ function market(s, { no, near, nearest, room }) {
   }
   function readSide(given = []) {
     for (const i of given) {
-      const what = /^coins?$/i.test(i.what) ? 'coins' : LIMIT[i.what.toLowerCase()] ? i.what.toLowerCase() : null;
-      if (!what) return { refuse: `"${i.what}" can't be traded. What can be: coins, wheat, flour, bread, water.` };
+      const what = /^coins?$/i.test(i.what) ? 'coins' : LIMIT[i.what.toLowerCase()] && !/^water$/i.test(i.what) ? i.what.toLowerCase() : null;
+      if (!what) return { refuse: `"${i.what}" can't be traded. What can be: coins, wheat, flour, bread.` };
       if (!Number.isInteger(i.count) || i.count < 1) return { refuse: `Say how many ${what}, as a whole number of at least 1.` };
     }
     return given.map((i) => ({ what: /^coins?$/i.test(i.what) ? 'coins' : i.what.toLowerCase(), count: i.count, when: 'now' }));

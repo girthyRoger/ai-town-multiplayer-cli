@@ -1057,11 +1057,11 @@ EXAMPLES
   town trade cancel
 
 WHAT HAPPENS
-  <give> and <want> are each a number of one kind of thing (coins, wheat, flour, bread or
-  water), or nothing. The amounts in the examples only show how it is typed. You give what
-  you carry, or coins; what is in a store is not carried. In reach is your own cell or one of
-  the 8 around it. It works in a conversation and outside one, takes no time and ends nothing
-  you are doing.
+  <give> and <want> are each a number of one kind of thing (coins, wheat, flour or bread),
+  or nothing. The amounts in the examples only show how it is typed. You give what you carry,
+  or coins; what is in a store is not carried. In reach is your own cell or one of the 8
+  around it. It works in a conversation and outside one, takes no time and ends nothing you
+  are doing.
   
   An offer moves nothing yet. The other is told of it at once, and whether bread you offer is
   fresh or stale; of bread you ask for, an offer does not say which. They agree with town trade accept or refuse with town trade decline, with a
@@ -1073,7 +1073,9 @@ WHAT HAPPENS
   they give (and bread offered as fresh must still be fresh), be in reach of the other, and
   have arms that can take what they get once what they give has left them. Then both sides
   change hands at once, and both of you are told what did and the coins you now hold. If
-  anything does not hold, nothing changes hands, the offer is over, and both are told why.
+  anything does not hold, nothing changes hands and the offer is over. Whoever could not give
+  or take what was agreed is told exactly why. The other is told only that they could not give
+  it, or could not take it. If you are out of reach of each other, both of you are told that.
   Bread that joins bread is as old as the older of the two.
   
   An offer is also over when either of you walks out of reach, falls asleep or leaves the

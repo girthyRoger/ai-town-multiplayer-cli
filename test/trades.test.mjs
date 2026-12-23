@@ -113,22 +113,30 @@ test('Next offers only what the server does, in a conversation and at draughts t
   }
 });
 
-test('an accept that comes to nothing says why, exits 0 and moves nothing', async () => {
+test('an accept that comes to nothing says exactly why when it was my side, only that Bo cannot give or take when it was not, exits 0 and moves nothing', async () => {
   const cases = [
     [{ carrying: wheat(1) }, near({ carrying: fresh(3) }), b(3), c(10), () => {}, 'your arms hold 1 wheat.'],
     [{ carrying: fresh(4) }, near({ carrying: fresh(3) }), b(3), c(10), () => {}, 'your arms have no room for 3 more bread.'],
     [{ carrying: wheat(25) }, near({ carrying: fresh(3) }), b(3), c(10), () => {}, 'your arms are full of wheat.'],
     [{ coins: 9 }, near({ carrying: fresh(3) }), b(3), c(10), () => {}, "you don't have 10 coins."],
-    [{}, near({ carrying: fresh(3) }), b(3), c(10), (p) => { p.state.others[0].carrying = null; }, 'Bo no longer carries 3 bread.'],
-    [{}, near({ carrying: fresh(3) }), b(3), c(10), (p) => { p.state.others[0].carrying.freshness = 'stale'; }, "Bo's bread is no longer fresh."],
+    [{}, near({ carrying: fresh(3) }), b(3), c(10), (p) => { p.state.others[0].carrying = null; }, 'Bo cannot give what was agreed.'],
+    [{}, near({ coins: 11 }), c(10), [], (p) => { p.state.others[0].coins = 7; }, 'Bo cannot give what was agreed.'],
+    [{}, near({ carrying: fresh(3) }), b(3), c(10), (p) => { p.state.others[0].carrying.freshness = 'stale'; }, 'Bo cannot give what was agreed.'],
+    [{ carrying: { kind: 'flour', count: 4 } }, near({ coins: 11 }), c(10), [{ what: 'flour', count: 4 }], (p) => { p.state.others[0].carrying = wheat(6); }, 'Bo cannot take what was agreed.'],
+    [{ carrying: { kind: 'flour', count: 3 } }, near({ coins: 11 }), c(10), [{ what: 'flour', count: 4 }], () => {}, "you don't carry 4 flour."],
   ];
   for (const [over, bo, give, want, then, why] of cases) {
     const p = await play({ coins: 12, ...over, others: [bo] });
     p.town.trade('Bo', { what: 'offer', name: 'Ada', give, want });
+    const terms = / offers you (.*)\.$/.exec((await p.go('status')).out.match(/Bo offers you .*?\.(?= \()/)[0])[1];
     then(p);
     const before = JSON.stringify([p.state.coins, p.state.carrying, bo.carrying]);
     const r = await p.go('trade accept');
-    assert.equal(first(r), `Bo's offer of 3 fresh bread for 10 coins came to nothing: ${why}`);
+    assert.equal(first(r), `Bo's offer of ${terms} came to nothing: ${why}`);
+    // The stand-in's Bo is told the other half of it: exactly why only when it was Bo's side.
+    const bos = p.state.others[0].told.at(-1);
+    if (/^Bo cannot/.test(why)) assert.match(bos, /came to nothing: you(r| no longer) /);
+    else assert.equal(bos, `Your offer to Ada of ${terms} came to nothing: Ada cannot ${/arms/.test(why) ? 'take' : 'give'} what was agreed.`);
     assert.equal(JSON.stringify([p.state.coins, p.state.carrying, bo.carrying]), before);
     assert.deepEqual(trades(r), []);
     p.close();
@@ -152,7 +160,11 @@ test('every way an offer ends without me is told in a wake, once', async () => {
     [(t) => t.faint('Bo'), [`${mine} is over: Bo fainted.`]],
     [(t) => t.leave('Bo'), [`${mine} is over: Bo left the town.`]],
     [(t, state) => { state.others[0].at = { x: 9, y: 4 }; }, [`${mine} is over: you are no longer in reach of each other.`]],
-    [(t, state) => { state.others[0].coins = 1; t.trade('Bo', { what: 'accept' }); }, [`${mine} came to nothing: Bo doesn't have 10 coins.`]],
+    // Which of Bo's checks failed, and by how much, is not told; mine is.
+    [(t, state) => { state.others[0].coins = 1; t.trade('Bo', { what: 'accept' }); }, [`${mine} came to nothing: Bo cannot give what was agreed.`]],
+    ...[wheat(25), wheat(6), fresh(4)].map((carrying) => [(t, state) => { state.others[0].carrying = carrying; t.trade('Bo', { what: 'accept' }); }, [`${mine} came to nothing: Bo cannot take what was agreed.`]]),
+    [(t, state) => { state.carrying = fresh(2); t.trade('Bo', { what: 'accept' }); }, [`${mine} came to nothing: you no longer carry 3 bread.`]],
+    [(t, state) => { state.carrying = { ...fresh(5), freshness: 'stale' }; t.trade('Bo', { what: 'accept' }); }, [`${mine} came to nothing: your bread is no longer fresh.`]],
   ];
   for (const [act, texts] of cases) {
     const p = await play({ carrying: fresh(5), others: [near({ coins: 12 })] });
@@ -186,7 +198,9 @@ test('each refusal is shown with its reason, exits 1, and leaves no offer', asyn
     [{ others: [near()] }, 'Bo 1 wheat for nothing', "You're not carrying any wheat."],
     [{ others: [near()] }, 'Bo 1 coin for 1 bread', 'You have only 0 coins.'],
     [{ others: [near()] }, 'Bo nothing for nothing', 'There is nothing on either side of that offer.'],
-    [{ others: [near()] }, 'Bo nothing for 3 gold', '"gold" can\'t be traded. What can be: coins, wheat, flour, bread, water.'],
+    [{ others: [near()] }, 'Bo nothing for 3 gold', '"gold" can\'t be traded. What can be: coins, wheat, flour, bread.'],
+    [{ others: [near()] }, 'Bo nothing for 1 water', '"water" can\'t be traded. What can be: coins, wheat, flour, bread.'],
+    [{ others: [near()], carrying: { kind: 'water', count: 2 } }, 'Bo 2 water for nothing', '"water" can\'t be traded. What can be: coins, wheat, flour, bread.'],
     [{ others: [near()], carrying: fresh(5) }, 'Bo 0 bread for nothing', 'Say how many bread, as a whole number of at least 1.'],
     [{ others: [near({ asleep: true })], coins: 1 }, 'Bo 1 coin for nothing', "Bo can't trade: Bo is asleep."],
     [{ others: [near({ cli: 'none' })], coins: 1 }, 'Bo 1 coin for nothing', "Bo can't trade."],
@@ -208,6 +222,8 @@ test('each refusal is shown with its reason, exits 1, and leaves no offer', asyn
 test('help states the rules of a trade, and no price nor whom to trade with; an older server is a mismatch', async () => {
   const page = commandText('trade'), flat = page.replace(/\s+/g, ' ');
   for (const rule of ['You have one offer out at a time', 'after a minute without an answer', 'have arms that can take what they get once what they give has left them', 'A trade is the only way coins pass from one character to another.']) assert.ok(flat.includes(rule), rule);
+  assert.doesNotMatch(flat, /water|both are told why/i);
+  assert.ok(flat.includes('is told exactly why. The other is told only that they could not give it, or could not take it.'));
   assert.doesNotMatch(flat, /\b(?:should|better|best|worth|fair|cheap|try to|tip:|recommend|haggle|profit)\b/i);
   assert.ok(playbookText().includes('### town trade\n'));
   assert.ok(NEWS.find(([v]) => v === '0.15')[1].some(([title]) => title === 'Trades'));
