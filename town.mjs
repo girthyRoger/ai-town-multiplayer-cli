@@ -851,7 +851,8 @@ function nextSteps(v, { all = false } = {}) {
   const ask = me.draughtsAsk;
   if (ask?.to === 'you') {
     const table = (v.things || []).find((t) => isTable(t));
-    if (me.seated || (table && nextTo(table))) add('town draughts', `play draughts with ${ask.by}, as asked${me.seated ? '' : ' (you sit down)'}`);
+    // Walking over to a talk, the server refuses it.
+    if (me.seated || (table && nextTo(table) && (!c || talking))) add('town draughts', `play draughts with ${ask.by}, as asked${me.seated ? '' : ' (you sit down)'}`);
     else if (table && !c && !joining) add('town move draughts', `walk to the table, where ${ask.by} asks you to play`);
   }
   if (talking) {
@@ -1806,6 +1807,26 @@ async function cmdSit() {
 }
 
 // Draughts (town-7lw.2): ask or agree; look at the board; play a move; draw, pause, resign.
+// How the game that was on in `before` ended, if it has (town-7lw.2). A running town watch is told
+// of it instead of this command, so it is looked for in the log too.
+async function gameEnd(before, view) {
+  const news = await newEvents();
+  if (view.me.draughts) return { news };
+  const isEnd = (e) => e.kind === 'draughts' && ['over', 'paused'].includes(e.what) && e.seq > (before.eventLog?.last ?? 0);
+  let end = news.find(isEnd);
+  for (let i = 0; !end && i < 8; i++) {
+    if (i) await sleep(400);
+    try { end = (await readLog(20)).events.find(isEnd); } catch (e) {
+      if (e instanceof SignedOut) throw e;
+      break;
+    }
+  }
+  return { news, end };
+}
+// The game ended as the command arrived, and not by it: whether it counted can't be told.
+const ended = (view, r, news, end) =>
+  done(view, [`The game ended as that arrived. ${end?.text ?? 'town log says how.'}`], { news: news.filter((e) => e !== end), json: { ...r, did: 'ended' } });
+
 async function cmdDraughts() {
   const [first] = pos;
   const word = first?.toLowerCase();
@@ -1822,10 +1843,10 @@ async function cmdDraughts() {
     const r = await mutate('draughts', { what: 'move', move });
     const { view, ok } = await confirm((v) => !v.me.draughts || v.me.draughts.moves >= r.moves);
     if (!ok) fail('Your move was not played: something changed just before it arrived.', { hint: ['town draughts    shows the board'] });
-    const news = await newEvents();
     // The time ran out just before it (town-7lw.2): it was never played.
-    const late = !view.me.draughts && news.find((e) => e.kind === 'draughts' && e.what === 'over' && e.how === 'tooSlow' && e.result === 'lost');
-    if (late) fail(`Your move came too late. ${late.text}`, { hint: ['town draughts    asks for another game'] });
+    const { news, end } = await gameEnd(before, view);
+    if (end?.how === 'tooSlow' && end.result === 'lost') fail(`Your move came too late. ${end.text}`, { hint: ['town draughts    asks for another game'] });
+    if (!view.me.draughts && !['noPieces', 'noMoves', 'quiet'].includes(end?.how)) return ended(view, r, news, end);
     return done(view, [`You moved ${r.move}${r.captures ? `, taking ${r.captures} piece${r.captures === 1 ? '' : 's'}` : ''}.`], { news, json: r });
   }
   if (['draw', 'pause', 'resign'].includes(word)) {
@@ -1833,9 +1854,12 @@ async function cmdDraughts() {
     const field = word === 'draw' ? 'drawAsked' : 'pauseAsked';
     const { view, ok } = await confirm((v) => !v.me.draughts || (r.did === 'asked' && v.me.draughts[field] === 'you'));
     if (!ok) fail('Nothing changed: the game went on just before that arrived.', { hint: ['town draughts    shows the board'] });
+    const { news, end } = await gameEnd(before, view);
+    const mine = r.did === 'resigned' ? end?.how === 'resigned' && end.result === 'lost' : r.did !== 'asked' && (word === 'draw' ? end?.how === 'agreed' : end?.what === 'paused');
+    if (!view.me.draughts && !mine) return ended(view, r, news, end);
     const said = r.did === 'asked' ? `You ask ${r.with} ${word === 'draw' ? 'to call the game a draw' : 'to pause the game'}. ${r.with}'s next move turns it down.`
       : r.did === 'resigned' ? 'You resign.' : word === 'draw' ? 'You agree to a draw.' : 'You agree to pause.';
-    return done(view, [said], { news: await newEvents(), json: r });
+    return done(view, [said], { news, json: r });
   }
   const r = await mutate('draughts', { what: 'ask', ...(first ? { name: pos.join(' ') } : {}) });
   const { view, ok } = await confirm((v) => !!v.me.draughts || (r.did === 'asked' && v.me.draughtsAsk?.by === 'you'));
