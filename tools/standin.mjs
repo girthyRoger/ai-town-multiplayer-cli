@@ -165,15 +165,19 @@ function market(s, { no, near, nearest, room }) {
   };
   // Told to those in the town. What someone away missed of a chapter's end is not played here.
   const chapterTold = (event) => { if (s.inWorld) tell(ada, { kind: 'chapter', wakes: true, ...event }); };
-  /** Ada comes into the town: she is told of the chapter running, every time, and once however often she came in unheard. */
+  /** Ada comes into the town: she is told of the chapter running, every time, and once however often she came in unheard;
+   * the first time after it began while she was away (`missed`, set as it begins), that it did. */
   const entering = () => {
     if (!today()) return;
+    const beganAway = !!s.chapter.missed || queue.some((e) => e.beganAway);
+    delete s.chapter.missed;
     for (let i = queue.length; i--;) if (queue[i].kind === 'chapter' && queue[i].what !== 'ended') queue.splice(i, 1);
-    chapterTold({ what: 'running', ...today(), onEntering: true, text: `A chapter is running: day ${s.chapter.day} of ${DAYS}. What counts is the coins you hold when it ends.` });
+    chapterTold({ what: 'running', ...today(), onEntering: true, ...(beganAway ? { beganAway } : {}),
+      text: `${beganAway ? `A chapter began while you were away. It lasts ${DAYS} days, and this is day ${s.chapter.day}.` : `A chapter is running: day ${s.chapter.day} of ${DAYS}.`} What counts is the coins you hold when it ends.` });
   };
   const endChapter = () => { s.chapter.ended = true; chapterTold({ what: 'ended', coins: s.coins, text: `The chapter has ended. You held ${coinsText(s.coins)}.` }); write('end'); };
   const host = {
-    startChapter() { s.chapter = { day: 1 }; for (const p of all()) p.coins = 0; chapterTold({ what: 'began', day: 1, days: DAYS, text: `A chapter has begun. It lasts ${DAYS} days. What counts is the coins you hold when it ends.` }); write('start'); },
+    startChapter() { s.chapter = { day: 1, ...(s.inWorld ? {} : { missed: true }) }; for (const p of all()) p.coins = 0; chapterTold({ what: 'began', day: 1, days: DAYS, text: `A chapter has begun. It lasts ${DAYS} days. What counts is the coins you hold when it ends.` }); write('start'); },
     endChapter,
     morning() {
       s.day += 1;

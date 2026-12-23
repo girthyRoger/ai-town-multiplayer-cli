@@ -25,6 +25,7 @@ const told = (r) => { assert.equal(r.code, 0, r.err); return r.out.split('\n').f
 const status = 'hint: town status    shows where you are and what you can do';
 const wait = ['wait', '--timeout', '1'];
 const RUNNING = (day) => `A chapter is running: day ${day} of 168. What counts is the coins you hold when it ends.`;
+const AWAY = (day) => `A chapter began while you were away. It lasts 168 days, and this is day ${day}. What counts is the coins you hold when it ends.`;
 // The line right under You, and every line that tells coins or a day.
 const underYou = (r) => { assert.equal(r.code, 0, r.err); const l = r.out.split('\n'); return l[l.findIndex((x) => x.startsWith('You: ')) + 1]; };
 const coinLines = (r) => r.out.split('\n').filter((l) => /\bcoins?\b|\bday \d/i.test(l) && !/^  #/.test(l));
@@ -49,7 +50,7 @@ test('the chapter: it begins, its last day comes and it ends, each told in the w
 test('news of a chapter told on entering, or counted among more, is shown too', async () => {
   const wake = (event, more = []) => once({ before: view(), calls: { listen: (args) => (args.done ? { status: 'ok', events: [], upTo: 6 }
     : { status: 'ok', cursor: 5, upTo: 6, more: false, worldId: 'w1', inWorld: true, events: [event], wake: { reasons: ['salient'], why: [event], more, heard: [], talking: [], needs: {}, effects: [] } }) } }, wait);
-  const texts = [RUNNING(12),
+  const texts = [RUNNING(12), AWAY(12),
     'The chapter has ended while you were away. You held 12 coins.', 'A chapter began and ended while you were away. You held 0 coins at its end.'];
   for (const text of texts) assert.deepEqual(told(await wake({ seq: 6, at: 1, kind: 'chapter', what: 'running', onEntering: true, wakes: true, text })), [text]);
   const r = await wake({ seq: 6, at: 1, kind: 'hunger', state: 'hungry', wakes: true }, [{ kind: 'chapter', names: [], others: 1 }]);
@@ -77,6 +78,30 @@ test('town enter while a chapter runs tells its day and the rule, each time, and
   assert.deepEqual(events.map((e) => [e.kind, e.what, e.day, e.days, e.onEntering, e.line]), [['chapter', 'running', 12, 168, true, RUNNING(12)]]);
   assert.equal(look.me.standing.text, 'Coins: 0. Day 12 of 168.');
   json.close();
+});
+
+test('town enter the first time after a chapter began while you were away tells that it did, in place of the usual line; later times, the usual one', async () => {
+  const p = await play({ inWorld: false });
+  p.town.startChapter();
+  p.state.chapter.day = 12;
+  for (const text of [AWAY(12), RUNNING(12), RUNNING(12)]) {
+    assert.deepEqual(told(await p.go('enter')), [text]);
+    assert.doesNotMatch((await p.go(...wait)).out, /chapter/i);
+    await p.go('quit');
+  }
+  p.close();
+  const json = await play({ inWorld: false });
+  json.town.startChapter();
+  const { events } = JSON.parse((await json.go('enter', '--json')).out);
+  assert.deepEqual(events.map((e) => [e.kind, e.what, e.day, e.days, e.onEntering, e.beganAway, e.line]), [['chapter', 'running', 1, 168, true, true, AWAY(1)]]);
+  json.close();
+  // In the town as it began, then out and in again.
+  const there = await play();
+  there.town.startChapter();
+  await there.go(...wait);
+  await there.go('quit');
+  assert.deepEqual(told(await there.go('enter')), [RUNNING(1)]);
+  there.close();
 });
 
 test('not read by town enter, it comes with the first wake, in the same words', async () => {
@@ -180,6 +205,7 @@ test('help states the rule of the chapter and nothing else; How to play has it a
   assert.equal(fs.readFileSync(path.join(path.dirname(town), 'PLAYBOOK.md'), 'utf8').replace(/\r\n/g, '\n'), playbookText() + '\n');
   assert.match(indexText(), /\|chapter\|/);
   assert.match(commandText('enter'), /While a chapter runs you are told its day, and what counts/);
+  assert.match(commandText('enter').replace(/\s+/g, ' '), /the first time after one began while you were away, also that it did\./);
   assert.match(COMMANDS.status.happens.join(' '), /Coins \(how many you have, and the day of the chapter while one runs\)/);
   // No way to gain any, no remedy, no urging.
   assert.doesNotMatch(`${topic}\n${step}`, /\b(?:sell|stand\b(?!s)|trade|earn|gain|wheat|flour|bread|price|should|must|try|aim|goal|remember|best|better|most|more|win|rich|score|place)\b/i);

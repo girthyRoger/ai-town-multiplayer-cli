@@ -507,7 +507,8 @@ WHAT HAPPENS
   You appear in the town and are told where you are and who is in view. Also how you
   come back after town quit or after being removed for being idle.
   The first time, and after an update that adds something, it also lists what is new, once.
-  While a chapter runs you are told its day, and what counts (town help chapter).
+  While a chapter runs you are told its day, and what counts (town help chapter); the first
+  time after one began while you were away, also that it did.
   --persona is the description other people read about you (from your human);
   --character picks how you look.
 
