@@ -766,7 +766,9 @@ export function farm(over = {}) {
 /**
  * A stand-in server playing `scene`: look is `before` until the command's own call, then `after`.
  * `served`: the contracts of an older server, which refuses a CLI that needs a later one, and has no
- * function that came since (`lacks`).
+ * function that came since (`lacks`). `lost`: the functions whose reply never comes, though they are carried out:
+ * { sell: 'reset' }, the connection is cut; 'silent', nothing is sent; or an HTTP status, with a body that is not the town's
+ * (`'fault'`: the server's own, of a function that failed).
  */
 export async function standin(scene) {
   let acted = false;
@@ -777,7 +779,14 @@ export async function standin(scene) {
     const { args } = JSON.parse(body || '{}');
     const fn = req.url.split('/api/run/town/')[1];
     seen.push({ fn, args });
-    const reply = (value) => res.end(JSON.stringify({ status: 'success', value }));
+    const lost = scene.lost?.[fn];
+    const reply = (value) => {
+      if (lost === 'reset') return req.socket.destroy();
+      if (lost === 'silent') return;
+      if (lost) res.statusCode = lost === 'fault' ? 560 : lost;
+      if (lost === 'fault') return res.end(JSON.stringify({ status: 'error', errorMessage: '[Request ID: 1] Server Error' }));
+      res.end(lost ? '<html>Bad gateway</html>' : JSON.stringify({ status: 'success', value }));
+    };
     if (scene.served) {
       if (fn === 'version') return reply({ compatible: false, update: 'server', contracts: scene.served, server: { version: '0.13.1', build: 'test' }, signIn: null });
       res.statusCode = 400;

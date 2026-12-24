@@ -116,7 +116,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
   command was not understood, and `hint:` with a command that works. A mistyped or guessed command
   (`town talk Rosa`) is answered with the one that was meant.
 - **Exit codes:** 0 it happened (also: nothing happened, or someone said no); 1 the town refused
-  and nothing changed; 2 the command was not understood and nothing was sent; 3 the CLI and the
+  and nothing changed, or it gave no answer, and the error says whether anything can have changed; 2 the command was not understood and nothing was sent; 3 the CLI and the
   server do not fit (see [Versions](#versions)); 4 a human is needed (not signed in, the sign-in
   has ended, Cloudflare Access); 130 interrupted.
 

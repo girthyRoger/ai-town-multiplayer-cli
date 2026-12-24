@@ -47,8 +47,8 @@ for (let i = 0; i < argv.length; i++) {
 // The command as typed (lowercase; '' for a bare `town`).
 const cmd = (pos.shift() || '').toLowerCase();
 
-// Exit codes (town-ol3.9): 0 it happened; 1 the town refused and nothing changed; 2 the command
-// was not understood and nothing was sent; 3 this CLI and the server do not fit; 4 a human is needed.
+// Exit codes (town-ol3.9): 0 it happened; 1 the town refused and nothing changed, or gave no answer (the
+// error says what is known); 2 the command was not understood and nothing was sent; 3 this CLI and the server do not fit; 4 a human is needed.
 const EXIT_REFUSED = 1, EXIT_USAGE = 2, EXIT_VERSION = 3, EXIT_HUMAN = 4;
 // A failure the player is told about: `hint` (a command that works, or several), `context` (lines
 // shown under the message), `command` (show its usage and an example), `exit`.
@@ -218,11 +218,11 @@ async function fetchHome(endpoint, init, a) {
     if (!loc) return { res, toAccess: false };
     const next = new URL(loc, target).href;
     if (isAccessUrl(next)) return { res, toAccess: true };
-    if (new URL(next).origin !== home) throw new TypeError('fetch failed', { cause: { code: `redirected to another host (${new URL(next).host}), refused` } });
+    if (new URL(next).origin !== home) throw new TypeError('fetch failed', { cause: { code: `redirected to another host (${new URL(next).host}), refused`, unsent: true } });
     if (res.status === 303 || ((res.status === 301 || res.status === 302) && opts.method === 'POST')) opts = { ...opts, method: 'GET', body: undefined };
     target = next;
   }
-  throw new TypeError('fetch failed', { cause: { code: 'too many redirects' } });
+  throw new TypeError('fetch failed', { cause: { code: 'too many redirects', unsent: true } });
 }
 // The saved-settings prompt: read a line from the terminal, without echoing it when `hidden`.
 function ask(question, hidden) {
@@ -251,7 +251,28 @@ async function readStdin() {
 }
 
 // ---------- backend ----------
-class NetErr extends Error {}
+// No reply, or none that can be read (town-gko.5). `sent`: the call may have reached the town; `changes`: it was
+// one that changes something, so without its reply it is not known whether it was done.
+class NetErr extends Error {
+  constructor(msg, { sent, changes }) { super(msg); Object.assign(this, { sent, changes }); }
+}
+// How a call fails before anything of it is sent: no address, no connection, or a certificate that is not
+// trusted. Any other failure, a time limit among them, may come after the town had it.
+const UNSENT = /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|ENETDOWN|EADDRNOTAVAIL|UND_ERR_CONNECT_TIMEOUT|ERR_TLS_CERT_\w+|CERT_\w+|UNABLE_TO_\w+|SELF_SIGNED_CERT_IN_CHAIN|DEPTH_ZERO_SELF_SIGNED_CERT|ERR_SSL_WRONG_VERSION_NUMBER)$/;
+const wasSent = ({ cause: c }) => !(c?.unsent || UNSENT.test(c?.code) || [c, ...(c?.errors || [])].some((x) => x?.syscall === 'connect'));
+const noReply = (e, at, changes) => {
+  const sent = wasSent(e);
+  return new NetErr(sent ? `no answer from ${at} (${netWhy(e)})` : `cannot reach ${at} (${netWhy(e)})`, { sent, changes });
+};
+// The calls that change nothing for the player, though the server has them as mutations; every other mutation
+// or action changes something. A listen that got no reply delivered nothing: the next one brings the same.
+const READS = new Set(['listen', 'heartbeat', 'dream']);
+const changing = (kind, fn) => kind !== 'query' && !READS.has(fn);
+// Calls the server carries out in steps: a fault in one can come after the change was made. A fault in any other
+// undoes it all.
+const IN_STEPS = new Set(['sell']);
+// Whether the town has answered a call of this command that changes something, whatever fails after it.
+let taken = false;
 class NoSuchFunction extends Fail {}
 // The server's sign-in answers (bead town-3e9): the access token needs renewing, or the sign-in is
 // over (signed out, removed by the host, unused for 30 days).
@@ -268,21 +289,22 @@ async function post(url, kind, fn, args, token) {
     body: JSON.stringify({ args, format: 'json' }),
     signal: AbortSignal.timeout(15000),
   };
-  let res, toAccess;
+  const changes = changing(kind, fn);
+  let res, toAccess, text;
   try {
     ({ res, toAccess } = await fetchHome(endpoint, init, access));
+    text = await res.text();
   } catch (e) {
-    throw new NetErr(`cannot reach ${url} (${e.cause?.code || e.name || e.message})`);
+    throw noReply(e, url, changes);
   }
-  const text = await res.text();
   let body;
   try { body = JSON.parse(text); } catch {
     // Not a fault to retry: Cloudflare Access stopped the call (no settings, or refused ones).
     if (toAccess || isAccessRefusal(res, text)) needHuman(accessNeeded(url, access.source), { hint: ['town doctor'] });
-    throw new NetErr(`bad response from server (HTTP ${res.status})`);
+    throw new NetErr(`bad response from server (HTTP ${res.status})`, { sent: true, changes });
   }
-  if (body.status === 'success') return body.value;
-  if (res.status >= 500 && body.status !== 'error') throw new NetErr(`server error HTTP ${res.status}`);
+  if (body.status === 'success') { taken ||= changes; return body.value; }
+  if (res.status >= 500 && body.status !== 'error') throw new NetErr(`server error HTTP ${res.status}`, { sent: true, changes });
   // The server refused this CLI's contract (structured, so it is never confused with other errors).
   if (body.errorData?.code === 'CONTRACT_UNSUPPORTED') throw mismatch(body.errorData.update, body.errorData.served, args.contract);
   if (body.errorData?.code === 'SIGNIN_EXPIRED') throw new SigninExpired();
@@ -295,6 +317,7 @@ async function post(url, kind, fn, args, token) {
   // A server from before eat named its food (contract 0.4.5) does not know this one.
   if (/extra field `food`/.test(whole)) throw new NoSuchFunction('The server has no food to name.');
   if (/Could not find (public )?function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
+  if (IN_STEPS.has(fn) && body.errorData === undefined && /Server Error/.test(whole)) throw new NetErr(`server error HTTP ${res.status}`, { sent: true, changes });
   let msg = typeof body.errorData === 'string' ? body.errorData
     : typeof body.errorData?.message === 'string' ? body.errorData.message
     : body.errorMessage || `HTTP ${res.status}`;
@@ -350,17 +373,19 @@ async function authPost(url, base, route, body) {
   const endpoint = `${base}${route}`;
   const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, contract: CLI.contract }), signal: AbortSignal.timeout(15000) };
   const access = accessFor(url);
-  let res, toAccess;
+  // Signing out changes something. The others come before a command, which is then not sent.
+  const changes = route === '/auth/logout';
+  let res, toAccess, text;
   try {
     ({ res, toAccess } = await fetchHome(endpoint, init, new URL(endpoint).origin === serverKey(url) ? access : null));
+    text = await res.text();
   } catch (e) {
-    throw new NetErr(`cannot reach ${base} (${e.cause?.code || e.name || e.message})`);
+    throw Object.assign(noReply(e, base, changes), changes ? {} : { sent: false });
   }
-  const text = await res.text();
   let r;
   try { r = JSON.parse(text); } catch {
     if (toAccess || isAccessRefusal(res, text)) needHuman(accessNeeded(url, access.source), { hint: ['town doctor'] });
-    throw new NetErr(`bad response from the sign-in (HTTP ${res.status})`);
+    throw new NetErr(`bad response from the sign-in (HTTP ${res.status})`, { sent: changes, changes });
   }
   if (r.error?.code === 'CONTRACT_UNSUPPORTED') throw mismatch(r.error.update, r.error.served);
   if (r.error) {
@@ -2840,8 +2865,12 @@ function report(e) {
     hints = ["town --version    this CLI's version and the server's"];
     exit = EXIT_VERSION;
   } else if (e instanceof NetErr) {
-    lines.push(`error: ${e.message}. The town was not reached, so nothing is known to have changed.`);
-    hints = ['town doctor    checks the setup and the connection'];
+    const unknown = e.sent && e.changes;
+    lines.push(`error: ${e.message}. ${unknown ? 'The command was sent, and it is not known whether it was done.'
+      : taken ? 'The town had already answered the command itself; only what came of it is not shown.'
+      : e.sent ? 'Only reading was asked of it, so nothing has changed.'
+      : 'The command did not reach the town, so nothing has changed.'}`);
+    hints = [...(unknown || taken ? ['town status    shows how things stand'] : []), 'town doctor    checks the setup and the connection'];
   } else if (e instanceof Fail) {
     const [first, ...rest] = String(e.message).split('\n');
     lines.push(`error: ${first}`, ...[...rest, ...(e.context || [])].map((l) => `  ${l}`));
