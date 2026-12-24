@@ -20,7 +20,7 @@ test('town chop starts to cut, says what will be told, and sends the reason; it 
   const r = await once(SCENES.chop, ['chop', '--because', 'for a house']);
   assert.equal(r.out.split('\n')[0], 'You start cutting the tree down. You are told when it is down; if you move, talk or stop before that, it still stands.');
   assert.deepEqual(sent(r, 'chop'), [{ because: 'for a house' }]);
-  assert.equal(r.seen.find((c) => c.fn === 'chop').args.contract, '0.4.13');
+  assert.equal(r.seen.find((c) => c.fn === 'chop').args.contract, '0.4.14');
   assert.match(r.out, /^You: Ada, at \(4, 4\), chopping/m);
   assert.ok(next(r).includes('town wait') && next(r).includes('town stop'), r.out);
   for (const words of [['tree'], ['down', 'the', 'tree'], ['the', 'tree']]) assert.equal((await once(SCENES.chop, ['chop', ...words])).code, 0, words.join(' '));
@@ -90,7 +90,7 @@ test('help: town chop, one line in How to play, and the news; rules only (town-8
   assert.doesNotMatch(page, /\d/);
   assert.doesNotMatch(page, /\b(?:should|better|best|worth|try to|tip:|recommend|goal|aim|win|rich|safe)\b/i);
   assert.ok(TOPICS.play.body.join(' ').replace(/\s+/g, ' ').includes('10. Next to a tree, town chop cuts it down, and wood lies where it stood (town chop --help).'));
-  assert.match(indexText(), /fish, chop \(town help farming\)/);
+  assert.match(indexText(), /fish, chop, cook \(town help farming\)/);
   assert.ok(NEWS.find(([v]) => v === '0.17')[1].some(([name]) => name === 'Wood'));
   assert.ok(COMMANDS.chop && playbookText().includes('### town chop\n'));
   for (const word of ['wood', 'tree', 'stump']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topicText('farming'));

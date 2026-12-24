@@ -118,7 +118,7 @@ test('needs are words, never numbers; you are told what you are doing and why; w
   assert.equal(waitArgs.until, 'free');
   assert.equal(waitArgs.name, 'Rosa');
   assert.equal(waitArgs.because, 'I owe her an apology');
-  assert.equal(waitArgs.contract, '0.4.13');
+  assert.equal(waitArgs.contract, '0.4.14');
   assert.match(waited, /^You wait until Rosa is free \(because: I owe her an apology\)\. Anything else you do ends this wait\.\n\[\d\d:\d\d:\d\d\] Woken: /);
   assert.ok(waited.includes('#5 14:00:04  Rosa is free now: you stop waiting.'), `wait until blocks until it is woken\n${waited}`);
   for (const line of [

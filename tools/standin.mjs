@@ -77,6 +77,8 @@ export const chest = (actions = []) => ({ id: 'chest:1', kind: 'chest', distance
 export const spot = (own = {}) => ({ id: 'fishing-spot:1', kind: 'fishing spot', distance: 0, direction: null, nearest: { x: 4, y: 4 }, near: { id: 'pond', name: 'the pond' }, cells: [[4, 4], [4, 5]], state: 'free', actions: [], ...own });
 /** The tree next to Ada (town-8lk.2); `stump`, once it is felled. */
 export const tree = (own = {}) => ({ id: 'tree:4,3', kind: 'tree', distance: 1, direction: 'north', nearest: { x: 4, y: 3 }, near: { id: 'copse', name: 'the copse' }, cells: [[4, 2], [5, 2], [4, 3], [5, 3]], state: 'standing', actions: [], ...own });
+/** The fire pit next to Ada (town-8lk.3): lit, or out with `state: 'out', burns: undefined`. */
+export const pit = (own = {}) => ({ id: 'fire-pit:1', kind: 'fire pit', distance: 1, direction: 'east', nearest: { x: 5, y: 4 }, near: { id: 'copse', name: 'the copse' }, cells: [[5, 4]], state: 'lit', burns: 'up to half a day', actions: [], ...own });
 export const stump = (own = {}) => ({ ...tree(own), kind: 'stump', state: undefined });
 export const board = (actions = []) => ({ ...chest(actions), id: 'board:1', kind: 'board' });
 const owesMoss = (left) => ({ number: 1, mine: true, with: { name: 'Moss' }, what: 'flour', count: 5, left, by: 20, made: 13, state: 'outstanding', text: `You owe Moss ${left} flour by day 20, in 7 days.` });
@@ -87,7 +89,7 @@ const averaged = (...parts) => {
   return all ? { freshness: those.reduce((n, [count, freshness]) => n + (freshness === 'stale' ? count : 0), 0) >= 0.75 * all ? 'stale' : 'fresh' } : {};
 };
 // Trades in the server's words (convex/aiTown/trades.ts there). A side is a list of at most one item.
-const LIMIT = { wheat: 25, flour: 25, bread: 5, 'raw fish': 5, wood: 15, water: 2 };
+const LIMIT = { wheat: 25, flour: 25, bread: 5, 'raw fish': 5, 'cooked fish': 5, wood: 15, water: 2 };
 const coinsText = (n) => `${n} ${n === 1 ? 'coin' : 'coins'}`;
 const amountText = (what, count) => (what === 'coins' ? coinsText(count) : `${count} ${what}`);
 // An item is given now, or owed by a day of the chapter (`when`: 'now' or { by }). With `day`, today's, how far off is said too.
@@ -192,7 +194,7 @@ function market(s, { no, near, nearest, room }) {
   const tell = (who, event) => { if (who === ada) queue.push(event); else (who.told ??= []).push(event.text); };
   const reach = (a, b) => Math.max(Math.abs(a.at.x - b.at.x), Math.abs(a.at.y - b.at.y)) <= 1;
   // ----- the store
-  const HOLDS = { wheat: 75, flour: 75, bread: 15, 'raw fish': 15, wood: 45 };
+  const HOLDS = { wheat: 75, flour: 75, bread: 15, 'raw fish': 15, 'cooked fish': 15, wood: 45 };
   const stored = (kind) => ({ kind, count: s.store[kind] ?? 0, holds: HOLDS[kind], ...(kind === 'bread' && s.store.bread ? { freshness: s.storeStale ? 'stale' : 'fresh' } : {}) });
   const atChest = () => !!s.chest && near(...s.chest);
   // The same whatever is in the store, so that they do not tell it.
@@ -206,7 +208,7 @@ function market(s, { no, near, nearest, room }) {
     if (!atChest()) return noStore();
     if (!s.carrying) return no("You're not carrying anything.");
     const { kind, count: has, freshness } = s.carrying;
-    if (!HOLDS[kind]) return no(`A chest takes only wheat, flour, bread, raw fish and wood, and you're carrying ${has} ${kind}.`);
+    if (!HOLDS[kind]) return no(`A chest takes only wheat, flour, bread, raw fish, cooked fish and wood, and you're carrying ${has} ${kind}.`);
     if (count > has) return no(`You're carrying only ${has} ${kind}.`);
     const there = s.store[kind] ?? 0, offered = count ?? has, put = Math.min(offered, HOLDS[kind] - there);
     if (put <= 0) return no(`Your store is full of ${kind}: ${HOLDS[kind]} is as much as it holds.`);
@@ -218,7 +220,7 @@ function market(s, { no, near, nearest, room }) {
   function withdraw({ kind: named, count }) {
     if (notCount(count)) return no(NOT_COUNT);
     const kind = named.trim().toLowerCase();
-    if (!HOLDS[kind]) return no(`You can't withdraw "${named.trim()}". What can be withdrawn: wheat, flour, bread, raw fish, wood.`);
+    if (!HOLDS[kind]) return no(`You can't withdraw "${named.trim()}". What can be withdrawn: wheat, flour, bread, raw fish, cooked fish, wood.`);
     if (!atChest()) return noStore();
     const holding = s.carrying, there = s.store[kind] ?? 0;
     if (!there) return no(`There's no ${kind} in your store.`);
@@ -335,7 +337,7 @@ function market(s, { no, near, nearest, room }) {
     if (given.length > 1) return { refuse: 'Each side of an offer is one kind of thing, or nothing.' };
     for (const i of given) {
       const what = /^coins?$/i.test(i.what) ? 'coins' : LIMIT[i.what.toLowerCase()] && !/^water$/i.test(i.what) ? i.what.toLowerCase() : null;
-      if (!what) return { refuse: `"${i.what}" can't be traded. What can be: coins, wheat, flour, bread, raw fish, wood.` };
+      if (!what) return { refuse: `"${i.what}" can't be traded. What can be: coins, wheat, flour, bread, raw fish, cooked fish, wood.` };
       if (!Number.isInteger(i.count) || i.count < 1) return { refuse: `Say how many ${what}, as a whole number of at least 1.` };
       const wrong = dayOf(i).problem;
       if (wrong) return { refuse: wrong };
@@ -483,7 +485,7 @@ function market(s, { no, near, nearest, room }) {
   function collect({ kind: named, count }) {
     if (notCount(count)) return no(NOT_COUNT);
     const kind = named?.trim().toLowerCase();
-    if (named !== undefined && !HOLDS[kind]) return no(`You can't collect "${named.trim()}". What can be collected: wheat, flour, bread, raw fish, wood.`);
+    if (named !== undefined && !HOLDS[kind]) return no(`You can't collect "${named.trim()}". What can be collected: wheat, flour, bread, raw fish, cooked fish, wood.`);
     if (!atBoard(ada)) return no(`There's no board within reach${s.board ? `.${nearest('board')}` : ', and none in view.'}`);
     if (!s.kept.length) return no('Nothing is kept for you.');
     if (!kind && s.kept.length > 1) return no(`More than one kind of thing is kept for you: ${itemsText(s.kept)}.`);
@@ -538,7 +540,7 @@ function market(s, { no, near, nearest, room }) {
 }
 // Told once, when one first comes into view, in a wake's effects.
 const EFFECTS = {
-  chest: 'A chest: you have a store of your own in it, for up to 75 wheat, 75 flour, 15 bread, 15 raw fish and 45 wood. Next to one, town store lists what is in yours, town deposit puts in what you carry, and town withdraw <kind> takes it out.',
+  chest: 'A chest: you have a store of your own in it, for up to 75 wheat, 75 flour, 15 bread, 15 raw fish, 15 cooked fish and 45 wood. Next to one, town store lists what is in yours, town deposit puts in what you carry, and town withdraw <kind> takes it out.',
   board: 'A board: the town writes up here how many coins each character has. Next to one, town read reads it.',
 };
 
@@ -591,6 +593,8 @@ export const SCENES = {
     after: view({ things: [spot({ state: 'in use', fisher: 'you' })], me: { doing: { kind: 'fishing', text: 'fishing' } } }), calls: { fish: { already: false } } },
   chop: { argv: ['chop'], before: view({ things: [tree({ actions: ['chop'] })] }),
     after: view({ things: [tree({ state: 'being cut down', chopper: 'you' })], me: { doing: { kind: 'chopping', text: 'chopping' } } }), calls: { chop: { already: false } } },
+  cook: { argv: ['cook'], before: view({ things: [pit({ actions: ['cook'] })], me: { carrying: { kind: 'raw fish', count: 3, freshness: 'fresh' } } }),
+    after: view({ things: [pit()], me: { doing: { kind: 'cooking', text: 'cooking' } } }), calls: { cook: { count: 3, already: false } } },
   store: { argv: ['store'], before: view({ things: [chest(['store', 'withdraw'])] }),
     calls: { store: { kind: 'chest', items: [{ kind: 'wheat', count: 40, holds: 75 }, { kind: 'flour', count: 0, holds: 75 }, { kind: 'bread', count: 3, holds: 15, freshness: 'fresh' }] } } },
   deposit: { argv: ['deposit', '5'], before: view({ things: [chest(['store', 'deposit', 'withdraw'])], me: { coins: 0, carrying: { kind: 'wheat', count: 12 } } }),
@@ -616,7 +620,7 @@ export const SCENES = {
 /**
  * A small farm to play through, from ripe wheat to eating a bread (epic town-ryd): a scene that
  * keeps what its commands change. Ada stands at (4, 4) beside a field, with a windmill, a barrel and
- * an oven in view, and the stand further on (`stand: null`: none). What the stand has bought is of one
+ * an oven in view, which is lit, and the stand further on (`stand: null`: none). What the stand has bought is of one
  * `day`, as on the server, so the next day it buys afresh. With `chest` or `board` ([x, y]) there is one, with
  * `others` ([{ name, at }]) there are people to trade with; `town` in what it returns is what they, the host and
  * the time do (see market), and `debts` and `kept` are those of epic town-g8u. It answers and refuses in the server's words (convex/town.ts there), walks at
@@ -666,7 +670,7 @@ export function farm(over = {}) {
         actions: near(k.x, k.y) ? [...(room(k.kind) ? ['grab'] : []), ...(k.kind === 'bread' ? ['eat bread'] : [])] : [] })),
       thing('windmill:west-windmill', 'windmill', SPOTS.windmill, mill, { actions: at('windmill') && c === 'wheat' ? ['mill'] : [] }),
       thing('barrel:1', 'barrel', SPOTS.barrel, bakery, { state: inBarrel(), actions: [...(at('barrel') && s.barrel && room('water') ? ['grab'] : []), ...put('barrel')] }),
-      thing('oven:1', 'oven', SPOTS.oven, bakery, { state: inOven(), actions: [...put('oven'), ...(at('oven') && inOven() === 'ready to bake' && room('bread') ? ['bake'] : [])] }),
+      thing('oven:1', 'oven', SPOTS.oven, bakery, { state: inOven(), fire: 'lit', burns: 'up to a day', actions: [...put('oven'), ...(at('oven') && inOven() === 'ready to bake' && room('bread') ? ['bake'] : [])] }),
       ...(s.stand ? [thing('stand:1', 'stand', s.stand, bakery, { ...(at('stand') ? { buys: Object.entries(BUYS).map(([kind, { price }]) => ({ kind, price, wants: wants(kind) })) } : {}),
         actions: at('stand') && !cantSell() ? ['sell'] : [] })] : []),
       ...(s.chest ? [thing('chest:1', 'chest', s.chest, bakery, { actions: m.actionsAtChest() })] : []),
@@ -728,7 +732,7 @@ export function farm(over = {}) {
       if (takes.length > 1) return no('More than one thing within reach takes water. Say which: town put barrel, town put oven.');
       const n = s.carrying.count; give(n);
       if (takes[0] === 'barrel') s.barrel += n; else s.oven[what] += n;
-      return { kind: what, put: n, into: takes[0], state: takes[0] === 'barrel' ? inBarrel() : inOven(), holding: null };
+      return { kind: what, put: n, into: takes[0], ...(takes[0] === 'barrel' ? { state: inBarrel() } : { state: inOven(), fire: 'lit', burns: 'up to a day' }), holding: null };
     },
     sell: ({ count }) => {
       if (count !== undefined && !(Number.isInteger(count) && count >= 1)) return no('Give a whole number of at least 1, or none for all of it.');
@@ -810,7 +814,7 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.13'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.14'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;
