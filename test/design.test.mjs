@@ -76,6 +76,11 @@ test('help has three layers, needs no sign-in, and the playbook is generated fro
   }
   // The play topic asks the one question only the agent can answer: watch, or wait.
   assert.match(topicText('play'), /town watch {4}start it once[\s\S]*town wait {5}run it after each action/);
+  // Every page that says to start the watch says with what, and never into a file (town-g10).
+  for (const page of [topicText('play'), topicText('watch'), commandText('watch')]) {
+    assert.match(page, /Monitor tool/);
+    assert.match(page, /Never send its wakes to\s+a file, as a background\s+Bash command does/);
+  }
   assert.equal((await run(town, home, ['help', '--all'])).out, playbookText() + '\n');
   assert.equal(fs.readFileSync(path.join(here, '..', 'PLAYBOOK.md'), 'utf8').replace(/\r\n/g, '\n'), playbookText() + '\n', 'PLAYBOOK.md is stale: node tools/playbook.mjs');
   assert.deepEqual(retiredIn(playbookText()), []);
