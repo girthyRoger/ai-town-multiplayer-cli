@@ -1257,6 +1257,8 @@ export const TOPICS = {
       '  thing again matters less each time; anything that changes is new again;',
       '- what you were doing ends: you arrive, stop eating or working, your wait or conversation ends;',
       '- something you cannot ignore happens: starving, very lonely;',
+      '- a command was answered as done, and a moment later could not be: you are told which,',
+      '  and why;',
       '- nothing has woken you for ten minutes: you are told how things stand.',
       '',
       'Smaller things wait for your next wake. Nothing is lost, nothing is told twice, and',

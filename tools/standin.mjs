@@ -515,6 +515,9 @@ function market(s, { no, near, nearest, room }) {
       pay: (who, args) => pay(args, named(who)),
       /** Ada is told what the engine found as it came to a payment: `youPaid`, or `notPaid` with `why`. */
       payment: (news) => tellOfDebt(ada, news),
+      /** Ada is told that a command answered as done was refused after all, as the engine came to it: `into`, of put only. */
+      notDone: ({ command, what, count, into, reason, why }) => tell(ada, { kind: 'notDone', wakes: true, command, what, count, ...(into ? { into } : {}), reason,
+        text: `You did not ${command} ${count} ${what}${into ? ` into the ${into}` : ''} after all. Why, at the time: ${why}` }),
       sleep: (name) => { ending(name, 'asleep').asleep = true; }, faint: (name) => { ending(name, 'fainted').fainted = true; },
       leave: (name) => { const p = ending(name, 'left'); s.others = s.others.filter((x) => x !== p); s.away.push(p); },
       comeIn: (name) => { const p = s.away.find((x) => x.name === name); s.away = s.away.filter((x) => x !== p); s.others.push(p); tellWaiting(p); },

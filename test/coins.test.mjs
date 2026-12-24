@@ -201,3 +201,21 @@ test('a server without contract 0.4.11 is a mismatch for town sell, though it ha
   assert.equal((await once({ ...older, lacks: [] }, ['sell'])).code, 3);
   assert.deepEqual(sent(await once(SCENES.sell, ['sell', '2'])), { count: 2 });
 });
+
+test('a command that was answered as done and then was not is told as the town tells it: by town wait, with a command that shows what waited, and in the log (town-gko.5)', async () => {
+  const f = farm({ at: { x: 4, y: 4 }, carrying: { kind: 'flour', count: 5 }, others: [{ name: 'Bo', at: { x: 5, y: 4 } }] });
+  const s = await standin(f);
+  const go = (...argv) => run(town, s.home, argv);
+  const told = (r) => { assert.equal(r.code, 0, r.err); return r.out.split('\n').filter((l) => /^  #\d+ /.test(l)).map((l) => l.replace(/^  #\d+ \S+ +/, '')); };
+  f.town.notDone({ command: 'sell', what: 'flour', count: 5, reason: 'none', why: "There's nothing that buys within reach." });
+  const sale = "You did not sell 5 flour after all. Why, at the time: There's nothing that buys in reach.";
+  assert.deepEqual(told(await go('wait', '--timeout', '1')), [sale]);
+  f.town.notDone({ command: 'put', what: 'flour', count: 1, into: 'oven', reason: 'none', why: "There's no oven within reach." });
+  assert.deepEqual(told(await go('trade', 'Bo', '1', 'flour', 'for', 'nothing')), ["You did not put 1 flour into the oven after all. Why, at the time: There's no oven in reach."]);
+  assert.equal(told(await go('log'))[0], sale);
+  f.town.notDone({ command: 'sell', what: 'flour', count: 5, reason: 'asleep', why: 'You were asleep.' });
+  const { events } = JSON.parse((await go('wait', '--timeout', '1', '--json')).out);
+  const { seq: _, at: __, ...event } = events[0];
+  assert.deepEqual(event, { kind: 'notDone', wakes: true, command: 'sell', what: 'flour', count: 5, reason: 'asleep', text: 'You did not sell 5 flour after all. Why, at the time: You were asleep.' });
+  s.close();
+});

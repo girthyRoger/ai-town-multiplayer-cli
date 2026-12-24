@@ -123,7 +123,8 @@ function needState() {
 // where each character has a store of their own: town store, town deposit and town withdraw; the board:
 // town read; and trades: town trade.
 // Contract 0.4.11 (epic town-g8u) adds deals: a side of a trade owed by a day, the debts written down for
-// it, town pay, and town collect for what the town keeps for you at the board.
+// it, town pay, and town collect for what the town keeps for you at the board. And the event that a command
+// answered as done was not done after all (town-gko.5).
 const CLI = { version: '0.16.0', build: 'dev', contract: '0.4.11' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
@@ -1298,6 +1299,7 @@ const MORE_TEXT = {
   chapter: 'news of the chapter', storeSpoiled: 'something in your store spoiled',
   tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over',
   debt: 'had a debt with you that changed', keptSpoiled: 'something kept for you spoiled',
+  notDone: 'a command of yours was not done after all',
 };
 // The wake's events are the delivered ones (by number), so notes added to those show too.
 function wakeOf(r) {
