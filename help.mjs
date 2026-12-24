@@ -320,8 +320,8 @@ export const COMMANDS = {
     happens: [
       'You sow every bare cell of soil in reach (your own cell and the 8 around it), one after',
       'another, and are woken when you stop, with how many and why. It needs no seeds. Cut',
-      'short, what is sown stays sown. Wheat grows by itself and needs no tending: sown, then',
-      'growing, then ripe. Wheat is the only crop, so far.',
+      'short, what is sown stays sown. Wheat grows by itself and needs no tending: it is sown,',
+      'sprouting, growing, tall and green, turning gold, then ripe. It is the only crop, so far.',
     ],
     refused: [
       ['no bare soil is in reach', 'the refusal names the nearest in view'],
@@ -588,7 +588,7 @@ export const COMMANDS = {
     summary: 'Block until the town wakes you, then print why. Run it after an action.',
     usage: [
       'town wait [--timeout <seconds>]',
-      'town wait until someone comes | until <name> is free | until berries | until wheat | until hungry | until lonely | until tired [--because "<why>"]',
+      'town wait until someone comes | until <name> is free | until berries | until hungry | until lonely | until tired [--because "<why>"]',
       'town wait for a while [--because "<why>"]',
     ],
     examples: ['town wait', 'town wait --timeout 110', 'town wait until Rosa is free', 'town wait until berries', 'town wait for a while'],
@@ -604,7 +604,7 @@ export const COMMANDS = {
     ],
     refused: [
       ['you are not in the town', 'town enter'],
-      ['the wait cannot apply (already hungry or tired; no bare bush or growing wheat in view; nobody of that name)', 'the refusal says why'],
+      ['the wait cannot apply (already hungry or tired; no bare bush in view; nobody of that name)', 'the refusal says why'],
     ],
     see: ['town watch', 'town log', 'town help events'],
   },
@@ -932,9 +932,9 @@ export const TOPICS = {
       '- Only plain grass can be tilled, out in the town. It takes a little while and makes you',
       '  a little more tired.',
       '- Bare soil grows over and turns back to grass after a while. Planted soil does not.',
-      '- Planting needs no seeds. Wheat goes from sown to growing to ripe by itself, with no',
-      '  tending, and stays ripe until someone reaps it. Walking on it does no harm.',
-      '  town wait until wheat waits for growing wheat in view to ripen.',
+      '- Planting needs no seeds. Wheat grows by itself, with no tending: it is sown, sprouting,',
+      '  growing, tall and green, turning gold, then ripe, and town status shows which. It stays',
+      '  ripe until someone reaps it. Walking on it does no harm.',
       '- Tilled cells that touch side by side are one field. Wheat yields more in soil that',
       '  touches other tilled soil.',
       '',

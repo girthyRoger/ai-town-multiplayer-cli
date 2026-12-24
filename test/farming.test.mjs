@@ -5,6 +5,7 @@
 // Run: node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { standin, run, view, farm } from '../tools/standin.mjs';
@@ -263,13 +264,27 @@ test('going to sleep and leaving the town say what was dropped or spilled', asyn
   assert.match(left.out, /^You left the town\. You spilled 2 water\.\nNext:/);
 });
 
-test('town wait until wheat waits for it to ripen', async () => {
+test('town wait does not take wheat, as any unknown thing to wait for, and no help mentions it (town-3fb.12)', async () => {
+  for (const words of ['until wheat', 'until the wheat', 'until ripe wheat', 'until wheat is ripe']) {
+    // The stand-in would take it, as the server does from an older CLI.
+    const r = await once({ before: view(), calls: { wait: { waiting: 'until wheat is ripe' } } }, ['wait', ...words.split(' ')]);
+    assert.equal(r.code, (await once({ before: view() }, ['wait', 'until', 'tomorrow'])).code);
+    assert.match(r.err, new RegExp(`^error: town wait does not know how to wait "${words}"\\.\nusage: town wait`));
+    assert.equal(r.seen.filter((c) => c.fn === 'wait').length, 0, 'nothing is sent');
+  }
   const idle = { status: 'ok', cursor: 5, events: [], upTo: 5, more: false, held: 0, worldId: 'w1', inWorld: true };
-  const r = await once({ before: view(), calls: { wait: { waiting: 'until wheat is ripe' }, listen: idle } }, ['wait', 'until', 'wheat', '--timeout', '1']);
-  assert.equal(r.code, 0, r.err);
-  assert.deepEqual(sent(r, 'wait'), { until: 'wheat' });
-  assert.match(r.out, /^You wait until wheat is ripe\. Anything else you do ends this wait\.\n/);
-  assert.match((await refused(['wait', 'until', 'wheat'], 'No growing wheat is in view to wait for.'))[0], /^error: No growing wheat is in view to wait for\.$/);
+  const berries = await once({ before: view(), calls: { wait: { waiting: 'until the bush has berries' }, listen: idle } }, ['wait', 'until', 'berries', '--timeout', '1']);
+  assert.deepEqual([berries.code, sent(berries, 'wait')], [0, { until: 'berries' }]);
+  const playbook = fs.readFileSync(new URL('../PLAYBOOK.md', import.meta.url), 'utf8');
+  for (const text of [commandText('wait'), topicText('farming'), commandText('plant'), playbook]) {
+    assert.doesNotMatch(text, /until (the )?(ripe )?wheat|wait[^\n]*wheat/i);
+  }
+});
+
+test('status shows how far along wheat is in the stage\'s word, and how many cells are at each (town-3fb.12)', async () => {
+  const row = async (states) => (await once({ before: view({ things: [field(states)] }) }, ['status'])).out.split('\n').find((l) => l.startsWith('  tilled soil')).trim().split(/\s{3,}/)[2];
+  for (const stage of ['sown', 'sprouting', 'growing', 'tall and green', 'turning gold', 'ripe']) assert.equal(await row({ [stage]: 1 }), `1 cell: 1 ${stage}`);
+  assert.equal(await row({ bare: 1, sown: 2, sprouting: 1, 'tall and green': 3, 'turning gold': 1, ripe: 1 }), '9 cells: 1 bare, 2 sown, 1 sprouting, 3 tall and green, 1 turning gold, 1 ripe');
 });
 
 test('a town without farming says so in one line for each farming command, and nothing happened', async () => {

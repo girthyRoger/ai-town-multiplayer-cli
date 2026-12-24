@@ -394,7 +394,7 @@ export function farm(over = {}) {
   const s = {
     at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', mood: 'neutral', feelings: [], barrel: 5, oven: { flour: 0, water: 0 }, stacks: [], coins: 0, stand: [18, 8], day: 1, bought: { day: 1 },
     chest: null, store: {}, spoiled: [], board: null, written: null, sections: [], chapter: null, others: [], offers: [], explained: [], inWorld: true, talking: false,
-    plots: [[3, 3, 'ripe'], [4, 3, 'ripe'], [5, 3, 'ripe'], [6, 3, 'growing']].map(([x, y, state]) => ({ x, y, state, crop: 'wheat' })), ...over,
+    plots: [[3, 3, 'ripe'], [4, 3, 'ripe'], [5, 3, 'ripe'], [6, 3, 'turning gold']].map(([x, y, state]) => ({ x, y, state, crop: 'wheat' })), ...over,
   };
   let seq = 5;
   const no = (refuse) => ({ refuse });
@@ -422,7 +422,7 @@ export function farm(over = {}) {
     const c = s.carrying?.kind;
     const mill = { id: 'mill', name: 'the east windmill' }, bakery = { id: 'bakery', name: 'the bakery' };
     const p = [...s.plots].sort((a, b) => off(a.x, a.y) - off(b.x, b.y))[0];
-    const states = Object.fromEntries(['bare', 'growing over', 'sown', 'growing', 'ripe'].map((w) => [w, s.plots.filter((q) => q.state === w).length]).filter(([, n]) => n));
+    const states = Object.fromEntries(['bare', 'growing over', 'sown', 'sprouting', 'growing', 'tall and green', 'turning gold', 'ripe'].map((w) => [w, s.plots.filter((q) => q.state === w).length]).filter(([, n]) => n));
     const both = c === 'water' && at('barrel') && at('oven');
     const put = (kind) => (at(kind) && (c === 'water' || (c === 'flour' && kind === 'oven')) ? [both ? `put ${kind}` : 'put'] : []);
     return [

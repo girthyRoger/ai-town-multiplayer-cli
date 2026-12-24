@@ -2433,7 +2433,6 @@ function waitFor(words) {
   if (/^for a while$/i.test(words)) return { until: 'while' };
   if (/^until someone (comes|arrives)$/i.test(words)) return { until: 'someone' };
   if (/^until (the )?(berries|berry bush has berries)$/i.test(words)) return { until: 'berries' };
-  if (/^until (the )?(wheat|ripe wheat|wheat is ripe)$/i.test(words)) return { until: 'wheat' };
   if (/^until (i'?m |i am |you are )?hungry$/i.test(words)) return { until: 'hungry' };
   if (/^until (i'?m |i am |you are )?lonely$/i.test(words)) return { until: 'lonely' };
   if (/^until (i'?m |i am |you are )?tired$/i.test(words)) return { until: 'tired' };
@@ -2666,7 +2665,7 @@ function hintsIn(text) {
     if (!COMMANDS[name]) continue;
     let args = m[2];
     // `town wait` has words of its own: "until Rosa is free", "for a while".
-    if (name === 'wait') args = /^ (until (?:someone comes|(?:<[^>]+>|[A-Z][\p{L}\d'’-]*) is free|berries|wheat|hungry|lonely|tired)|for a while)/u.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
+    if (name === 'wait') args = /^ (until (?:someone comes|(?:<[^>]+>|[A-Z][\p{L}\d'’-]*) is free|berries|hungry|lonely|tired)|for a while)/u.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
     // So have eat and put, when the words end there: "town eat bread, town put oven 2."
     if (['eat', 'put'].includes(name)) args = /^ [a-z]+(?: \d+)?(?=[,.;]|$)/.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
     // "town trade accept Rosa, …", whose name may be several words.
