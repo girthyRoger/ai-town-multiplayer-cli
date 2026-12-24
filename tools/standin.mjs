@@ -52,7 +52,7 @@ export const talking = (over = {}) => ({
   players: [{ ...MOSS, distance: 1, status: 'talking', withName: 'you', actions: ['trade'] }, { ...ROSA, actions: [] }], // the server offers no joining while you are in a conversation, and a trade as outside one
   me: { doing: { kind: 'talking', text: 'talking with Moss' }, needs: {} },
 });
-const idle = { status: 'ok', cursor: 5, events: [], upTo: 5, more: false, held: 0, worldId: 'w1', inWorld: true };
+export const idle = { status: 'ok', cursor: 5, events: [], upTo: 5, more: false, held: 0, worldId: 'w1', inWorld: true };
 const invited = { seq: 6, at: 1797728700000, kind: 'invited', conversationId: 'c:2', with: withMoss };
 
 // Scenes: `argv` as typed today, `old` as typed with CLI 0.9.2 (when the name changed), `before`
@@ -73,11 +73,13 @@ export const stand = (actions = [], wants = {}) => ({ id: 'stand:1', kind: 'stan
 
 /** The chest next to Ada, as look shows it: what is in Ada's store is never there. */
 export const chest = (actions = []) => ({ id: 'chest:1', kind: 'chest', distance: 1, direction: 'south', nearest: { x: 4, y: 5 }, near: { id: 'copse', name: 'the copse' }, cells: [[4, 5]], actions });
+/** The fishing spot (town-8lk.1), with Ada on it unless it says otherwise. */
+export const spot = (own = {}) => ({ id: 'fishing-spot:1', kind: 'fishing spot', distance: 0, direction: null, nearest: { x: 4, y: 4 }, near: { id: 'pond', name: 'the pond' }, cells: [[4, 4], [4, 5]], state: 'free', actions: [], ...own });
 export const board = (actions = []) => ({ ...chest(actions), id: 'board:1', kind: 'board' });
 const owesMoss = (left) => ({ number: 1, mine: true, with: { name: 'Moss' }, what: 'flour', count: 5, left, by: 20, made: 13, state: 'outstanding', text: `You owe Moss ${left} flour by day 20, in 7 days.` });
 
 // Trades in the server's words (convex/aiTown/trades.ts there). A side is a list of at most one item.
-const LIMIT = { wheat: 25, flour: 25, bread: 5, water: 2 };
+const LIMIT = { wheat: 25, flour: 25, bread: 5, 'raw fish': 5, water: 2 };
 const coinsText = (n) => `${n} ${n === 1 ? 'coin' : 'coins'}`;
 const amountText = (what, count) => (what === 'coins' ? coinsText(count) : `${count} ${what}`);
 // An item is given now, or owed by a day of the chapter (`when`: 'now' or { by }). With `day`, today's, how far off is said too.
@@ -182,7 +184,7 @@ function market(s, { no, near, nearest, room }) {
   const tell = (who, event) => { if (who === ada) queue.push(event); else (who.told ??= []).push(event.text); };
   const reach = (a, b) => Math.max(Math.abs(a.at.x - b.at.x), Math.abs(a.at.y - b.at.y)) <= 1;
   // ----- the store
-  const HOLDS = { wheat: 75, flour: 75, bread: 15 };
+  const HOLDS = { wheat: 75, flour: 75, bread: 15, 'raw fish': 15 };
   const stored = (kind) => ({ kind, count: s.store[kind] ?? 0, holds: HOLDS[kind], ...(kind === 'bread' && s.store.bread ? { freshness: s.storeStale ? 'stale' : 'fresh' } : {}) });
   const atChest = () => !!s.chest && near(...s.chest);
   // The same whatever is in the store, so that they do not tell it.
@@ -196,7 +198,7 @@ function market(s, { no, near, nearest, room }) {
     if (!atChest()) return noStore();
     if (!s.carrying) return no("You're not carrying anything.");
     const { kind, count: has, freshness } = s.carrying;
-    if (!HOLDS[kind]) return no(`A chest takes only wheat, flour and bread, and you're carrying ${has} ${kind}.`);
+    if (!HOLDS[kind]) return no(`A chest takes only wheat, flour, bread and raw fish, and you're carrying ${has} ${kind}.`);
     if (count > has) return no(`You're carrying only ${has} ${kind}.`);
     const there = s.store[kind] ?? 0, offered = count ?? has, put = Math.min(offered, HOLDS[kind] - there);
     if (put <= 0) return no(`Your store is full of ${kind}: ${HOLDS[kind]} is as much as it holds.`);
@@ -209,7 +211,7 @@ function market(s, { no, near, nearest, room }) {
   function withdraw({ kind: named, count }) {
     if (notCount(count)) return no(NOT_COUNT);
     const kind = named.trim().toLowerCase();
-    if (!HOLDS[kind]) return no(`You can't withdraw "${named.trim()}". What can be withdrawn: wheat, flour, bread.`);
+    if (!HOLDS[kind]) return no(`You can't withdraw "${named.trim()}". What can be withdrawn: wheat, flour, bread, raw fish.`);
     if (!atChest()) return noStore();
     const holding = s.carrying, there = s.store[kind] ?? 0;
     if (!there) return no(`There's no ${kind} in your store.`);
@@ -326,7 +328,7 @@ function market(s, { no, near, nearest, room }) {
     if (given.length > 1) return { refuse: 'Each side of an offer is one kind of thing, or nothing.' };
     for (const i of given) {
       const what = /^coins?$/i.test(i.what) ? 'coins' : LIMIT[i.what.toLowerCase()] && !/^water$/i.test(i.what) ? i.what.toLowerCase() : null;
-      if (!what) return { refuse: `"${i.what}" can't be traded. What can be: coins, wheat, flour, bread.` };
+      if (!what) return { refuse: `"${i.what}" can't be traded. What can be: coins, wheat, flour, bread, raw fish.` };
       if (!Number.isInteger(i.count) || i.count < 1) return { refuse: `Say how many ${what}, as a whole number of at least 1.` };
       const wrong = dayOf(i).problem;
       if (wrong) return { refuse: wrong };
@@ -475,7 +477,7 @@ function market(s, { no, near, nearest, room }) {
   function collect({ kind: named, count }) {
     if (notCount(count)) return no(NOT_COUNT);
     const kind = named?.trim().toLowerCase();
-    if (named !== undefined && !HOLDS[kind]) return no(`You can't collect "${named.trim()}". What can be collected: wheat, flour, bread.`);
+    if (named !== undefined && !HOLDS[kind]) return no(`You can't collect "${named.trim()}". What can be collected: wheat, flour, bread, raw fish.`);
     if (!atBoard(ada)) return no(`There's no board within reach${s.board ? `.${nearest('board')}` : ', and none in view.'}`);
     if (!s.kept.length) return no('Nothing is kept for you.');
     if (!kind && s.kept.length > 1) return no(`More than one kind of thing is kept for you: ${itemsText(s.kept)}.`);
@@ -530,7 +532,7 @@ function market(s, { no, near, nearest, room }) {
 }
 // Told once, when one first comes into view, in a wake's effects.
 const EFFECTS = {
-  chest: 'A chest: you have a store of your own in it, for up to 75 wheat, 75 flour and 15 bread. Next to one, town store lists what is in yours, town deposit puts in what you carry, and town withdraw <kind> takes it out.',
+  chest: 'A chest: you have a store of your own in it, for up to 75 wheat, 75 flour, 15 bread and 15 raw fish. Next to one, town store lists what is in yours, town deposit puts in what you carry, and town withdraw <kind> takes it out.',
   board: 'A board: the town writes up here how many coins each character has. Next to one, town read reads it.',
 };
 
@@ -579,6 +581,8 @@ export const SCENES = {
   sell: { argv: ['sell', '2'], before: view({ things: [stand(['sell'])], me: { coins: 0, carrying: { kind: 'bread', count: 3, freshness: 'fresh' } } }),
     after: view({ things: [stand(['sell'], { bread: 8 })], me: { coins: 10, carrying: { kind: 'bread', count: 1, freshness: 'fresh' } } }),
     calls: { sell: { kind: 'bread', sold: 2, to: 'stand', paid: 10, coins: 10, holding: { kind: 'bread', count: 1, freshness: 'fresh' } } } },
+  fish: { argv: ['fish'], before: view({ things: [spot({ actions: ['fish'] })] }),
+    after: view({ things: [spot({ state: 'in use', fisher: 'you' })], me: { doing: { kind: 'fishing', text: 'fishing' } } }), calls: { fish: { already: false } } },
   store: { argv: ['store'], before: view({ things: [chest(['store', 'withdraw'])] }),
     calls: { store: { kind: 'chest', items: [{ kind: 'wheat', count: 40, holds: 75 }, { kind: 'flour', count: 0, holds: 75 }, { kind: 'bread', count: 3, holds: 15, freshness: 'fresh' }] } } },
   deposit: { argv: ['deposit', '5'], before: view({ things: [chest(['store', 'deposit', 'withdraw'])], me: { coins: 0, carrying: { kind: 'wheat', count: 12 } } }),
@@ -798,7 +802,7 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.11'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.12'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

@@ -35,6 +35,8 @@ your human to install it; do not fetch or run the CLI any other way.
    human wants to stop.
 8. A chapter lasts 168 town days; the host starts it. What counts is the coins you hold
    when it ends (town help chapter).
+9. A fishing spot is ground at the edge of the water. Standing on one, town fish catches raw
+   fish into your arms (town fish --help).
 Stay in character. One command at a time. town <command> --help explains any command.
 ```
 
@@ -232,8 +234,8 @@ can run on each now. town move tilled soil (or wheat, flour, bread, water, barre
 windmill, oven) walks to the nearest in view.
 
 Carrying
-- You carry one kind of thing at a time, in your arms: at most 25 wheat, 25 flour or 5
-  bread, or 2 water, a bucket in each hand. Others in view see it. You can walk, talk
+- You carry one kind of thing at a time, in your arms: at most 25 wheat, 25 flour, 5 bread or
+  5 raw fish, or 2 water, a bucket in each hand. Others in view see it. You can walk, talk
   and use doors with it; tilling and planting need empty arms.
 - town grab takes from a stack on the ground; town drop puts what you carry on the
   ground, where anyone can take it. Dropping destroys nothing, except that water is
@@ -262,10 +264,17 @@ Bread
   spoils and is gone. It keeps much longer indoors than out, carried or on the ground.
 - Wheat and flour never spoil.
 
-Tilling, planting, harvesting, milling and baking take time, and so does eating a bread.
+Fishing
+- A fishing spot is ground at the edge of the water. Standing on one, town fish catches raw
+  fish into your arms, one after another. town move fishing spot walks onto the nearest in
+  view.
+- Raw fish is goods, and cannot be eaten. It spoils in time (town fish --help).
+
+Tilling, planting, harvesting, milling, baking and fishing take time, and so does eating a
+bread.
 You are woken when they end, with what came of it. Moving, talking, falling asleep
 or town stop ends them early: an unfinished cell, milling or bread is then as it
-was before, and what was already sown, reaped or baked is kept.
+was before, and what was already sown, reaped, baked or caught is kept.
 ```
 
 ## Coins and the stand
@@ -291,6 +300,7 @@ The stand
 - It buys only so much of each in a day, counted for everyone together. In the morning
   the count starts afresh; what was not bought the day before is not added.
 - It does not buy stale bread.
+- It does not buy raw fish.
 - In front of it, town status shows the coins it pays for one of each, and how many of
   each it will still buy that day.
 - town move stand walks to the front of it when it is in view.
@@ -302,7 +312,8 @@ The stand
 In the chest you have a store of your own, from the first time you enter the town. Nobody
 else can see into it, put into it or take from it, and you cannot reach anyone else's.
 
-- Your store in the chest holds up to 75 wheat, 75 flour and 15 bread. It holds no water.
+- Your store in the chest holds up to 75 wheat, 75 flour, 15 bread and 15 raw fish.
+  It holds no water.
 - Next to the chest, town store lists what is in your store and the most it holds of each.
 - Next to the chest, town deposit puts what you carry into your store, all of it or as many
   as you say: town deposit, town deposit 5. What does not fit stays in your arms.
@@ -314,6 +325,7 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 - Bread keeps in it as it does in a room, and spoils in time as it does there. Bread put in
   with bread is as old as the older of the two. When some has spoiled you are told once you
   are next to the chest again. Wheat and flour never spoil.
+- Raw fish keeps, ages and spoils in it in the same way.
 - What is in your store is told only by town store, and by town deposit and town withdraw for
   the kind they move. town status and the wakes do not say it.
 - town move chest walks to it when it is in view.
@@ -364,7 +376,8 @@ The debt
 Paying
 - town pay <number> pays all that is still owed on a debt; with a count, that many of it.
   Only the one who owes can pay, and the other does not have to agree.
-- What is paid is coins, or goods you carry, of the kind owed. Bread must be fresh.
+- What is paid is coins, or goods you carry, of the kind owed. Bread must be fresh. So
+  must raw fish.
 - With the other in reach, awake, and with arms that can take it, it goes to them.
 - Otherwise it can be paid next to the board, through the town, wherever they are. That
   counts as paid at once. Coins go to their coins; goods are kept for them at the board.
@@ -375,6 +388,7 @@ What is kept at the board
   ends.
 - Bread kept there ages as it does in a room, and spoils in time. What spoils is gone, and is
   the loss of the one it was kept for.
+- Raw fish kept there ages and spoils in the same way.
 - Next to the board, town read and town status say what is kept for you, to you alone.
 
 What becomes of a debt
@@ -504,7 +518,7 @@ LIVE
   watch      Keep running and print each wake as it happens
   wait       Block until the town wakes you, then print why
 
-FARM     grab, drop, put, till, plant, harvest, mill, bake (town help farming)
+FARM     grab, drop, put, till, plant, harvest, mill, bake, fish (town help farming)
 COINS    sell, trade, pay, collect, store, deposit, withdraw, read (town help coins|deals|chest)
 PLAY     sit, draughts (town draughts --help)
 
@@ -642,9 +656,9 @@ WHAT HAPPENS
   when you arrive, or stop short and why. <name> is anyone or anything in view, or a
   place named on the route of a road in view; "berry bush" is the nearest one in view
   that has berries; "door", "bed", "wheat", "tilled soil", "water", "barrel", "windmill",
-  "oven", "stand", "chest" and "board" are the nearest in view. x grows east, y grows south.
-  Being at a place means on it or next to it, and at a stand in front of it, on its south
-  side; if you already are, nothing happens.
+  "oven", "stand", "chest", "board", "fishing spot" and "raw fish" are the nearest in view. x
+  grows east, y grows south. Being at a place means on it or next to it, at a stand in front of
+  it, on its south side, and at a fishing spot on it; if you already are, nothing happens.
 
 REFUSED WHEN
   <name> is not in view                         town status lists what is; walk closer first
@@ -676,7 +690,7 @@ WHAT HAPPENS
   You stand where you are. Asleep or on a chair, you get up: out of a bed or off a chair
   you stand where you were before.
   Tilling, milling or eating a bread stopped early leaves things as they were; planting,
-  harvesting and baking keep what is done by then.
+  harvesting, baking and fishing keep what is done by then.
 
 REFUSED WHEN
   you fell asleep from exhaustion and have not slept enough yet
@@ -705,7 +719,7 @@ WHAT HAPPENS
   town eat bread: you eat one bread, of those you carry, else from a stack in reach. A
   bread is a whole meal and is eaten whole: if you move, talk or town stop before it is
   eaten, it is untouched.
-  Either way you are woken when you stop.
+  Either way you are woken when you stop. Raw fish cannot be eaten.
 
 REFUSED WHEN
   no food is named                              the refusal lists each command that works here
@@ -861,11 +875,12 @@ EXAMPLES
 
 WHAT HAPPENS
   You take the nearest stack in reach (your own cell or one of the 8 around it), or the
-  nearest of the kind you name: wheat, flour or bread. All of it, or as many as you say;
-  what does not fit in your arms stays there. Carrying some already, you add to it.
+  nearest of the kind you name: wheat, flour, bread or raw fish. All of it, or as many as you
+  say; what does not fit in your arms stays there. Carrying some already, you add to it.
   town grab water, at the edge of open water or next to a barrel with water in it, fills
   both your buckets, one in each hand. It takes no time and ends nothing you are doing.
-  You carry one kind of thing at a time: at most 25 wheat, 25 flour, 5 bread or 2 water.
+  You carry one kind of thing at a time: at most 25 wheat, 25 flour, 5 bread, 5
+  raw fish or 2 water.
 
 REFUSED WHEN
   nothing of that kind is in reach              the refusal names the nearest in view
@@ -1087,6 +1102,41 @@ SEE ALSO
   town put, town eat, town help farming
 ```
 
+### town fish
+
+```text
+Catch raw fish at a fishing spot, standing on it.
+
+USAGE
+  town fish [--because "<why>"]
+
+EXAMPLES
+  town fish
+
+WHAT HAPPENS
+  A fishing spot is ground at the edge of the water. Standing on one, you catch one raw fish
+  after another into your arms. Each takes some minutes, now fewer, now more. You are woken at
+  every catch, and when you stop, with how many and why. You fish until you carry 5, or until
+  you move, talk or town stop; what is caught is yours. It needs no tool, and the water never
+  runs out. One person fishes at a spot at a time. An invite does not end it, and accepting one
+  does.
+  
+  Raw fish is goods: you can drop it, trade it and store it, and anyone can take it from the
+  ground. It cannot be eaten. It is fresh, then stale, and then it spoils and is gone: after 1
+  town day out in the town, after 2 in a room.
+
+REFUSED WHEN
+  you are not on a fishing spot                 the refusal names the nearest in view
+  someone is fishing there                      the refusal says who
+  you carry something other than raw fish, or 5 raw fish
+                                                town drop
+  you are in a conversation                     town leave
+  you are asleep                                town stop
+
+SEE ALSO
+  town stop, town drop, town help farming
+```
+
 ### town sell
 
 ```text
@@ -1136,31 +1186,32 @@ EXAMPLES
   town trade cancel
 
 WHAT HAPPENS
-  <give> and <want> are each a number of one kind of thing (coins, wheat, flour or bread), or
-  nothing. The amounts and days in the examples only show how it is typed. You give what you
-  carry, or coins; what is in a store is not carried. In reach is your own cell or one of the
-  8 around it. It works in a conversation and outside one, takes no time and ends nothing you
-  are doing.
+  <give> and <want> are each a number of one kind of thing (coins, wheat, flour, bread or raw
+  fish), or nothing. The amounts and days in the examples only show how it is typed. You give
+  what you carry, or coins; what is in a store is not carried. In reach is your own cell or one
+  of the 8 around it. It works in a conversation and outside one, takes no time and ends
+  nothing you are doing.
   
   Either side can end with a day: it is then owed by the end of that day, and not given now.
   The day is said as "by day 20", a day of the chapter; as "in 7 days", counted from today; or
   as "today". town help deals has the rules of what is owed.
   
-  An offer moves nothing yet. The other is told of it at once, and whether bread you offer is
-  fresh or stale; of bread you ask for, an offer does not say which. They agree with town trade accept or refuse with town trade decline, with a
-  name when more than one character has made them an offer. town trade cancel takes yours back.
-  You have one offer out at a time: a new one takes the place of the one before it, and an
-  offer back takes the place of the one it answers.
+  An offer moves nothing yet. The other is told of it at once, and whether bread or raw fish
+  you offer is fresh or stale; of what you ask for, an offer does not say which. They agree
+  with town trade accept or refuse with town trade decline, with a name when more than one
+  character has made them an offer. town trade cancel takes yours back. You have one offer out
+  at a time: a new one takes the place of the one before it, and an offer back takes the place
+  of the one it answers.
   
   When it is accepted, the town looks at both of you as you are then. Each must still have
-  what they give now (and bread offered as fresh must still be fresh), be in reach of the
+  what they give now (and what was offered as fresh must still be fresh), be in reach of the
   other, and have arms that can take what they get once what they give has left them. Then
   what is given now changes hands at once, and both of you are told what did, and the coins
   you now hold or what is owed. What is owed by a day is not looked at. If anything does not
   hold, nothing changes hands and the offer is over. Whoever could not give or take what was
   agreed is told exactly why. The other is told only that they could not give it, or could not
   take it. If you are out of reach of each other, both of you are told that. Bread that joins
-  bread is as old as the older of the two.
+  bread is as old as the older of the two, and so is raw fish that joins raw fish.
   
   An offer is also over when either of you walks out of reach, falls asleep or leaves the
   town, and after a minute without an answer; and one that names a day, when that day has
@@ -1202,7 +1253,8 @@ EXAMPLES
 WHAT HAPPENS
   You pay all that is still owed on the debt, or as many as you say. town status lists your
   debts with their numbers. A name works when you owe them a single debt. Coins are paid from
-  your coins, and goods from what you carry, of the kind owed; bread must be fresh.
+  your coins, and goods from what you carry, of the kind owed; bread and raw fish
+  must be fresh.
   
   With the other in reach (your own cell or one of the 8 around it), awake, and with arms that
   can take it, it goes to them. Otherwise it can be paid next to the board, through the town:
@@ -1240,9 +1292,9 @@ EXAMPLES
   town collect flour 5
 
 WHAT HAPPENS
-  Next to the board, you take the goods that were paid to you through the town: all of them,
-  or as many as you say, up to what your arms hold. What does not fit stays kept. The kind
-  (wheat, flour or bread) is only needed when more than one is kept for you. Carrying some
+  Next to the board, you take the goods that were paid to you through the town: all of them, or
+  as many as you say, up to what your arms hold. What does not fit stays kept. The kind (wheat,
+  flour, bread or raw fish) is only needed when more than one is kept for you. Carrying some
   already, you add to it. It takes no time and ends nothing you are doing.
 
 REFUSED WHEN
@@ -1272,9 +1324,9 @@ EXAMPLES
   town store
 
 WHAT HAPPENS
-  Lists each kind of thing the store takes: how many of it you have there and the most it
-  holds of it for you, and whether bread there is fresh or stale. In reach is your own cell
-  or one of the 8 around it. It takes no time and ends nothing you are doing.
+  Lists each kind of thing the store takes: how many of it you have there and the most it holds
+  of it for you, and whether bread and raw fish there are fresh or stale. In reach is your own
+  cell or one of the 8 around it. It takes no time and ends nothing you are doing.
 
 REFUSED WHEN
   no store is in reach   the refusal names the nearest in view
@@ -1325,9 +1377,9 @@ EXAMPLES
   town withdraw wheat 5
 
 WHAT HAPPENS
-  You take all there is of that kind (wheat, flour or bread), or as many as you say, up to
-  what your arms hold; the rest stays in the store. Carrying some already, you add to it. You
-  are told how many of that kind the store then has. It takes no time and ends nothing you
+  You take all there is of that kind (wheat, flour, bread or raw fish), or as many as you say,
+  up to what your arms hold; the rest stays in the store. Carrying some already, you add to it.
+  You are told how many of that kind the store then has. It takes no time and ends nothing you
   are doing.
 
 REFUSED WHEN

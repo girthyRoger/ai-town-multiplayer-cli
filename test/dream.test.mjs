@@ -34,7 +34,7 @@ test('town dream lists the fading memories by number, and says how to fold them'
     'To fold 2 to 10 of them into one new memory: town dream "<in your own words>" --from <number> <number>',
     '',
   ].join('\n'));
-  assert.equal(r.seen.find((c) => c.fn === 'dream').args.contract, '0.4.11');
+  assert.equal(r.seen.find((c) => c.fn === 'dream').args.contract, '0.4.12');
   assert.doesNotMatch((await listing(dream)).out, /not listed here/);
   // One alone cannot be folded; none is said plainly.
   const one = (await listing({ ...dream, fading: 1, memories: [{ ...dream.memories[0], recalls: 1 }] })).out;
@@ -96,7 +96,7 @@ test('refused awake, for a number that is not fading, and by a server from befor
   assert.match((await refused('7 is not among your fading memories; nothing was kept.')).err, /\nhint: town dream    lists them, each with its number\n$/);
   const older = await once({ before: view(), calls: { dream: { refuse: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: ['0.4.8'] } } } }, ['dream']);
   assert.equal(older.code, 3);
-  assert.match(older.err, /needs player contract 0\.4\.11, [^\n]*The host needs to update the server/);
+  assert.match(older.err, /needs player contract 0\.4\.12, [^\n]*The host needs to update the server/);
 });
 
 test('a sleeper is told how many memories are fading, and offered town dream only then', async () => {
