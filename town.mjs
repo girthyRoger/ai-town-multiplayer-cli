@@ -125,7 +125,7 @@ function needState() {
 // Contract 0.4.11 (epic town-g8u) adds deals: a side of a trade owed by a day, the debts written down for
 // it, town pay, and town collect for what the town keeps for you at the board. And the event that a command
 // answered as done was not done after all (town-gko.5).
-const CLI = { version: '0.16.0', build: 'dev', contract: '0.4.11' };
+const CLI = { version: '0.16.1', build: 'dev', contract: '0.4.11' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
