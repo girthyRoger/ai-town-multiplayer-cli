@@ -323,8 +323,8 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 - What is in it stays there while you are out of the town. Nothing goes into it by itself:
   leaving the town, you still drop what you carry.
 - Bread keeps in it as it does in a room, and spoils in time as it does there. Bread put in
-  with bread is as old as the older of the two. When some has spoiled you are told once you
-  are next to the chest again. Wheat and flour never spoil.
+  with bread has the average age of all of it, by how many of each there were. When some has
+  spoiled you are told once you are next to the chest again. Wheat and flour never spoil.
 - Raw fish keeps, ages and spoils in it in the same way.
 - What is in your store is told only by town store, and by town deposit and town withdraw for
   the kind they move. town status and the wakes do not say it.
@@ -1211,7 +1211,8 @@ WHAT HAPPENS
   hold, nothing changes hands and the offer is over. Whoever could not give or take what was
   agreed is told exactly why. The other is told only that they could not give it, or could not
   take it. If you are out of reach of each other, both of you are told that. Bread that joins
-  bread is as old as the older of the two, and so is raw fish that joins raw fish.
+  bread has the average age of all of it, by how many of each there were, and so has raw fish
+  that joins raw fish.
   
   An offer is also over when either of you walks out of reach, falls asleep or leaves the
   town, and after a minute without an answer; and one that names a day, when that day has

@@ -78,6 +78,11 @@ export const spot = (own = {}) => ({ id: 'fishing-spot:1', kind: 'fishing spot',
 export const board = (actions = []) => ({ ...chest(actions), id: 'board:1', kind: 'board' });
 const owesMoss = (left) => ({ number: 1, mine: true, with: { name: 'Moss' }, what: 'flour', count: 5, left, by: 20, made: 13, state: 'outstanding', text: `You owe Moss ${left} flour by day 20, in 7 days.` });
 
+/** How fresh goods put together look, each part `[count, freshness]`. The town goes by the average of their ages; it has only their looks here. */
+const averaged = (...parts) => {
+  const those = parts.filter(([count, freshness]) => count && freshness), all = those.reduce((n, [count]) => n + count, 0);
+  return all ? { freshness: those.reduce((n, [count, freshness]) => n + (freshness === 'stale' ? count : 0), 0) >= 0.75 * all ? 'stale' : 'fresh' } : {};
+};
 // Trades in the server's words (convex/aiTown/trades.ts there). A side is a list of at most one item.
 const LIMIT = { wheat: 25, flour: 25, bread: 5, 'raw fish': 5, water: 2 };
 const coinsText = (n) => `${n} ${n === 1 ? 'coin' : 'coins'}`;
@@ -202,8 +207,7 @@ function market(s, { no, near, nearest, room }) {
     if (count > has) return no(`You're carrying only ${has} ${kind}.`);
     const there = s.store[kind] ?? 0, offered = count ?? has, put = Math.min(offered, HOLDS[kind] - there);
     if (put <= 0) return no(`Your store is full of ${kind}: ${HOLDS[kind]} is as much as it holds.`);
-    // As old as the older of the two.
-    if (kind === 'bread') s.storeStale = freshness === 'stale' || (there > 0 && !!s.storeStale);
+    if (kind === 'bread') s.storeStale = averaged([put, freshness], [there, s.storeStale ? 'stale' : 'fresh']).freshness === 'stale';
     s.store[kind] = there + put;
     s.carrying = put < has ? { ...s.carrying, count: has - put } : null;
     return { kind, deposited: put, into: 'chest', store: stored(kind), holding: s.carrying, ...(put < offered ? { unstored: offered - put } : {}) };
@@ -220,7 +224,7 @@ function market(s, { no, near, nearest, room }) {
     if (count > there) return no(`Your store has only ${there} ${kind}.`);
     const taken = Math.min(count ?? there, room(kind));
     s.store[kind] = there - taken;
-    s.carrying = { kind, count: (holding?.count ?? 0) + taken, ...(kind === 'bread' ? { freshness: s.storeStale || holding?.freshness === 'stale' ? 'stale' : 'fresh' } : {}) };
+    s.carrying = { kind, count: (holding?.count ?? 0) + taken, ...(kind === 'bread' ? averaged([taken, s.storeStale ? 'stale' : 'fresh'], [holding?.count ?? 0, holding?.freshness]) : {}) };
     return { kind, withdrawn: taken, from: 'chest', store: stored(kind), holding: s.carrying };
   }
   // ----- the chapter and the board
@@ -310,7 +314,7 @@ function market(s, { no, near, nearest, room }) {
       return given;
     });
     for (const [p, got] of [[o.from, back], [o.to, out]]) {
-      if (got) p.carrying = { ...got, count: got.count + (p.carrying?.count ?? 0), ...(got.freshness ? { freshness: [got, p.carrying].some((c) => c?.freshness === 'stale') ? 'stale' : 'fresh' } : {}) };
+      if (got) p.carrying = { ...got, count: got.count + (p.carrying?.count ?? 0), ...averaged([got.count, got.freshness], [p.carrying?.count ?? 0, p.carrying?.freshness]) };
     }
     const paid = [...givenNow(o.give).map((i) => (i.what === 'coins' ? i.count : 0)), ...givenNow(o.want).map((i) => (i.what === 'coins' ? -i.count : 0))].reduce((a, b) => a + b, 0);
     o.from.coins -= paid; o.to.coins += paid;
@@ -435,7 +439,6 @@ function market(s, { no, near, nearest, room }) {
     .map(({ number, owes, owed, what, count, left, by, state, paidOn }) => ({ number, owes: owes.name, owed: owed.name, what, count, left, by, state, ...(paidOn === undefined ? {} : { paidOn }) }));
   const owing = (p, to) => s.debts.filter((d) => isOpen(d) && d.owes === p && (!to || d.owed === to)).map((d) => d.number);
   const canPay = (p) => (!p.asleep && !p.fainted && reach(ada, p) ? owing(ada, p) : []);
-  const oldest = (a, b) => (a || b ? { freshness: [a, b].includes('stale') ? 'stale' : 'fresh' } : {});
   /** town:pay, as `me` (Ada, or by name one of the others). */
   function pay({ debt: number, name, count }, me = ada) {
     if (notCount(count)) return no(NOT_COUNT);
@@ -462,7 +465,7 @@ function market(s, { no, near, nearest, room }) {
     if (why && !atBoard(me)) return cant(why);
     if (what === 'coins') { me.coins -= pays; to.coins += pays; } else {
       const there = why ? to.kept.find((i) => i.kind === what) : to.carrying;
-      const now = { kind: what, count: (there?.count ?? 0) + pays, ...oldest(has.freshness, there?.freshness) };
+      const now = { kind: what, count: (there?.count ?? 0) + pays, ...averaged([pays, has.freshness], [there?.count ?? 0, there?.freshness]) };
       if (why) to.kept = [...to.kept.filter((i) => i !== there), now]; else to.carrying = now;
       me.carrying = has.count > pays ? { ...has, count: has.count - pays } : null;
     }
@@ -489,7 +492,7 @@ function market(s, { no, near, nearest, room }) {
     const taken = Math.min(count ?? there.count, room(there.kind)), left = there.count - taken;
     s.kept = s.kept.flatMap((i) => (i !== there ? [i] : left ? [{ ...i, count: left }] : []));
     if (!s.kept.length) ada.keptTold = false;
-    s.carrying = { kind: there.kind, count: (holding?.count ?? 0) + taken, ...oldest(there.freshness, holding?.freshness) };
+    s.carrying = { kind: there.kind, count: (holding?.count ?? 0) + taken, ...averaged([taken, there.freshness], [holding?.count ?? 0, holding?.freshness]) };
     return { did: 'collected', kind: there.kind, count: taken, left, holding: s.carrying, text: `You collected ${taken} ${there.kind}.${s.kept.length ? ` ${keptText(s.kept)}` : ''}` };
   }
   /** Ada's debts and what is kept for her, as look has them on `me`. */

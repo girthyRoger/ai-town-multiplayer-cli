@@ -179,3 +179,9 @@ test("help: the chest's rules are the chest's; the commands say only that they w
   assert.doesNotMatch(flat, ADVICE);
   assert.ok(playbookText().includes(TOPICS.chest.body.join('\n')));
 });
+
+test('help: goods that spoil, put together, have the average age by how many of each, in the chest and in a trade (town-8lk.8 criterion 1)', () => {
+  const [chests, trade] = [topicText('chest'), commandText('trade')].map((page) => page.replace(/\s+/g, ' '));
+  assert.ok(chests.includes('Bread put in with bread has the average age of all of it, by how many of each there were.'));
+  assert.ok(trade.includes('Bread that joins bread has the average age of all of it, by how many of each there were, and so has raw fish that joins raw fish.'));
+});
