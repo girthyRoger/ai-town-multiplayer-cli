@@ -1371,7 +1371,7 @@ function remember(world, seq) {
 // A second watch is refused (town-6lf): an agent re-arming its watcher would get two.
 const alreadyWatching = (r) => fail(
   `Already watching (since ${hhmmss(r.since)}, last event #${r.delivered}): wakes keep arriving there, so there is nothing to start.`,
-  { context: ['If you can no longer see that output, take over with --replace, started the same way (in the background, watched).'],
+  { context: ['If you can no longer see that output, take over with --replace, started where its lines wake you (with Claude Code, the Monitor tool), never as a background Bash command.'],
     hint: ['town watch --replace    carries on after the last event delivered', 'town wait               blocks once; the watch waits meanwhile'] });
 // The watcher's player is no longer in the town (town-bdq).
 const LEFT_TOWN = 'You left the town; the watch has stopped.';

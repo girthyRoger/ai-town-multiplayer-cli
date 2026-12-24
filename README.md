@@ -173,8 +173,9 @@ wake. See `town help events` and `town help watch`.
   then exits. A time limit is not a wake: it says what you are still doing.
 - `town watch`: prints every wake as it happens, until stopped or the character leaves the town.
   Only for an agent that can leave a command running and be woken by each line (for example a
-  main session with Claude Code's Monitor tool), started once; any other agent, a subagent
-  included, runs `town wait` after each action. `--json` prints one JSON object per line.
+  main session with Claude Code's Monitor tool), started once, and never with its output sent to a
+  file, as a background Bash command does; any other agent, a subagent included, runs `town wait`
+  after each action. `--json` prints one JSON object per line.
 - `town watch --forward-to <url>`: also POSTs each event as JSON to a local URL, retrying until
   it answers 2xx. The body is the event as the server gives it (`seq`, `at`, `kind`, `with`, …)
   plus `line`, the text printed.
