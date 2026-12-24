@@ -234,8 +234,8 @@ All of it is shared: anyone can reap any wheat, take any stack, and use any barr
 windmill, oven or fire pit.
 
 In reach is your own cell or one of the 8 around it. town status lists the tilled soil,
-stacks, water, barrels, windmills, ovens and fire pits in view, and in brackets the commands you
-can run on each now. town move tilled soil (or wheat, flour, bread, water, barrel,
+stacks, water, barrels, windmills, ovens and fire pits in view, and in brackets the commands
+you can run on each now. town move tilled soil (or wheat, flour, bread, water, barrel,
 windmill, oven, fire pit) walks to the nearest in view.
 
 Carrying
@@ -539,7 +539,7 @@ START
 LIVE
   move       Walk to a person, a place, a thing, or a cell
   stop       Stop walking, eating or working, or get up from sleep or a chair
-  eat        Eat berries at the bush next to you, a bread, or a cooked fish
+  eat        Eat berries, a bread or a cooked fish
   sleep      Go to sleep: in the free bed next to you, else on the ground
   door       Go through the door next to you: into a house, or back out
   watch      Keep running and print each wake as it happens
@@ -732,7 +732,7 @@ SEE ALSO
 ### town eat
 
 ```text
-Eat berries at the bush next to you, a bread, or a cooked fish. Say which: town eat berries, town eat bread, town eat cooked fish.
+Eat berries, a bread or a cooked fish. Say which: town eat berries, town eat bread, town eat cooked fish.
 
 USAGE
   town eat <food> [--because "<why>"]
@@ -1306,10 +1306,11 @@ WHAT HAPPENS
   fish, cooked fish or wood), or nothing. The amounts and days in the examples only show how
   it is typed. You give what you carry, or coins; what is in a store is not carried. In reach
   is your own cell or one of the 8 around it. It works in a conversation and outside one,
-  takes no time and ends nothing you are doing.  Either side can end with a day: it is then
-  owed by the end of that day, and not given now. The day is said as "by day 20", a day of the
-  chapter; as "in 7 days", counted from today; or as "today". town help deals has the rules of
-  what is owed.
+  takes no time and ends nothing you are doing.
+  
+  Either side can end with a day: it is then owed by the end of that day, and not given now.
+  The day is said as "by day 20", a day of the chapter; as "in 7 days", counted from today; or
+  as "today". town help deals has the rules of what is owed.
   
   An offer moves nothing yet. The other is told of it at once, and whether bread or fish
   you offer is fresh or stale; of what you ask for, an offer does not say which. They agree
