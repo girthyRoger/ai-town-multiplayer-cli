@@ -1,5 +1,5 @@
 // Coins and the stand in the CLI (town-3fb.2, town-3fb.3 in the server repository): town sell, a
-// player's own coins, the stand from afar and next to it, what Next offers, help, and an older server.
+// player's own coins, the stand from afar and in front of it, what Next offers, help, and an older server.
 // Replies and refusals are the server's own (convex/town.test.ts there). Run: node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,8 +21,8 @@ const row = (r) => r.out.split('\n').find((l) => l.startsWith('  stand '))?.trim
 const next = (r) => r.out.split('\nNext:\n')[1].trimEnd().split('\n').map((l) => l.trim().split(/\s{3,}/)[0]);
 const refusal = (r) => { assert.deepEqual([r.code, r.out], [1, ''], r.err); return r.err.trimEnd().split('\n'); };
 const fresh = (count) => ({ kind: 'bread', count, freshness: 'fresh' });
-// Ada next to the stand of the stand-in's farm.
-const AT = { x: 18, y: 7 };
+// Ada in front of the stand of the stand-in's farm, which is at (18, 8).
+const AT = { x: 18, y: 9 };
 const seller = (over = {}) => standin(farm({ at: AT, ...over }));
 
 test('town sell sells all that is carried, or a count of it, and says what was paid, held and kept', async () => {
@@ -31,10 +31,10 @@ test('town sell sells all that is carried, or a count of it, and says what was p
   assert.equal(two.code, 0, two.err);
   assert.equal(two.out.split('\n').slice(0, 2).join('\n'), [
     'You sold 2 bread at the stand for 10 coins, and have 10 coins now. You still carry 3 bread (fresh).',
-    'You: Ada, at (18, 7), doing nothing, carrying 3 bread (fresh); hungry.'].join('\n'));
+    'You: Ada, at (18, 9), doing nothing, carrying 3 bread (fresh); hungry.'].join('\n'));
   assert.ok(next(two).includes('town sell'));
   const rest = await run(town, s.home, ['sell']);
-  assert.match(rest.out, /^You sold 3 bread at the stand for 15 coins, and have 25 coins now\.\nYou: Ada, at \(18, 7\), doing nothing; hungry\.\n/);
+  assert.match(rest.out, /^You sold 3 bread at the stand for 15 coins, and have 25 coins now\.\nYou: Ada, at \(18, 9\), doing nothing; hungry\.\n/);
   assert.ok(!next(rest).includes('town sell'));
   assert.deepEqual(s.seen.filter((c) => c.fn === 'sell').map((c) => [c.args.count, c.args.contract]), [[2, '0.4.11'], [undefined, '0.4.11']]);
   s.close();
@@ -50,7 +50,7 @@ test('a sale of more than the town still wants says so in its words; the next is
   const s = await seller({ carrying: { kind: 'wheat', count: 6 }, bought: { day: 1, wheat: 18 } });
   const part = await run(town, s.home, ['sell']);
   assert.equal(part.code, 0, part.err);
-  assert.match(part.out, /^You sold 2 wheat at the stand for 2 coins, and have 2 coins now\. The town wanted only 2 more wheat today\. You still carry 4 wheat\.\nYou: Ada, at \(18, 7\), doing nothing, carrying 4 wheat; hungry\.\n/);
+  assert.match(part.out, /^You sold 2 wheat at the stand for 2 coins, and have 2 coins now\. The town wanted only 2 more wheat today\. You still carry 4 wheat\.\nYou: Ada, at \(18, 9\), doing nothing, carrying 4 wheat; hungry\.\n/);
   assert.ok(!next(part).includes('town sell'));
   assert.deepEqual(refusal(await run(town, s.home, ['sell'])), ['error: The town has bought all the wheat it wants today.', 'hint: town status    shows where you are and what you can do']);
   s.close();
@@ -65,6 +65,9 @@ test('each refusal is shown with its reason, exits 1, and changes nothing', asyn
   const status = 'hint: town status    shows where you are and what you can do';
   const cases = [
     [{ at: { x: 18, y: 4 } }, [], "There's nothing that buys in reach. Nearest: a stand 4 cells south, by the bakery.", 'hint: town move stand    walks to it'],
+    // Next to it, but behind it or at its side.
+    [{ at: { x: 18, y: 7 }, carrying: fresh(1) }, [], "There's nothing that buys in reach. Nearest: a stand 1 cell south, by the bakery. It buys only from in front, on its south side.", 'hint: town move stand    walks to it'],
+    [{ at: { x: 17, y: 8 }, carrying: fresh(1) }, [], "There's nothing that buys in reach. Nearest: a stand 1 cell east, by the bakery. It buys only from in front, on its south side.", 'hint: town move stand    walks to it'],
     [{ stand: null }, [], "There's nothing that buys in reach, and nothing in view.", status],
     [{}, [], "You're not carrying anything.", status],
     [{ carrying: { kind: 'water', count: 2 } }, [], 'The town does not buy water.', status],
@@ -111,21 +114,24 @@ test('coins are a number in status and character, there while away, and on no ot
   // An action does not tell them, nor a wake sent none (town-3fb.7), and nobody else's are shown, even if they were sent.
   const before = view({ me: { coins: 12 }, players: [{ ...view().players[0], coins: 7 }] });
   const listen = (args) => (args.done ? { status: 'ok', events: [], upTo: 6 } : { status: 'ok', cursor: 5, upTo: 6, more: false, worldId: 'w1', inWorld: true, events: [{ seq: 6, at: 1, kind: 'hunger', state: 'hungry', wakes: true }],
-    wake: { reasons: ['salient'], why: [{ seq: 6, at: 1, kind: 'hunger', state: 'hungry' }], more: [], heard: [], talking: [], needs: {}, effects: ['A stand: the town buys wheat, flour and bread here. Next to one, town sell sells what you carry.'] } });
+    wake: { reasons: ['salient'], why: [{ seq: 6, at: 1, kind: 'hunger', state: 'hungry' }], more: [], heard: [], talking: [], needs: {}, effects: ['A stand: the town buys wheat, flour and bread here. In front of one, on its south side, town sell sells what you carry.'] } });
   const wake = await once({ before, calls: { listen } }, ['wait', '--timeout', '1']);
-  assert.match(wake.out, /\nGood to know:\n  A stand: the town buys wheat, flour and bread here\. Next to one, town sell sells what you carry\.\n/);
+  assert.match(wake.out, /\nGood to know:\n  A stand: the town buys wheat, flour and bread here\. In front of one, on its south side, town sell sells what you carry\.\n/);
   for (const r of [wake, await once({ before, calls: { stop: null } }, ['stop']), await once({ before }, ['who'])]) assert.doesNotMatch(r.out.replace(/\[?\d\d:\d\d:\d\d\]?/g, '').replace(/#\d+/g, ''), /coin|12\b|\b7\b/i);
   assert.doesNotMatch((await once({ before }, ['status'])).out.replace('Coins: 12.', ''), /coin/i);
 });
 
-test('the stand: from afar only that it is there; next to it, what it pays and still buys; Next offers sell only when the server does', async () => {
+test('the stand: from afar only that it is there, and so behind it; in front of it, what it pays and still buys; Next offers sell only when the server does', async () => {
   const wheat = { kind: 'wheat', count: 6 };
   const far = await once(farm({ at: { x: 18, y: 4 }, carrying: wheat }), ['status']);
   assert.deepEqual(row(far), ['stand', '4 cells south, by the bakery']);
   assert.ok(!next(far).includes('town sell'));
   const full = 'still buys today: 20 wheat at 1 coin each, 15 flour at 2 coins each, 10 bread at 5 coins each';
+  const behind = await once(farm({ at: { x: 18, y: 7 }, carrying: wheat }), ['status']);
+  assert.deepEqual(row(behind), ['stand', '1 cell south, by the bakery']);
+  assert.ok(!next(behind).includes('town sell'));
   const near = await once(farm({ at: AT, carrying: wheat }), ['status']);
-  assert.deepEqual(row(near), ['stand', '1 cell south, by the bakery', `${full} (town sell)`]);
+  assert.deepEqual(row(near), ['stand', '1 cell north, by the bakery', `${full} (town sell)`]);
   assert.match(near.out, /\n  town sell +sell what you carry at the stand\n/);
   // What was bought is taken off; none left is told as 0, and nothing is offered.
   const out = await once(farm({ at: AT, carrying: wheat, bought: { day: 1, wheat: 20, bread: 3 } }), ['status']);
@@ -151,9 +157,14 @@ test('town move stand walks to it, and is refused when none is in view', async (
   const walked = await run(town, s.home, ['move', 'stand']);
   assert.equal(walked.code, 0, walked.err);
   assert.equal(s.seen.find((c) => c.fn === 'moveTo').args.target, 'stand');
-  assert.match(walked.out, /^You are at \(18, 7\)\.\n[\s\S]*\n  town sell /);
+  assert.match(walked.out, /^You are at \(18, 9\)\.\n[\s\S]*\n  town sell /);
   assert.equal((await run(town, s.home, ['sell'])).code, 0);
   s.close();
+  // From right behind it, it is walked round to the front.
+  const round = await seller({ at: { x: 18, y: 7 }, carrying: fresh(1) });
+  assert.match((await run(town, round.home, ['move', 'stand'])).out, /^You are at \(18, 9\)\.\n/);
+  assert.equal((await run(town, round.home, ['sell'])).code, 0);
+  round.close();
   assert.equal(refusal(await once(farm({ stand: null }), ['move', 'stand']))[0], "error: You can't see a stand from here.");
   const walking = view({ me: { moving: true, destination: { x: 5, y: 8 }, doing: { kind: 'walking', text: 'walking to a stand' } } });
   const started = await once({ before: view(), after: walking, calls: { moveTo: { kind: 'thing', name: 'a stand', thingId: 'stand:1', destination: { x: 5, y: 8 }, gap: 1, stranded: false, already: false } } }, ['move', 'the', 'stand']);
@@ -163,7 +174,7 @@ test('town move stand walks to it, and is refused when none is in view', async (
 test('help states the rules of coins and of the stand, and on the page of sell only what every sale is', async () => {
   const topic = topicText('coins');
   const flat = topic.replace(/\s+/g, ' ');
-  for (const rule of ['The town buys wheat, flour and bread there, at any time of day.', 'It buys only so much of each in a day, counted for everyone together.', 'It does not buy stale bread.', 'Others learn how many you have only at the board']) assert.ok(flat.includes(rule), rule);
+  for (const rule of ['The town buys wheat, flour and bread there, at any time of day.', 'It buys only so much of each in a day, counted for everyone together.', 'It does not buy stale bread.', 'It is in reach only from in front: the row of cells just south of it, corners included.', 'Others learn how many you have only at the board']) assert.ok(flat.includes(rule), rule);
   for (const word of ['coins', 'coin', 'stand', 'selling', 'money']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topic, word);
   assert.match(indexText(), /\nCOINS +sell, trade, pay, collect, store, deposit, withdraw, read \(town help coins\|deals\|chest\)\n/);
   // The page of sell names no stand, nothing it buys, and no rule of its own but how much is sold.

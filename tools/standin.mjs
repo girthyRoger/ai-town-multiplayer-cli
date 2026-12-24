@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const MOSS = { playerId: 'p:2', name: 'Moss', description: 'A quiet gardener.', position: { x: 9, y: 4 }, distance: 5, direction: 'east', status: 'free', movement: { kind: 'standing' }, actions: ['invite'], hereSince: 1797728580000 };
 const ROSA = { playerId: 'p:3', name: 'Rosa', description: 'Keeps the mill.', position: { x: 4, y: 10 }, distance: 6, direction: 'south', status: 'talking', withName: 'Rowan', movement: { kind: 'standing' }, actions: ['join-in'] };
-const BUSH = { id: 'bush:1', kind: 'berry bush', state: 'berries', distance: 8, direction: 'east', near: { id: 'mill', name: 'the east windmill' }, actions: ['eat berries'] };
+const BUSH = { id: 'bush:1', kind: 'berry bush', state: 'berries', distance: 8, direction: 'east', near: { id: 'mill', name: 'the windmill' }, actions: ['eat berries'] };
 const POND = { name: 'the pond', kind: 'open water', description: 'A pond at the foot of the waterfall.', distance: 11, direction: 'south', nearest: { x: 4, y: 15 } };
 const withMoss = { playerId: 'p:2', name: 'Moss' };
 const line = (author, authorName, text, time) => ({ author, authorName, text, time });
@@ -67,8 +67,8 @@ const draughtsGame = (over = {}) => ({ with: withMoss, colour: 'red', yourTurn: 
 
 // What the town pays at the stand, and how many of each it buys a day (convex/aiTown/buyers.ts there).
 const BUYS = { wheat: { price: 1, limit: 20 }, flour: { price: 2, limit: 15 }, bread: { price: 5, limit: 10 } };
-/** The stand next to Ada, as look shows it in reach: `wants` replaces how many of a kind it still buys. */
-export const stand = (actions = [], wants = {}) => ({ id: 'stand:1', kind: 'stand', distance: 1, direction: 'south', nearest: { x: 4, y: 5 }, near: { id: 'copse', name: 'the copse' }, cells: [[4, 5]],
+/** The stand with Ada in front of it, as look shows it in reach: `wants` replaces how many of a kind it still buys. */
+export const stand = (actions = [], wants = {}) => ({ id: 'stand:1', kind: 'stand', distance: 1, direction: 'north', nearest: { x: 4, y: 3 }, near: { id: 'copse', name: 'the copse' }, cells: [[4, 3]],
   buys: Object.entries(BUYS).map(([kind, { price, limit }]) => ({ kind, price, wants: wants[kind] ?? limit })), actions });
 
 /** The chest next to Ada, as look shows it: what is in Ada's store is never there. */
@@ -626,7 +626,8 @@ export function farm(over = {}) {
   const inBarrel = () => ['empty', 'some water', 'half full', 'nearly full', 'full'][s.barrel >= 25 ? 4 : s.barrel >= 20 ? 3 : s.barrel >= 10 ? 2 : s.barrel ? 1 : 0];
   const ripe = () => s.plots.filter((p) => p.state === 'ripe' && near(p.x, p.y));
   const SPOTS = { windmill: [10, 4], barrel: [14, 4], oven: [14, 8], ...(s.stand ? { stand: s.stand } : {}), ...(s.chest ? { chest: s.chest } : {}), ...(s.board ? { board: s.board } : {}) };
-  const at = (kind) => !!SPOTS[kind] && near(...SPOTS[kind]);
+  // The stand is in reach only from in front, the row south of it (convex/aiTown/reach.ts there).
+  const at = (kind) => !!SPOTS[kind] && near(...SPOTS[kind]) && (kind !== 'stand' || s.at.y > SPOTS.stand[1]);
   const boughtToday = (kind) => (s.bought.day === s.day ? s.bought[kind] ?? 0 : 0);
   const wants = (kind) => Math.max(0, BUYS[kind].limit - boughtToday(kind));
   // Why a sale at the stand is refused, in the order the server checks; null when it is not.
@@ -638,7 +639,7 @@ export function farm(over = {}) {
   const thing = (id, kind, [x, y], place, own) => ({ id, kind, ...own, distance: Math.round(off(x, y) * 100) / 100, direction: way(x, y), nearest: { x, y }, near: place, cells: own.cells ?? [[x, y]] });
   const things = () => {
     const c = s.carrying?.kind;
-    const mill = { id: 'mill', name: 'the east windmill' }, bakery = { id: 'bakery', name: 'the bakery' };
+    const mill = { id: 'mill', name: 'the windmill' }, bakery = { id: 'bakery', name: 'the bakery' };
     const p = [...s.plots].sort((a, b) => off(a.x, a.y) - off(b.x, b.y))[0];
     const states = Object.fromEntries(['bare', 'growing over', 'sown', 'sprouting', 'growing', 'tall and green', 'turning gold', 'ripe'].map((w) => [w, s.plots.filter((q) => q.state === w).length]).filter(([, n]) => n));
     const both = c === 'water' && at('barrel') && at('oven');
@@ -648,7 +649,7 @@ export function farm(over = {}) {
         actions: [...(!c && s.plots.some((q) => q.state === 'bare' && near(q.x, q.y)) ? ['plant'] : []), ...(ripe().length && room('wheat') ? ['harvest'] : [])] })] : []),
       ...s.stacks.map((k) => thing(`stack:${k.x},${k.y}`, k.kind, [k.x, k.y], mill, { state: 'on the ground', count: k.count, ...(k.kind === 'bread' ? { freshness: 'fresh' } : {}),
         actions: near(k.x, k.y) ? [...(room(k.kind) ? ['grab'] : []), ...(k.kind === 'bread' ? ['eat bread'] : [])] : [] })),
-      thing('windmill:east', 'windmill', SPOTS.windmill, mill, { actions: at('windmill') && c === 'wheat' ? ['mill'] : [] }),
+      thing('windmill:west-windmill', 'windmill', SPOTS.windmill, mill, { actions: at('windmill') && c === 'wheat' ? ['mill'] : [] }),
       thing('barrel:1', 'barrel', SPOTS.barrel, bakery, { state: inBarrel(), actions: [...(at('barrel') && s.barrel && room('water') ? ['grab'] : []), ...put('barrel')] }),
       thing('oven:1', 'oven', SPOTS.oven, bakery, { state: inOven(), actions: [...put('oven'), ...(at('oven') && inOven() === 'ready to bake' && room('bread') ? ['bake'] : [])] }),
       ...(s.stand ? [thing('stand:1', 'stand', s.stand, bakery, { ...(at('stand') ? { buys: Object.entries(BUYS).map(([kind, { price }]) => ({ kind, price, wants: wants(kind) })) } : {}),
@@ -665,7 +666,7 @@ export function farm(over = {}) {
   const awake = () => view({ players: people(), places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, feelings: s.feelings, coins: s.coins, standing: m.standing(), ...m.offersSeen(), ...m.debtsSeen(),
     ...(s.carrying ? { carrying: { ...s.carrying, ...(s.carrying.kind === 'bread' ? { actions: ['eat bread'] } : {}) } } : {}),
     ...(s.doing === 'eating' ? { eating: { kind: 'bread' } } : {}), doing: s.doing ? { kind: s.doing, text: s.doing === 'eating' ? 'eating bread' : s.doing } : { kind: 'nothing', text: 'doing nothing' } } });
-  const nearest = (kind) => { const t = things().find((x) => x.kind === kind); return ` Nearest: ${kind === 'windmill' ? 'the east windmill' : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`} ${Math.round(t.distance)} cells ${t.direction}${kind === 'windmill' ? '' : `, by ${t.near.name}`}.`; };
+  const nearest = (kind) => { const t = things().find((x) => x.kind === kind); return ` Nearest: ${kind === 'windmill' ? 'the windmill' : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`} ${Math.round(t.distance)} cell${Math.round(t.distance) === 1 ? '' : 's'} ${t.direction}${kind === 'windmill' ? '' : `, by ${t.near.name}`}.`; };
   const m = market(s, { no, near, nearest, room });
   // What each kind of work leaves when it ends, and the event that tells it.
   const END = {
@@ -681,8 +682,9 @@ export function farm(over = {}) {
     moveTo: ({ target }) => {
       const t = things().find((x) => x.kind === target);
       if (!t) return no(`You can't see ${SPOTS[target] || ['stand', 'chest', 'board'].includes(target) ? (target === 'oven' ? 'an' : 'a') : 'any'} ${target} from here.`);
-      if (!near(t.nearest.x, t.nearest.y)) s.at = { x: t.nearest.x + Math.sign(s.at.x - t.nearest.x), y: t.nearest.y + Math.sign(s.at.y - t.nearest.y) };
-      return { kind: 'thing', name: `a ${target}`, thingId: t.id, destination: s.at, gap: 1, stranded: false, already: false };
+      const { x, y } = t.nearest, already = target === 'stand' ? at('stand') : near(x, y);
+      if (!already) s.at = { x: x + Math.sign(s.at.x - x), y: target === 'stand' ? y + 1 : y + Math.sign(s.at.y - y) };
+      return { kind: 'thing', name: `a ${target}`, thingId: t.id, destination: s.at, gap: 1, stranded: false, already };
     },
     harvest: () => (!ripe().length ? no("There's no ripe wheat within reach, and none in view.") : (s.doing = 'harvesting', { tiles: ripe().length, already: false })),
     mill: () => (!at('windmill') ? no(`There's no windmill within reach.${nearest('windmill')}`) : s.carrying?.kind !== 'wheat' ? no("You're not carrying any wheat.") : (s.doing = 'milling', { count: s.carrying.count, already: false })),
@@ -715,7 +717,7 @@ export function farm(over = {}) {
     },
     sell: ({ count }) => {
       if (count !== undefined && !(Number.isInteger(count) && count >= 1)) return no('Give a whole number of at least 1, or none for all of it.');
-      if (!at('stand')) return no(`There's nothing that buys within reach${s.stand ? `.${nearest('stand')}` : ', and nothing in view.'}`);
+      if (!at('stand')) return no(`There's nothing that buys within reach${s.stand ? `.${nearest('stand')}${near(...s.stand) ? ' It buys only from in front, on its south side.' : ''}` : ', and nothing in view.'}`);
       const why = cantSell(count);
       if (why) return no(why);
       const { kind } = s.carrying, offered = count ?? s.carrying.count, sold = Math.min(offered, wants(kind)), paid = sold * BUYS[kind].price, unsold = offered - sold;

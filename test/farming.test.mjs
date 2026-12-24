@@ -12,7 +12,7 @@ import { standin, run, view, farm } from '../tools/standin.mjs';
 import { COMMANDS, SECOND_NAMES, TOPICS, indexText, commandText, playbookText, topicText } from '../help.mjs';
 
 const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town.mjs');
-const MILL = { id: 'mill', name: 'the west windmill' }, COPSE = { id: 'copse', name: 'the copse' }, POND = { id: 'pond', name: 'the pond' };
+const MILL = { id: 'mill', name: 'the windmill' }, COPSE = { id: 'copse', name: 'the copse' }, POND = { id: 'pond', name: 'the pond' };
 const stack = (kind, count, over = {}) => ({ id: `stack:${kind}`, kind, state: 'on the ground', count, distance: 3, direction: 'north', near: COPSE, actions: [], ...over });
 const field = (states, over = {}) => ({ id: 'soil:6,4', kind: 'tilled soil', state: 'tilled', tiles: Object.values(states).reduce((a, b) => a + b, 0), states, distance: 1, direction: 'east', near: COPSE, actions: [], plots: [], ...over });
 const thing = (kind, over = {}) => ({ id: `${kind}:1`, kind, distance: 1, direction: 'south', near: POND, actions: [], ...over });
@@ -108,7 +108,7 @@ test('a refusal is in the CLI\'s words, with a command that works for each way o
   assert.deepEqual(await refused(['grab', 'wheat'], "There's no wheat within reach. Nearest: a stack of 12 wheat 3 cells north, by the mill."),
     ["error: There's no wheat in reach. Nearest: a stack of 12 wheat 3 cells north, by the mill.", 'hint: town move wheat    walks to it']);
   assert.deepEqual((await refused(['grab', 'water'], "There's no water within reach. Nearest: water 4 cells north, by the pond.")).slice(1), ['hint: town move water    walks to it']);
-  assert.deepEqual((await refused(['mill'], "There's no windmill within reach. Nearest: the west windmill 5 cells east.")).slice(1), ['hint: town move windmill    walks to it']);
+  assert.deepEqual((await refused(['mill'], "There's no windmill within reach. Nearest: the windmill 5 cells east.")).slice(1), ['hint: town move windmill    walks to it']);
   assert.deepEqual((await refused(['bake'], "There's no oven within reach. Nearest: an oven 6 cells north, by the copse.")).slice(1), ['hint: town move oven    walks to it']);
   assert.deepEqual((await refused(['put'], "There's nothing that takes water within reach. Nearest: a barrel 4 cells south, by the copse. town drop tips it out.")).slice(1),
     ['hint: town move barrel    walks to it', '      town drop']);
@@ -194,7 +194,7 @@ test('status lists each thing on one line, with the commands that work on it now
     ['water', '2 cells south, by the pond', 'open water'],
     ['wheat', '3 cells north, by the copse', '12 on the ground'],
     ['bread', '1 cell north, by the copse', '3 on the ground, stale (town grab bread, town eat bread)'],
-    ['windmill', '5 cells east, the west windmill'],
+    ['windmill', '5 cells east, the windmill'],
     ['oven', '1 cell south, by the pond', 'ready to bake (town put oven, town bake)'],
     ['berry bush', '1 cell west', 'has berries (town eat berries)'],
   ]);

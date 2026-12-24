@@ -115,7 +115,7 @@ test('a refusal exits 1 with error: and a hint: that is a command; needing a hum
   const s = await standin({ before: view(), calls: {
     invite: { refuse: "Rosa is talking with Rowan and can't be invited. Once they are talking you can join them: town join-in Rosa" },
     moveTo: { refuse: 'You can\'t see "the mill" from here. In view: Moss, Rosa, the pond (11 tiles south).' },
-    eat: { refuse: "There's no berry bush within reach. Nearest: a berry bush 8 cells east, by the east windmill." },
+    eat: { refuse: "There's no berry bush within reach. Nearest: a berry bush 8 cells east, by the windmill." },
     leaveConversation: { refuse: 'You have no conversation or pending invite to leave' },
     wait: { refuse: 'Moss is free now. town invite Moss' },
   } });
@@ -214,8 +214,8 @@ test('status reads and never delivers; needs and Next follow the state; old name
     'In view:',
     // One table: every row's columns line up, whatever kind of thing the row is.
     ...[['Moss', '5 cells east', 'free, standing; here since ' + new Date(1797728580000).toTimeString().slice(0, 5)], ['Rosa', '6 cells south', 'talking with Rowan, standing'],
-      ['berry bush', '8 cells east, by the east windmill', 'has berries'], ['the pond', '11 cells south', 'A pond at the foot of the waterfall.']]
-      .map(([name, where, what]) => `  ${name.padEnd(10)}   ${where.padEnd(34)}   ${what}`),
+      ['berry bush', '8 cells east, by the windmill', 'has berries'], ['the pond', '11 cells south', 'A pond at the foot of the waterfall.']]
+      .map(([name, where, what]) => `  ${name.padEnd(10)}   ${where.padEnd(29)}   ${what}`),
     '  (the map is 64 by 48 cells: x grows east, y grows south)',
     'Recent:',
     `  #4 ${new Date(1797728700000).toTimeString().slice(0, 8)}  Moss came into view, 5 cells east (free, standing).`,
@@ -301,7 +301,7 @@ test('a wake prints what the server sends in its order; the time limit is not a 
     'You: Ada, at \\(4, 4\\), doing nothing; hungry\\.',
     'In view:',
     '  Moss +5 cells east +inviting you, standing[^\\n]*',
-    '  berry bush +8 cells east, by the east windmill +has berries',
+    '  berry bush +8 cells east, by the windmill +has berries',
     'Good to know:',
     // The server wrote this for every CLI it serves; here it reads in this CLI's names.
     '  People in view can be talked with: town invite <name> asks a person in view to talk; town join <name> joins a conversation already going\\.',

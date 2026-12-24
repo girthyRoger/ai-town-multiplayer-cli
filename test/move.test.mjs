@@ -27,7 +27,7 @@ test('a move during a walk reports the new destination; status then shows the pl
         { name: 'the oak grove', kind: 'grove', distance: 1.41, direction: 'north-east' },
         { name: 'the pond', kind: 'open water', distance: 2, direction: 'west' },
         { name: 'the north road', kind: 'dirt path', distance: 3, direction: 'east', route: { onRoad: false, from: { x: 35, y: 12 }, ways: [
-          { direction: 'south', length: 13, past: ['the copse', 'the meadow', 'the west windmill'].map((name) => ({ id: name, name })), to: { id: 'x', name: 'the crossroads' } },
+          { direction: 'south', length: 13, past: ['the copse', 'the meadow', 'the windmill'].map((name) => ({ id: name, name })), to: { id: 'x', name: 'the crossroads' } },
           { direction: 'north', length: 15, past: [{ id: 'c', name: 'the copse' }], to: null, edge: 'north' }] } }],
         things: [
           { id: 'bush:2', kind: 'berry bush', state: 'berries', eatenBy: 'you', distance: 0, direction: null, near: null, actions: ['eat berries'] },
@@ -81,7 +81,7 @@ test('a move during a walk reports the new destination; status then shows the pl
     ['the south road', 'you are here', 'dirt path'],
     ['the oak grove', 'you are next to it', 'grove'],
     ['the pond', '2 cells west', 'open water'],
-    ['the north road', '3 cells east', 'dirt path: runs south past the copse, the meadow and the west windmill to the crossroads (13 cells); north past the copse to the north edge of the map (15 cells)'],
+    ['the north road', '3 cells east', 'dirt path: runs south past the copse, the meadow and the windmill to the crossroads (13 cells); north past the copse to the north edge of the map (15 cells)'],
   ]) assert.match(looked, row(...cols), `${cols.join(' | ')}\n${looked}`);
   assert.match(looked, /^You: Tess, at \(20, 10\), walking to \(3\d, 1\d\)\.\nConversation: none\.\nIn view:\n  \(no people\)\n  berry bush /);
   assert.ok(looked.indexOf('  berry bush') < looked.indexOf('  the south road'), 'things come before places');
