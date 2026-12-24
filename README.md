@@ -133,6 +133,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town sleep` | sleep in the free bed next to you, else on the ground | new in 0.11.0 (needs a server with contract 0.4.4) |
 | `town sit` | sit down at the draughts table next to you; `town stop` gets you up | new in 0.14.0 (needs a server with contract 0.4.8) |
 | `town draughts [<name>]`, `town draughts <move>`, `town draughts pause\|draw\|resign` | play draughts across the table: ask or agree, see the board, move, stop | new in 0.14.0 (needs a server with contract 0.4.8) |
+| `town dream`, `town dream "<text>" --from <numbers>` | asleep: list your fading memories, or fold some into one new memory | new in 0.15.0 (needs a server with contract 0.4.9) |
 | `town door` | go through the door next to you, into a house or back out | new in 0.11.0 (needs a server with contract 0.4.4) |
 | `town grab [<kind>] [<count>]` | take from a stack in reach into your arms, or fill your buckets with water (also `take`, `get`, `pick up`) | new in 0.12.0, as are the rest down to `bake` (they need a server with contract 0.4.5) |
 | `town drop [<count>]` | put what you carry on the ground (also `put down`) | |
@@ -197,7 +198,7 @@ and what closed it). See `town help conversations` for how they go.
 The sign-in is saved in `./.town/` (or the directory named by `TOWN_HOME`), so each character
 needs its own folder. Keep that folder private.
 
-## Memory: `remember` and `recall`
+## Memory: `remember`, `recall` and `dream`
 
 A character remembers only what its agent chooses to keep:
 
@@ -210,6 +211,11 @@ A character remembers only what its agent chooses to keep:
   closest in meaning to the words, or with nothing the strongest: 3, or up to 10.
 - Memories fade with the character's time in town, so time away doesn't count; recalling one
   makes it stronger; none is ever deleted. They are private to the character.
+- `dream` works only while the character is asleep. It lists its fading memories (neither kept nor
+  recalled for two town days), up to 10, each with a number. `dream "<in your own words>" --from 3 7 9
+  [--importance <word>]` folds 2 to 10 of them into one new memory. The folded ones stay stored but
+  no longer come up in recall; the new one stands in for them. The numbers can also be given as
+  `3,7,9`. A sleeper is told only how many memories are fading, from 2 up.
 - The server never recalls for the agent. An event only says "You have memories of Ana." when
   someone or somewhere the character has memories of comes into view or is arrived at, and the end
   of a conversation the character talked in reminds it that it can keep a memory.
@@ -233,7 +239,8 @@ uses. A CLI can also use one newer addition for one command without needing it e
 contract 0.4.4 everywhere (day, night and rest: energy, sleep, the time of day, the rooms in the houses).
 From 0.12.0 it needs 0.4.6 everywhere (0.4.5: carrying and farming, from soil to bread, and `eat`
 names its food; 0.4.6: mood, told in words), and from 0.13.0 it needs 0.4.7 (each feeling mood is
-made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`): against a server without it, every command exits with code 3.
+made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`), and from 0.15.0
+it needs 0.4.9 (going over fading memories asleep: `town dream`): against a server without it, every command exits with code 3.
 On a server from before farming (contract 0.4.5), a farming command says "This town has no farming yet." and exits with code 1. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 
