@@ -72,8 +72,8 @@ test('remember takes importance as one of five words, and refuses anything else'
   assert.match(nothing, /^error: Nothing to remember: say it in your own words\.\nusage: town remember <text>/);
   // The word as given, none when left out; the refused one never reached the server.
   assert.deepEqual(sent.map((a) => [a.text, a.importance, a.contract]), [
-    ['Ana pulled me out of the lake.', 'vital', '0.4.9'],
-    ['Ana waved.', undefined, '0.4.9'],
-    ['Ana said --never again', undefined, '0.4.9'],
+    ['Ana pulled me out of the lake.', 'vital', '0.4.11'],
+    ['Ana waved.', undefined, '0.4.11'],
+    ['Ana said --never again', undefined, '0.4.11'],
   ]);
 });

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const MOSS = { playerId: 'p:2', name: 'Moss', description: 'A quiet gardener.', position: { x: 9, y: 4 }, distance: 5, direction: 'east', status: 'free', movement: { kind: 'standing' }, actions: ['invite'], hereSince: 1797728580000 };
 const ROSA = { playerId: 'p:3', name: 'Rosa', description: 'Keeps the mill.', position: { x: 4, y: 10 }, distance: 6, direction: 'south', status: 'talking', withName: 'Rowan', movement: { kind: 'standing' }, actions: ['join-in'] };
-const BUSH = { id: 'bush:1', kind: 'berry bush', state: 'berries', distance: 8, direction: 'east', near: { id: 'mill', name: 'the east windmill' }, actions: ['eat berries'] };
+const BUSH = { id: 'bush:1', kind: 'berry bush', state: 'berries', distance: 8, direction: 'east', near: { id: 'mill', name: 'the windmill' }, actions: ['eat berries'] };
 const POND = { name: 'the pond', kind: 'open water', description: 'A pond at the foot of the waterfall.', distance: 11, direction: 'south', nearest: { x: 4, y: 15 } };
 const withMoss = { playerId: 'p:2', name: 'Moss' };
 const line = (author, authorName, text, time) => ({ author, authorName, text, time });
@@ -26,6 +26,13 @@ export const FEELINGS = {
 };
 const ATE = 'You ate a bread: it lifts your mood somewhat.';
 
+/** A player's own standing as the server sends it: their coins, and the chapter's day ({ day, days }) or null. */
+export function standing(coins, today = null) {
+  const last = !!today && today.day === today.days;
+  return { coins, chapter: today && { ...today, ...(last ? { last } : {}) },
+    text: `Coins: ${coins}.${today ? ` Day ${today.day} of ${today.days}${last ? ', the last' : ''}.` : ''}` };
+}
+
 /** What `look` returns: someone doing nothing at (4, 4), Moss, Rosa, a berry bush and the pond in view. */
 export function view(over = {}) {
   return {
@@ -36,12 +43,13 @@ export function view(over = {}) {
     conversation: null, invites: [], myInvite: null, left: [], endings: [], lastConversation: null,
     eventLog: { last: 9, delivered: 5, following: false },
     ...over,
-    me: { name: 'Ada', inWorld: true, playerId: 'p:1', position: { x: 4, y: 4 }, moving: false, doing: { kind: 'nothing', text: 'doing nothing' }, needs: { hunger: 'hungry', social: 'fine' }, ...over.me },
+    me: { name: 'Ada', inWorld: true, playerId: 'p:1', position: { x: 4, y: 4 }, moving: false, doing: { kind: 'nothing', text: 'doing nothing' }, needs: { hunger: 'hungry', social: 'fine' },
+      ...(over.me?.coins !== undefined && over.me.inWorld !== false ? { standing: standing(over.me.coins) } : {}), ...over.me },
   };
 }
 export const talking = (over = {}) => ({
   conversation: { id: 'c:1', state: 'talking', role: 'inviter', with: withMoss, messages: [line('p:1', 'Ada', 'Morning, Moss.', 10), line('p:2', 'Moss', 'Morning, Ada.', 20)], startedAt: Date.now() - 60000, ...over },
-  players: [{ ...MOSS, distance: 1, status: 'talking', withName: 'you', actions: [] }, { ...ROSA, actions: [] }], // the server offers no joining while you are in a conversation
+  players: [{ ...MOSS, distance: 1, status: 'talking', withName: 'you', actions: ['trade'] }, { ...ROSA, actions: [] }], // the server offers no joining while you are in a conversation, and a trade as outside one
   me: { doing: { kind: 'talking', text: 'talking with Moss' }, needs: {} },
 });
 const idle = { status: 'ok', cursor: 5, events: [], upTo: 5, more: false, held: 0, worldId: 'w1', inWorld: true };
@@ -56,6 +64,475 @@ const atTable = (me = {}) => ({ things: [{ ...TABLE, state: 'taken', sitters: ['
   me: { seated: true, doing: me.draughts ? { kind: 'playing', text: 'playing draughts with Moss' } : { kind: 'sitting', text: 'sitting at the draughts table' }, ...me } });
 const draughtsGame = (over = {}) => ({ with: withMoss, colour: 'red', yourTurn: true, board: `${'r'.repeat(12)}........${'b'.repeat(12)}`, moves: 0, pieces: { you: 12, them: 12 }, quiet: 0,
   legal: [{ move: '9-13', captures: 0 }, { move: '9-14', captures: 0 }], ...over });
+
+// What the town pays at the stand, and how many of each it buys a day (convex/aiTown/buyers.ts there).
+const BUYS = { wheat: { price: 1, limit: 20 }, flour: { price: 2, limit: 15 }, bread: { price: 5, limit: 10 } };
+/** The stand with Ada in front of it, as look shows it in reach: `wants` replaces how many of a kind it still buys. */
+export const stand = (actions = [], wants = {}) => ({ id: 'stand:1', kind: 'stand', distance: 1, direction: 'north', nearest: { x: 4, y: 3 }, near: { id: 'copse', name: 'the copse' }, cells: [[4, 3]],
+  buys: Object.entries(BUYS).map(([kind, { price, limit }]) => ({ kind, price, wants: wants[kind] ?? limit })), actions });
+
+/** The chest next to Ada, as look shows it: what is in Ada's store is never there. */
+export const chest = (actions = []) => ({ id: 'chest:1', kind: 'chest', distance: 1, direction: 'south', nearest: { x: 4, y: 5 }, near: { id: 'copse', name: 'the copse' }, cells: [[4, 5]], actions });
+export const board = (actions = []) => ({ ...chest(actions), id: 'board:1', kind: 'board' });
+const owesMoss = (left) => ({ number: 1, mine: true, with: { name: 'Moss' }, what: 'flour', count: 5, left, by: 20, made: 13, state: 'outstanding', text: `You owe Moss ${left} flour by day 20, in 7 days.` });
+
+// Trades in the server's words (convex/aiTown/trades.ts there). A side is a list of at most one item.
+const LIMIT = { wheat: 25, flour: 25, bread: 5, water: 2 };
+const coinsText = (n) => `${n} ${n === 1 ? 'coin' : 'coins'}`;
+const amountText = (what, count) => (what === 'coins' ? coinsText(count) : `${count} ${what}`);
+// An item is given now, or owed by a day of the chapter (`when`: 'now' or { by }). With `day`, today's, how far off is said too.
+const daysText = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+const byText = (by, day) => ` by day ${by}${day !== undefined && by >= day ? `, ${by === day ? 'today' : `${daysText(by - day)} from now`}` : ''}`;
+const sideText = (side, day) => side.map((i) => `${amountText(i.freshness ? `${i.freshness} ${i.what}` : i.what, i.count)}${i.when === 'now' ? '' : byText(i.when.by, day)}`).join(' and ') || 'nothing';
+const daysOf = (side) => side.flatMap((i) => (i.when === 'now' ? [] : [i.when.by]));
+const termsText = (o, day) => `${sideText(o.give, day)}${day !== undefined && daysOf(o.give).some((by) => by >= day) ? ',' : ''} for ${sideText(o.want, day)}`;
+const firstDay = (o) => Math.min(...daysOf([...o.give, ...o.want]));
+const givenNow = (side) => side.filter((i) => i.when === 'now');
+// Why it failed, to the one whose side it was; the other is told only that they cannot give, or take, it.
+function failureText({ who, why, item, holding }, viewer) {
+  if (who !== viewer) return `${who.name} cannot ${why === 'arms' ? 'take' : 'give'} what was agreed.`;
+  const what = amountText(item.what, item.count);
+  if (why.startsWith('lacks')) return `${why === 'lacks, had' ? 'you no longer' : "you don't"} ${item.what === 'coins' ? 'have' : 'carry'} ${what}.`;
+  if (why === 'stale') return `your ${item.what} is no longer fresh.`;
+  return holding.count >= LIMIT[holding.kind] ? `your arms are full of ${holding.kind}.`
+    : holding.kind === item.what ? `your arms have no room for ${item.count} more ${item.what}.` : `your arms hold ${holding.count} ${holding.kind}.`;
+}
+function overText(o, { how, by, failure }, viewer) {
+  const mine = o.from === viewer, other = (mine ? o.to : o.from).name, terms = termsText(o);
+  const it = mine ? `Your offer to ${other} of ${terms}` : `${other}'s offer of ${terms}`, who = by === viewer ? 'you' : other;
+  return {
+    declined: mine ? `${other} declined your offer of ${terms}.` : `You declined ${it}.`,
+    ...Object.fromEntries(['cancelled', 'replaced'].map((k) => [k, mine ? `You no longer offer ${other} ${terms}.` : `${other} no longer offers you ${terms}.`])),
+    countered: `${it} is over: ${mine ? other : 'you'} made an offer back.`,
+    lapsed: `${it} has lapsed.`,
+    apart: `${it} is over: you are no longer within reach of each other.`,
+    asleep: `${it} is over: ${who} fell asleep.`, fainted: `${it} is over: ${who} fainted.`, left: `${it} is over: ${who} left the town.`,
+    dayPassed: `${it} is over: day ${firstDay(o)} has passed.`, chapterEnded: `${it} is over: the chapter has ended.`,
+    failed: failure && `${it} came to nothing: ${failureText(failure, viewer)}`,
+  }[how];
+}
+
+// Debts in the server's words (convex/aiTown/debtWords.ts there): one is { number, owes, owed, what, count, left, by, made, state, paidOn? }.
+const stillOwed = (what, left) => `${amountText(what, left)} ${what === 'coins' && left !== 1 ? 'are' : 'is'} still owed`;
+const overdueBy = (by, day) => `, due day ${by}, ${daysText(day - by)} overdue`;
+const owedText = ({ what, left, by }, day) => `${amountText(what, left)}${day > by ? overdueBy(by, day) : ` by day ${by}, ${by === day ? 'today' : `in ${daysText(by - day)}`}`}`;
+const unpaidText = (mine, name, what, left, by) => `${mine ? `You owed ${name}` : `${name} owed you`} ${amountText(what, left)}, due day ${by}, unpaid at the chapter's end.`;
+function debtText(d, viewer, day) {
+  const mine = d.owes === viewer, name = (mine ? d.owed : d.owes).name;
+  return day === undefined ? unpaidText(mine, name, d.what, d.left, d.by) : `${mine ? `You owe ${name}` : `${name} owes you`} ${owedText(d, day)}.`;
+}
+const paidText = ({ with: name, what, count, left, by, day, through }, dated) => [
+  `You paid ${name} ${amountText(what, count)}${through ? ' through the town' : ''}${dated && day > by ? ` on day ${day}, due day ${by}` : ''}.`,
+  ...(through && what !== 'coins' ? [`It is kept for ${name} at the board.`] : []),
+  left ? `${stillOwed(what, left)}${day > by ? overdueBy(by, day) : ` by day ${by}`}.` : 'Nothing more is owed on it.'].join(' ');
+function cantPayText({ reason, coins, holding }, { number, with: name, what, left }, count) {
+  const owed = `${stillOwed(what, left)}.`;
+  return {
+    notYours: `Debt ${number} is not yours.`, owedToYou: `Debt ${number} is owed to you.`, settled: `Nothing more is owed on debt ${number}.`,
+    unpaid: `Debt ${number} is unpaid at the chapter's end. Nothing can be paid on it.`,
+    tooMany: `You can't pay ${amountText(what, count)}. ${owed}`,
+    lacks: what === 'coins' ? `You have ${coinsText(coins ?? 0)}. ${owed}` : `You carry ${holding ? `${holding.count} ${holding.kind}` : `no ${what}`}. ${owed}`,
+    stale: `Your ${what} is not fresh. ${owed}`,
+    apart: `${name} is not within reach. ${owed}`, otherAsleep: `${name} is asleep. ${owed}`, otherFainted: `${name} has fainted. ${owed}`,
+    cantTake: `${name} cannot take it now. ${owed}`,
+  }[reason];
+}
+function debtToldText(n) {
+  const amount = amountText(n.what, n.count), many = n.what === 'coins' && n.count !== 1;
+  switch (n.news) {
+    case 'paid': return n.through
+      ? `${n.with} paid you ${amount} through the town.${n.coins !== undefined ? ` You hold ${coinsText(n.coins)}.` : n.kept ? ' It is kept for you at the board.' : ''}`
+      : `${n.with} paid you ${amount} of the ${n.owed} owed${n.day > n.by ? `, due day ${n.by}` : ` by day ${n.by}`}.`;
+    case 'overdue': return `The ${amount} ${n.mine ? `you owe ${n.with}` : `${n.with} owes you`} ${many ? 'were' : 'was'} due on day ${n.by}. ${many ? 'They are' : 'It is'} overdue.`;
+    case 'unpaid': return unpaidText(n.mine, n.with, n.what, n.count, n.by);
+    case 'youPaid': return paidText(n, true);
+    case 'notPaid': return `Your payment of ${amount} to ${n.with} was not made. ${cantPayText(n.why, n, n.count)}`;
+  }
+}
+function boardDebtText({ number, owes, owed, what, count, left, by, state, paidOn }) {
+  const still = `${left < count ? `${left} of ` : ''}${amountText(what, count)}`;
+  return `${number}. ${{
+    outstanding: `${owes} owes ${owed} ${still} by day ${by}.`,
+    overdue: `${owes} owes ${owed} ${still}, due day ${by}, overdue.`,
+    paid: `${owes} paid ${owed} ${amountText(what, count)}, due day ${by}.`,
+    paidLate: `${owes} paid ${owed} ${amountText(what, count)} on day ${paidOn}, due day ${by}.`,
+    unpaid: `${owes} owed ${owed} ${still}, due day ${by}, unpaid at the chapter's end.`,
+  }[state]}`;
+}
+const itemsText = (items) => items.map((i) => `${i.count} ${i.kind}${i.freshness ? ` (${i.freshness})` : ''}`).join(', ');
+const keptText = (items) => `Kept for you: ${itemsText(items)}.`;
+const isOpen = (d) => d.state === 'outstanding' || d.state === 'overdue';
+
+/**
+ * The part of a town that epic town-3fb adds beside the stand, played by the server's rules: Ada's
+ * store in the chest, the board, the chapter, and offers between Ada and the `others` ({ name, at,
+ * carrying, coins, asleep, cli: 'older' | 'none' | 'no deals' }); and the debts of epic town-g8u, and what the town
+ * keeps for each (`kept`, a list of { kind, count, freshness }). Who has left is among `away`. `s` is the farm's state, whose `at`, `carrying` and
+ * `coins` are Ada's. What happens to Ada is told at the next `listen`.
+ */
+function market(s, { no, near, nearest, room }) {
+  const ada = { name: 'Ada', id: 'p:1', get at() { return s.at; }, get coins() { return s.coins; }, set coins(n) { s.coins = n; }, get carrying() { return s.carrying; }, set carrying(c) { s.carrying = c; }, get kept() { return s.kept; }, set kept(k) { s.kept = k; } };
+  const all = () => [ada, ...s.others];
+  const everyone = () => [...all(), ...s.away];
+  const inTown = (p) => (p === ada ? s.inWorld : s.others.includes(p));
+  s.others.forEach((p, i) => { p.id = `p:${i + 2}`; p.coins ??= 0; p.carrying ??= null; p.kept ??= []; });
+  const named = (name) => all().find((p) => p.name.toLowerCase() === name?.trim().toLowerCase());
+  const other = (p) => ({ playerId: p.id, name: p.name });
+  const queue = [];
+  const tell = (who, event) => { if (who === ada) queue.push(event); else (who.told ??= []).push(event.text); };
+  const reach = (a, b) => Math.max(Math.abs(a.at.x - b.at.x), Math.abs(a.at.y - b.at.y)) <= 1;
+  // ----- the store
+  const HOLDS = { wheat: 75, flour: 75, bread: 15 };
+  const stored = (kind) => ({ kind, count: s.store[kind] ?? 0, holds: HOLDS[kind], ...(kind === 'bread' && s.store.bread ? { freshness: s.storeStale ? 'stale' : 'fresh' } : {}) });
+  const atChest = () => !!s.chest && near(...s.chest);
+  // The same whatever is in the store, so that they do not tell it.
+  const actionsAtChest = () => (atChest() ? ['store', ...(HOLDS[s.carrying?.kind] ? ['deposit'] : []), 'withdraw'] : []);
+  const noStore = () => no(`There's no store within reach${s.chest ? `.${nearest('chest')}` : ', and none in view.'}`);
+  const notCount = (count) => count !== undefined && !(Number.isInteger(count) && count >= 1);
+  const NOT_COUNT = 'Give a whole number of at least 1, or none for all of it.';
+  const inStore = () => (atChest() ? { kind: 'chest', items: Object.keys(HOLDS).map(stored) } : noStore());
+  function deposit({ count }) {
+    if (notCount(count)) return no(NOT_COUNT);
+    if (!atChest()) return noStore();
+    if (!s.carrying) return no("You're not carrying anything.");
+    const { kind, count: has, freshness } = s.carrying;
+    if (!HOLDS[kind]) return no(`A chest takes only wheat, flour and bread, and you're carrying ${has} ${kind}.`);
+    if (count > has) return no(`You're carrying only ${has} ${kind}.`);
+    const there = s.store[kind] ?? 0, offered = count ?? has, put = Math.min(offered, HOLDS[kind] - there);
+    if (put <= 0) return no(`Your store is full of ${kind}: ${HOLDS[kind]} is as much as it holds.`);
+    // As old as the older of the two.
+    if (kind === 'bread') s.storeStale = freshness === 'stale' || (there > 0 && !!s.storeStale);
+    s.store[kind] = there + put;
+    s.carrying = put < has ? { ...s.carrying, count: has - put } : null;
+    return { kind, deposited: put, into: 'chest', store: stored(kind), holding: s.carrying, ...(put < offered ? { unstored: offered - put } : {}) };
+  }
+  function withdraw({ kind: named, count }) {
+    if (notCount(count)) return no(NOT_COUNT);
+    const kind = named.trim().toLowerCase();
+    if (!HOLDS[kind]) return no(`You can't withdraw "${named.trim()}". What can be withdrawn: wheat, flour, bread.`);
+    if (!atChest()) return noStore();
+    const holding = s.carrying, there = s.store[kind] ?? 0;
+    if (!there) return no(`There's no ${kind} in your store.`);
+    if (holding && holding.kind !== kind) return no(`You're carrying ${holding.count} ${holding.kind}, and you can carry only one kind of thing at a time.`);
+    if (!room(kind)) return no(`Your arms are full: ${holding.count} ${kind} is as much as you can carry.`);
+    if (count > there) return no(`Your store has only ${there} ${kind}.`);
+    const taken = Math.min(count ?? there, room(kind));
+    s.store[kind] = there - taken;
+    s.carrying = { kind, count: (holding?.count ?? 0) + taken, ...(kind === 'bread' ? { freshness: s.storeStale || holding?.freshness === 'stale' ? 'stale' : 'fresh' } : {}) };
+    return { kind, withdrawn: taken, from: 'chest', store: stored(kind), holding: s.carrying };
+  }
+  // ----- the chapter and the board
+  const DAYS = 168;
+  const today = () => (s.chapter && !s.chapter.ended ? { day: s.chapter.day, days: DAYS } : undefined);
+  const write = (asOf) => {
+    const rows = everyone().filter((p) => p.cli !== 'none').map((p) => ({ name: p.name, coins: p.coins })).sort((a, b) => b.coins - a.coins || a.name.localeCompare(b.name));
+    s.written = { asOf, standings: rows.map((r) => ({ place: rows.findIndex((x) => x.coins === r.coins) + 1, ...r })), debts: debtsUp() };
+  };
+  // Told to those in the town.
+  const chapterTold = (event) => { if (s.inWorld) tell(ada, { kind: 'chapter', wakes: true, ...event }); };
+  /** Ada comes into the town: she is told of the chapter running, every time, and once however often she came in unheard;
+   * the first time after it began while she was away (`missed`, set as it begins), that it did. */
+  const entering = () => {
+    // Of her debts what happened first, then the chapter's end, what was unpaid then, and the chapter running.
+    tellWaiting(ada, (n) => n.news !== 'unpaid');
+    if (s.missedEnd) chapterTold(s.missedEnd);
+    delete s.missedEnd;
+    tellWaiting(ada);
+    if (!today()) return;
+    const beganAway = !!s.chapter.missed || queue.some((e) => e.beganAway);
+    delete s.chapter.missed;
+    for (let i = queue.length; i--;) if (queue[i].kind === 'chapter' && queue[i].what !== 'ended') queue.splice(i, 1);
+    chapterTold({ what: 'running', ...today(), onEntering: true, ...(beganAway ? { beganAway } : {}),
+      text: `${beganAway ? `A chapter began while you were away. It lasts ${DAYS} days, and this is day ${s.chapter.day}.` : `A chapter is running: day ${s.chapter.day} of ${DAYS}.`} What counts is the coins you hold when it ends.` });
+  };
+  const endChapter = () => { s.chapter.ended = true;
+    if (!s.inWorld) s.missedEnd = { what: 'ended', coins: s.coins, onEntering: true, ...(s.chapter.missed ? { missed: true } : {}), text: `${s.chapter.missed ? 'A chapter began and ended while you were away. You held' : 'The chapter has ended while you were away. You held'} ${coinsText(s.coins)}${s.chapter.missed ? ' at its end' : ''}.` };
+    chapterTold({ what: 'ended', coins: s.coins, text: `The chapter has ended. You held ${coinsText(s.coins)}.` });
+    for (const d of s.debts.filter(isOpen)) becomes(d, 'unpaid');
+    for (const o of s.offers.filter((x) => daysOf([...x.give, ...x.want]).length)) over(o, { how: 'chapterEnded' });
+    write('end'); };
+  const host = {
+    startChapter() { s.chapter = { day: 1, ...(s.inWorld ? {} : { missed: true }) }; for (const p of everyone()) p.coins = 0; s.debts = []; chapterTold({ what: 'began', day: 1, days: DAYS, text: `A chapter has begun. It lasts ${DAYS} days. What counts is the coins you hold when it ends.` }); write('start'); },
+    endChapter,
+    morning() {
+      s.day += 1;
+      if (today()) {
+        s.chapter.day += 1;
+        if (s.chapter.day > DAYS) return endChapter();
+        if (s.chapter.day === DAYS) chapterTold({ what: 'lastDay', ...today(), text: `It is day ${DAYS} of ${DAYS}: the chapter ends with this day.` });
+        for (const d of s.debts) if (d.state === 'outstanding' && d.by < s.chapter.day) becomes(d, 'overdue');
+      }
+      if (!s.chapter?.ended) write('morning');
+    },
+  };
+  function read() {
+    if (!s.board || !near(...s.board)) return no(`There's nothing to read within reach${s.board ? `.${nearest('board')}` : ', and nothing in view.'}`);
+    const AS_OF = { morning: 'Coins as of this morning:', start: 'Coins as of the start of the chapter:', end: 'The chapter has ended. Coins at its end:' };
+    const day = today(), w = s.written;
+    return { kind: 'board', sections: [{ kind: 'standings', text: `${day ? `Day ${day.day} of ${day.days}. ` : ''}${w ? AS_OF[w.asOf] : 'Nothing is written up yet. The town writes up the coins when morning comes.'}`,
+      lines: (w?.standings ?? []).map((r) => `${r.place}. ${r.name}: ${coinsText(r.coins)}`), ...(w ? { asOf: w.asOf } : {}), ...day, standings: w?.standings ?? [] },
+      ...(w && s.chapter ? [{ kind: 'debts', text: { morning: 'Debts as of this morning:', start: 'Debts as of the start of the chapter:', end: "Debts at the chapter's end:" }[w.asOf],
+        lines: w.debts?.length ? w.debts.map(boardDebtText) : ['No debts this chapter.'], asOf: w.asOf, debts: w.debts ?? [] }] : []),
+      ...(s.kept.length ? [{ kind: 'kept', text: keptText(s.kept), lines: [], items: s.kept }] : []), ...s.sections] };
+  }
+  // ----- trades
+  let made = 0;
+  const has = (p, what) => (what === 'coins' ? p.coins : p.carrying?.kind === what ? p.carrying.count : 0);
+  const lacking = (side, p) => { for (const item of givenNow(side)) { if (has(p, item.what) < item.count) return { why: 'lacks', item }; if (item.freshness === 'fresh' && p.carrying.freshness === 'stale') return { why: 'stale', item }; } return null; };
+  const over = (o, end, tellTo = [o.from, o.to]) => {
+    s.offers = s.offers.filter((x) => x !== o);
+    for (const p of tellTo) tell(p, { kind: 'tradeOver', wakes: true, with: other(p === o.from ? o.to : o.from), mine: p === o.from, give: o.give, want: o.want, how: end.how, ...(end.by ? { by: end.by === p ? 'you' : 'them' } : {}), text: overText(o, end, p) });
+  };
+  const goods = (side) => givenNow(side).find((i) => i.what !== 'coins');
+  /** Whether a day the offer names is over, or its chapter is. */
+  const late = (o) => (!daysOf([...o.give, ...o.want]).length ? null : !today() ? { how: 'chapterEnded' } : firstDay(o) < today().day ? { how: 'dayPassed' } : null);
+  function plan(o) {
+    if (!reach(o.from, o.to)) return { how: 'apart' };
+    if (late(o)) return late(o);
+    const short = lacking(o.give, o.from), owing = lacking(o.want, o.to);
+    if (short) return { how: 'failed', failure: { who: o.from, ...short, why: short.why === 'lacks' ? 'lacks, had' : short.why } };
+    if (owing) return { how: 'failed', failure: { who: o.to, ...owing } };
+    for (const [who, gives, gets] of [[o.to, o.want, o.give], [o.from, o.give, o.want]]) {
+      const item = goods(gets), left = (who.carrying?.count ?? 0) - (goods(gives)?.count ?? 0);
+      if (item && left > 0 && (who.carrying.kind !== item.what || left + item.count > LIMIT[item.what])) return { how: 'failed', failure: { who, why: 'arms', item, holding: { kind: who.carrying.kind, count: left } } };
+      if (item && left <= 0 && item.count > LIMIT[item.what]) return { how: 'failed', failure: { who, why: 'arms', item, holding: { kind: item.what, count: 0 } } };
+    }
+    return null;
+  }
+  function swap(o) {
+    const [out, back] = [[o.give, o.from], [o.want, o.to]].map(([side, p]) => {
+      const item = goods(side);
+      if (!item) return null;
+      const given = { ...p.carrying, count: item.count };
+      p.carrying = p.carrying.count > item.count ? { ...p.carrying, count: p.carrying.count - item.count } : null;
+      return given;
+    });
+    for (const [p, got] of [[o.from, back], [o.to, out]]) {
+      if (got) p.carrying = { ...got, count: got.count + (p.carrying?.count ?? 0), ...(got.freshness ? { freshness: [got, p.carrying].some((c) => c?.freshness === 'stale') ? 'stale' : 'fresh' } : {}) };
+    }
+    const paid = [...givenNow(o.give).map((i) => (i.what === 'coins' ? i.count : 0)), ...givenNow(o.want).map((i) => (i.what === 'coins' ? -i.count : 0))].reduce((a, b) => a + b, 0);
+    o.from.coins -= paid; o.to.coins += paid;
+  }
+  /** When an item is given: now, or by a day, which is named (`by`) or counted from today (`in`). */
+  function dayOf({ by, in: later }) {
+    if (by === undefined && later === undefined) return { when: 'now' };
+    if (by !== undefined && later !== undefined) return { problem: 'Say one day: by a day of the chapter, or in a number of days.' };
+    if (!today()) return { problem: 'No chapter is running, so nothing can be owed.' };
+    const first = today().day, day = by ?? first + later;
+    if (Number.isInteger(day) && day >= first && day <= DAYS) return { when: { by: day } };
+    return { problem: `Day ${day} can't be named. ${first === DAYS ? `The day that can be named is ${DAYS}, today` : `The days that can be named are ${first}, today, to ${DAYS}, the last of the chapter`}.` };
+  }
+  function readSide(given = []) {
+    if (given.length > 1) return { refuse: 'Each side of an offer is one kind of thing, or nothing.' };
+    for (const i of given) {
+      const what = /^coins?$/i.test(i.what) ? 'coins' : LIMIT[i.what.toLowerCase()] && !/^water$/i.test(i.what) ? i.what.toLowerCase() : null;
+      if (!what) return { refuse: `"${i.what}" can't be traded. What can be: coins, wheat, flour, bread.` };
+      if (!Number.isInteger(i.count) || i.count < 1) return { refuse: `Say how many ${what}, as a whole number of at least 1.` };
+      const wrong = dayOf(i).problem;
+      if (wrong) return { refuse: wrong };
+    }
+    return given.map((i) => ({ what: /^coins?$/i.test(i.what) ? 'coins' : i.what.toLowerCase(), count: i.count, when: dayOf(i).when }));
+  }
+  /** Why an offer to them is refused whatever is on it; none: look has `trade` among their actions. */
+  function cantTradeWith(me, to) {
+    if (to.cli && to.cli !== 'no deals') return `${to.name} can't trade${to.cli === 'older' ? ": their town CLI is older and doesn't know how" : ''}.`;
+    if (to.asleep) return `${to.name} can't trade: ${to.name} is asleep.`;
+    if (to.fainted) return `${to.name} can't trade: ${to.name} has fainted.`;
+    return reach(me, to) ? null : `${to.name} is ${Math.round(Math.hypot(to.at.x - me.at.x, to.at.y - me.at.y))} cells east: too far away to trade.`;
+  }
+  /** town:trade, as `me` (Ada, or by name one of the others). */
+  function trade({ what, name, give, want }, me = ada) {
+    if (what === 'offer') {
+      if (!name) return no('Say who to trade with.');
+      const to = named(name);
+      if (!to || to === me) return no(to ? "That's you." : `You can't see ${name} from here. ${s.others.length ? `In view: ${s.others.map((p) => p.name).join(', ')}` : 'Nobody is in view'}.`);
+      const sides = [readSide(give), readSide(want)];
+      for (const side of sides) if (side.refuse) return side;
+      if (!sides[0].length && !sides[1].length) return no('There is nothing on either side of that offer.');
+      const refused = cantTradeWith(me, to);
+      if (refused) return no(refused);
+      if (daysOf(sides.flat()).length && to.cli) return no(`${to.name} can't be offered anything owed by a day: their town CLI is older and doesn't know how.`);
+      const short = lacking(sides[0], me);
+      if (short) return no(short.item.what === 'coins' ? `You have only ${coinsText(me.coins)}.` : me.carrying?.kind === short.item.what ? `You're carrying only ${me.carrying.count} ${me.carrying.kind}.` : `You're not carrying any ${short.item.what}.`);
+      const o = { id: `${me.id}/${++made}`, from: me, to, give: sides[0].map((i) => ({ ...i, ...(i.when === 'now' && me.carrying?.kind === i.what && me.carrying.freshness ? { freshness: me.carrying.freshness } : {}) })), want: sides[1] };
+      const gone = s.offers.filter((x) => x.from === me || (x.from === to && x.to === me));
+      let inPlaceOf = null;
+      for (const old of gone) {
+        const countered = old.from === to, told = countered || old.to === to;
+        if (told && (countered || !inPlaceOf)) inPlaceOf = { mine: countered, give: old.give, want: old.want };
+        over(old, { how: countered ? 'countered' : 'replaced' }, told ? [] : [old.to]);
+      }
+      s.offers.push(o);
+      tell(to, { kind: 'tradeOffer', wakes: true, offer: o.id, with: other(me), give: o.give, want: o.want, ...(inPlaceOf ? { inPlaceOf } : {}),
+        text: `${me.name} offers you ${termsText(o, today()?.day)}${inPlaceOf ? `, in place of ${inPlaceOf.mine ? 'your offer of ' : ''}${termsText(inPlaceOf)}` : ''}.` });
+      return { did: 'offered', offer: o.id, with: to.name, give: o.give, want: o.want, secondsLeft: 60, ...(gone.length ? { replaced: gone.map((x) => ({ mine: x.from === me, with: (x.from === me ? x.to : x.from).name, give: x.give, want: x.want })) } : {}),
+        text: [`You offer ${to.name} ${termsText(o, today()?.day)}.`, ...gone.map((x) => (x.from === me ? `You no longer offer ${x.to.name} ${termsText(x)}.` : `${x.from.name}'s offer of ${termsText(x)} is over.`))].join(' ') };
+    }
+    const toMe = s.offers.filter((o) => o.to === me), mine = s.offers.find((o) => o.from === me);
+    if (what === 'cancel' && !mine) return no('You have no offer out.');
+    const found = what === 'cancel' ? [mine] : name ? toMe.filter((o) => o.from === named(name)) : toMe;
+    if (found.length > 1) return no(`More than one offer waits for your answer. Say whose: ${found.map((o) => `town trade ${what} ${o.from.name}`).join(', ')}.`);
+    if (!found.length) return no(name && toMe.length ? `No offer from ${name} waits for your answer.` : 'No offer waits for your answer.');
+    const [o] = found, them = o.from === me ? o.to : o.from, { give: g, want: w } = o;
+    if (what !== 'accept') {
+      const how = what === 'cancel' ? 'cancelled' : 'declined';
+      over(o, { how }, [them]);
+      return { did: how, with: them.name, give: g, want: w, text: overText(o, { how }, me) };
+    }
+    const end = plan(o);
+    if (end) { over(o, end, [them]); return { did: 'over', how: end.how, with: them.name, give: g, want: w, text: overText(o, end, me) }; }
+    swap(o);
+    s.offers = s.offers.filter((x) => x !== o);
+    // What is owed is written down: what who made the offer owes, then what the other does.
+    const written = [[o.from, o.to, g], [o.to, o.from, w]].flatMap(([owes, owed, side]) => side.filter((i) => i.when !== 'now').map((i) => ({ owes, owed, what: i.what, count: i.count, left: i.count, by: i.when.by, made: today().day, state: 'outstanding' })))
+      .map((d) => { const debt = { number: s.debts.length + 1, ...d }; s.debts.push(debt); return debt; });
+    const debtsOf = (p) => (written.length ? { debts: written.map((d) => ({ number: d.number, mine: d.owes === p, what: d.what, count: d.count, by: d.by })) } : {});
+    const done = (p, gave, got) => {
+      const name = (p === me ? them : me).name, [given, gotten] = [givenNow(gave), givenNow(got)];
+      if (!written.length) return `You gave ${name} ${sideText(gave)} and got ${sideText(got)}. You hold ${coinsText(p.coins)}.`;
+      return [...(given.length ? [`You gave ${name} ${sideText(given)}.`] : []), ...(gotten.length ? [`You got ${sideText(gotten)} from ${name}.`] : []),
+        ...(daysOf(got).length ? [`${name} owes you ${sideText(got)}.`] : []), ...(daysOf(gave).length ? [`You owe ${name} ${sideText(gave)}.`] : [])].join(' ');
+    };
+    tell(them, { kind: 'tradeDone', wakes: true, with: other(me), gave: g, got: w, coins: them.coins, ...debtsOf(them), text: done(them, g, w) });
+    return { did: 'traded', with: them.name, gave: w, got: g, ...debtsOf(me), coins: me.coins, holding: me.carrying, text: done(me, w, g) };
+  }
+  const offersSeen = () => {
+    const toMe = s.offers.filter((o) => o.to === ada), mine = s.offers.find((o) => o.from === ada);
+    const seen = (o, p) => ({ id: o.id, give: o.give, want: o.want, secondsLeft: 60, with: other(p) });
+    return { ...(toMe.length ? { offers: toMe.map((o) => ({ ...seen(o, o.from), text: `${o.from.name} offers you ${termsText(o, today()?.day)}.`, actions: ['accept', 'decline'].map((a) => `trade ${a}${toMe.length > 1 ? ` ${o.from.name}` : ''}`) })) } : {}),
+      ...(mine ? { myOffer: { ...seen(mine, mine.to), text: `You offer ${mine.to.name} ${termsText(mine, today()?.day)}.`, actions: ['trade cancel'] } } : {}) };
+  };
+  // ----- debts, and what the town keeps (convex/aiTown/debts.ts and kept.ts there)
+  const atBoard = (p) => !!s.board && Math.max(Math.abs(s.board[0] - p.at.x), Math.abs(s.board[1] - p.at.y)) <= 1;
+  /** Someone is told of a debt of theirs: now if they are in the town, else as they next come in. */
+  function tellOfDebt(p, news) {
+    if (!inTown(p)) return void (p.news ??= []).push(news);
+    const n = { ...news };
+    if (n.news === 'paid' && n.through) {
+      if (n.what === 'coins') n.coins = p.coins;
+      else if (p.kept.some((i) => i.kind === n.what)) { n.kept = true; p.keptTold = true; }
+    }
+    tell(p, { kind: 'debt', wakes: true, ...n, with: { name: n.with }, text: debtToldText(n) });
+  }
+  const tellWaiting = (p, which = () => true) => { const all = p.news ?? []; p.news = all.filter((n) => !which(n)); for (const n of all.filter(which)) tellOfDebt(p, n); };
+  /** One still to be told that it is overdue is told of it as it is by then, or not at all. */
+  function reviseOverdue(d) {
+    for (const p of [d.owes, d.owed]) {
+      const waits = p.news?.find((n) => n.news === 'overdue' && n.number === d.number);
+      if (waits) p.news = [...p.news.filter((n) => n !== waits), ...(d.state === 'overdue' ? [{ ...waits, count: d.left }] : [])];
+    }
+  }
+  function becomes(d, state) {
+    d.state = state;
+    reviseOverdue(d);
+    if (state !== 'overdue' && state !== 'unpaid') return;
+    for (const p of [d.owes, d.owed]) tellOfDebt(p, { news: state, number: d.number, with: (p === d.owes ? d.owed : d.owes).name, mine: p === d.owes, what: d.what, count: d.left, by: d.by });
+  }
+  const closed = (d) => (d.state === 'paid' || d.state === 'paidLate' ? 1 : 0);
+  const debtsUp = () => [...s.debts].sort((a, b) => closed(a) - closed(b) || (closed(a) ? b.paidOn - a.paidOn || b.number - a.number : a.by - b.by || a.number - b.number))
+    .map(({ number, owes, owed, what, count, left, by, state, paidOn }) => ({ number, owes: owes.name, owed: owed.name, what, count, left, by, state, ...(paidOn === undefined ? {} : { paidOn }) }));
+  const owing = (p, to) => s.debts.filter((d) => isOpen(d) && d.owes === p && (!to || d.owed === to)).map((d) => d.number);
+  const canPay = (p) => (!p.asleep && !p.fainted && reach(ada, p) ? owing(ada, p) : []);
+  const oldest = (a, b) => (a || b ? { freshness: [a, b].includes('stale') ? 'stale' : 'fresh' } : {});
+  /** town:pay, as `me` (Ada, or by name one of the others). */
+  function pay({ debt: number, name, count }, me = ada) {
+    if (notCount(count)) return no(NOT_COUNT);
+    if (number === undefined) {
+      const given = name?.trim();
+      if (!given) return no('Say which debt to pay.');
+      const mine = s.debts.filter((d) => d.owes === me && d.owed.name.toLowerCase() === given.toLowerCase()), open = mine.filter(isOpen), unpaid = mine.find((d) => d.state === 'unpaid');
+      if (!open.length && !unpaid) return no(`You owe ${given} nothing.`);
+      if (open.length > 1) return no(`You owe ${open[0].owed.name} more than one debt: ${open.map((d) => `${d.number}. ${owedText(d, today().day)}`).join('; ')}.`);
+      number = (open[0] ?? unpaid).number;
+    }
+    const d = s.debts.find((x) => x.number === number);
+    if (!d) return no(`There is no debt ${number}.`);
+    const { what, owed: to } = d, pays = count ?? d.left, has = me.carrying;
+    const cant = (reason, more) => no(cantPayText({ reason, ...more }, { number, with: to.name, what, left: d.left }, pays));
+    if (d.owes !== me) return cant(to === me ? 'owedToYou' : 'notYours');
+    if (d.state === 'unpaid') return cant('unpaid');
+    if (!isOpen(d)) return cant('settled');
+    if (pays > d.left) return cant('tooMany');
+    if (what === 'coins' ? me.coins < pays : has?.kind !== what || has.count < pays) return cant('lacks', { coins: me.coins, holding: has });
+    if (what !== 'coins' && has.freshness === 'stale') return cant('stale');
+    const why = !inTown(to) || !reach(me, to) ? 'apart' : to.asleep ? 'otherAsleep' : to.fainted ? 'otherFainted'
+      : what === 'coins' || ((!to.carrying || to.carrying.kind === what) && (to.carrying?.count ?? 0) + pays <= LIMIT[what]) ? null : 'cantTake';
+    if (why && !atBoard(me)) return cant(why);
+    if (what === 'coins') { me.coins -= pays; to.coins += pays; } else {
+      const there = why ? to.kept.find((i) => i.kind === what) : to.carrying;
+      const now = { kind: what, count: (there?.count ?? 0) + pays, ...oldest(has.freshness, there?.freshness) };
+      if (why) to.kept = [...to.kept.filter((i) => i !== there), now]; else to.carrying = now;
+      me.carrying = has.count > pays ? { ...has, count: has.count - pays } : null;
+    }
+    const { day } = today(), owed = d.left, through = why ? { through: true } : {};
+    d.left -= pays;
+    if (!d.left) d.paidOn = day;
+    tellOfDebt(to, { news: 'paid', number, with: me.name, what, count: pays, owed, by: d.by, day, ...through });
+    if (d.left) reviseOverdue(d); else becomes(d, d.state === 'overdue' ? 'paidLate' : 'paid');
+    return { did: 'paid', debt: number, to: to.name, what, count: pays, left: d.left, by: d.by, state: d.state, ...through, coins: me.coins, holding: me.carrying,
+      text: paidText({ with: to.name, what, count: pays, left: d.left, by: d.by, day, ...through }) };
+  }
+  function collect({ kind: named, count }) {
+    if (notCount(count)) return no(NOT_COUNT);
+    const kind = named?.trim().toLowerCase();
+    if (named !== undefined && !HOLDS[kind]) return no(`You can't collect "${named.trim()}". What can be collected: wheat, flour, bread.`);
+    if (!atBoard(ada)) return no(`There's no board within reach${s.board ? `.${nearest('board')}` : ', and none in view.'}`);
+    if (!s.kept.length) return no('Nothing is kept for you.');
+    if (!kind && s.kept.length > 1) return no(`More than one kind of thing is kept for you: ${itemsText(s.kept)}.`);
+    const there = kind ? s.kept.find((i) => i.kind === kind) : s.kept[0], holding = s.carrying;
+    if (!there) return no(`No ${kind} is kept for you.`);
+    if (holding && holding.kind !== there.kind) return no(`You're carrying ${holding.count} ${holding.kind}, and you can carry only one kind of thing at a time.`);
+    if (!room(there.kind)) return no(`Your arms are full: ${holding.count} ${holding.kind} is as much as you can carry.`);
+    if (count > there.count) return no(`Only ${there.count} ${there.kind} is kept for you.`);
+    const taken = Math.min(count ?? there.count, room(there.kind)), left = there.count - taken;
+    s.kept = s.kept.flatMap((i) => (i !== there ? [i] : left ? [{ ...i, count: left }] : []));
+    if (!s.kept.length) ada.keptTold = false;
+    s.carrying = { kind: there.kind, count: (holding?.count ?? 0) + taken, ...oldest(there.freshness, holding?.freshness) };
+    return { did: 'collected', kind: there.kind, count: taken, left, holding: s.carrying, text: `You collected ${taken} ${there.kind}.${s.kept.length ? ` ${keptText(s.kept)}` : ''}` };
+  }
+  /** Ada's debts and what is kept for her, as look has them on `me`. */
+  const debtsSeen = () => {
+    const day = today()?.day, mine = s.debts.filter((d) => (isOpen(d) || d.state === 'unpaid') && [d.owes, d.owed].includes(ada)).sort((a, b) => a.by - b.by || a.number - b.number);
+    return { ...(mine.length ? { debts: mine.map((d) => ({ number: d.number, mine: d.owes === ada, with: { name: (d.owes === ada ? d.owed : d.owes).name }, what: d.what, count: d.count, left: d.left, by: d.by, made: d.made, state: d.state, text: debtText(d, ada, day) })) } : {}),
+      ...(!s.kept.length ? {} : atBoard(ada) ? { kept: { text: keptText(s.kept), items: s.kept } } : ada.keptTold ? { kept: { text: 'Something is kept for you at the board.' } } : {}) };
+  };
+  const actionsAtBoard = () => (atBoard(ada) ? ['read', ...(owing(ada).length ? ['pay'] : []), ...(s.kept.length ? ['collect'] : [])] : []);
+  /** What a step of the engine ends: offers between two no longer in reach, or whose day is over; what spoiled, told at the chest and at the board. */
+  function step() {
+    for (const o of [...s.offers]) { const end = !reach(o.from, o.to) ? { how: 'apart' } : late(o); if (end) over(o, end); }
+    if (atChest()) for (const { kind, count } of s.spoiled.splice(0)) tell(ada, { kind: 'storeSpoiled', wakes: true, store: 'chest', what: kind, count, text: `${count} ${kind} in your store has spoiled.` });
+    if (atBoard(ada)) for (const { kind, count } of s.keptSpoiled.splice(0)) tell(ada, { kind: 'keptSpoiled', wakes: true, what: kind, count, text: `${count} ${kind} kept for you has spoiled.` });
+  }
+  const ending = (name, how) => { const p = named(name); for (const o of s.offers.filter((x) => x.from === p || x.to === p)) over(o, { how, by: p }); return p; };
+  return {
+    actionsAtChest, inStore, deposit, withdraw, read, trade, canTrade: (p) => !cantTradeWith(ada, p), offersSeen, entering, pay, collect, canPay, debtsSeen, actionsAtBoard,
+    standing: () => standing(s.coins, today()),
+    pending: () => { step(); return queue.splice(0); },
+    /** What the others, the host and the time do. */
+    town: {
+      ...host,
+      trade: (who, args) => trade(args, named(who)),
+      pay: (who, args) => pay(args, named(who)),
+      /** Ada is told what the engine found as it came to a payment: `youPaid`, or `notPaid` with `why`. */
+      payment: (news) => tellOfDebt(ada, news),
+      /** Ada is told that a command answered as done was refused after all, as the engine came to it: `into`, of put only. */
+      notDone: ({ command, what, count, into, reason, why }) => tell(ada, { kind: 'notDone', wakes: true, command, what, count, ...(into ? { into } : {}), reason,
+        text: `You did not ${command} ${count} ${what}${into ? ` into the ${into}` : ''} after all. Why, at the time: ${why}` }),
+      sleep: (name) => { ending(name, 'asleep').asleep = true; }, faint: (name) => { ending(name, 'fainted').fainted = true; },
+      leave: (name) => { const p = ending(name, 'left'); s.others = s.others.filter((x) => x !== p); s.away.push(p); },
+      comeIn: (name) => { const p = s.away.find((x) => x.name === name); s.away = s.away.filter((x) => x !== p); s.others.push(p); tellWaiting(p); },
+      lapse: () => { for (const o of [...s.offers]) over(o, { how: 'lapsed' }); },
+      spoil: () => { if (s.store.bread) s.spoiled.push({ kind: 'bread', count: s.store.bread }); s.store.bread = 0; },
+      /** The bread the town keeps for Ada grows stale, then spoils. */
+      ageKept: () => { s.kept = s.kept.flatMap((i) => (i.kind !== 'bread' ? [i] : i.freshness === 'fresh' ? [{ ...i, freshness: 'stale' }] : (s.keptSpoiled.push({ kind: 'bread', count: i.count }), []))); if (!s.kept.length) ada.keptTold = false; },
+    },
+  };
+}
+// Told once, when one first comes into view, in a wake's effects.
+const EFFECTS = {
+  chest: 'A chest: you have a store of your own in it, for up to 75 wheat, 75 flour and 15 bread. Next to one, town store lists what is in yours, town deposit puts in what you carry, and town withdraw <kind> takes it out.',
+  board: 'A board: the town writes up here how many coins each character has. Next to one, town read reads it.',
+};
 
 export const SCENES = {
   status: { argv: ['status'], old: ['look'], before: view({ lastConversation: { id: 'c:0', with: withMoss, members: [withMoss], reached: 'talking', role: 'inviter', reason: 'left', by: 'them', byName: 'Moss', numMessages: 4 } }) },
@@ -99,40 +576,75 @@ export const SCENES = {
   'draughts, asking': { argv: ['draughts', 'Moss'], before: view({ things: [TABLE] }), after: view(atTable({ draughtsAsk: { by: 'you', to: 'Moss' } })), calls: { draughts: { did: 'asked', with: 'Moss' }, listen: idle } },
   'draughts, moving': { argv: ['draughts', '9', '14'], before: view(atTable({ draughts: draughtsGame() })), after: view(atTable({ draughts: draughtsGame({ moves: 1, yourTurn: false, legal: undefined }) })),
     calls: { draughts: { did: 'moved', with: 'Moss', move: '9-14', captures: 0, moves: 1 }, listen: idle } },
+  sell: { argv: ['sell', '2'], before: view({ things: [stand(['sell'])], me: { coins: 0, carrying: { kind: 'bread', count: 3, freshness: 'fresh' } } }),
+    after: view({ things: [stand(['sell'], { bread: 8 })], me: { coins: 10, carrying: { kind: 'bread', count: 1, freshness: 'fresh' } } }),
+    calls: { sell: { kind: 'bread', sold: 2, to: 'stand', paid: 10, coins: 10, holding: { kind: 'bread', count: 1, freshness: 'fresh' } } } },
+  store: { argv: ['store'], before: view({ things: [chest(['store', 'withdraw'])] }),
+    calls: { store: { kind: 'chest', items: [{ kind: 'wheat', count: 40, holds: 75 }, { kind: 'flour', count: 0, holds: 75 }, { kind: 'bread', count: 3, holds: 15, freshness: 'fresh' }] } } },
+  deposit: { argv: ['deposit', '5'], before: view({ things: [chest(['store', 'deposit', 'withdraw'])], me: { coins: 0, carrying: { kind: 'wheat', count: 12 } } }),
+    after: view({ things: [chest(['store', 'deposit', 'withdraw'])], me: { coins: 0, carrying: { kind: 'wheat', count: 7 } } }),
+    calls: { deposit: { kind: 'wheat', deposited: 5, into: 'chest', store: { kind: 'wheat', count: 5, holds: 75 }, holding: { kind: 'wheat', count: 7 } } } },
+  withdraw: { argv: ['withdraw', 'wheat', '5'], before: view({ things: [chest(['store', 'withdraw'])], me: { coins: 0 } }),
+    after: view({ things: [chest(['store', 'deposit', 'withdraw'])], me: { coins: 0, carrying: { kind: 'wheat', count: 5 } } }),
+    calls: { withdraw: { kind: 'wheat', withdrawn: 5, from: 'chest', store: { kind: 'wheat', count: 35, holds: 75 }, holding: { kind: 'wheat', count: 5 } } } },
+  read: { argv: ['read'], before: view({ things: [board(['read'])] }),
+    calls: { read: { kind: 'board', sections: [{ kind: 'standings', text: 'Coins as of this morning:', lines: ['1. Moss: 12 coins', '2. Ada: 1 coin'], asOf: 'morning', standings: [{ place: 1, name: 'Moss', coins: 12 }, { place: 2, name: 'Ada', coins: 1 }] }] } } },
+  trade: { argv: ['trade', 'Moss', '2', 'bread', 'for', 'nothing'], before: view({ me: { carrying: { kind: 'bread', count: 3, freshness: 'fresh' } } }),
+    after: view({ me: { carrying: { kind: 'bread', count: 3, freshness: 'fresh' }, myOffer: { id: 'p:1/1', give: [{ what: 'bread', count: 2, when: 'now', freshness: 'fresh' }], want: [], secondsLeft: 60, with: withMoss, text: 'You offer Moss 2 fresh bread for nothing.', actions: ['trade cancel'] } } }),
+    calls: { trade: { did: 'offered', offer: 'p:1/1', with: 'Moss', give: [{ what: 'bread', count: 2, when: 'now', freshness: 'fresh' }], want: [], secondsLeft: 60, text: 'You offer Moss 2 fresh bread for nothing.' }, listen: idle } },
+  pay: { argv: ['pay', '1', '2'], before: view({ players: [{ ...MOSS, actions: ['invite', 'pay'], debts: [1] }], me: { carrying: { kind: 'flour', count: 5 }, debts: [owesMoss(5)] } }),
+    after: view({ players: [{ ...MOSS, actions: ['invite', 'pay'], debts: [1] }], me: { carrying: { kind: 'flour', count: 3 }, debts: [owesMoss(3)] } }),
+    calls: { pay: { did: 'paid', debt: 1, to: 'Moss', what: 'flour', count: 2, left: 3, by: 20, state: 'outstanding', coins: 0, holding: { kind: 'flour', count: 3 }, text: 'You paid Moss 2 flour. 3 flour is still owed by day 20.' }, listen: idle } },
+  collect: { argv: ['collect', 'flour'], before: view({ things: [board(['read', 'collect'])], me: { kept: { text: 'Kept for you: 5 flour, 2 bread (fresh).', items: [{ kind: 'flour', count: 5 }, { kind: 'bread', count: 2, freshness: 'fresh' }] } } }),
+    after: view({ things: [board(['read', 'collect'])], me: { carrying: { kind: 'flour', count: 5 }, kept: { text: 'Kept for you: 2 bread (fresh).', items: [{ kind: 'bread', count: 2, freshness: 'fresh' }] } } }),
+    calls: { collect: { did: 'collected', kind: 'flour', count: 5, left: 0, holding: { kind: 'flour', count: 5 }, text: 'You collected 5 flour. Kept for you: 2 bread (fresh).' }, listen: idle } },
   'draughts, on your turn': { argv: ['draughts'], before: view({ ...atTable({ draughts: draughtsGame() }), invites: [{ id: 'c:2', with: withMoss, at: 1 }] }) },
 };
 
 /**
  * A small farm to play through, from ripe wheat to eating a bread (epic town-ryd): a scene that
  * keeps what its commands change. Ada stands at (4, 4) beside a field, with a windmill, a barrel and
- * an oven in view. It answers and refuses in the server's words (convex/town.ts there), walks at
- * once, and ends work at the next `listen`. `over` replaces any of what it starts with.
+ * an oven in view, and the stand further on (`stand: null`: none). What the stand has bought is of one
+ * `day`, as on the server, so the next day it buys afresh. With `chest` or `board` ([x, y]) there is one, with
+ * `others` ([{ name, at }]) there are people to trade with; `town` in what it returns is what they, the host and
+ * the time do (see market), and `debts` and `kept` are those of epic town-g8u. It answers and refuses in the server's words (convex/town.ts there), walks at
+ * once, and ends work at the next `listen`. `inWorld: false` starts Ada outside the town, and `talking` puts her
+ * in a conversation with Moss: then a wake has no `standing`, and look still does. `over` replaces any of what it starts with.
  */
 export function farm(over = {}) {
   const s = {
-    at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', mood: 'neutral', feelings: [], barrel: 5, oven: { flour: 0, water: 0 }, stacks: [],
-    plots: [[3, 3, 'ripe'], [4, 3, 'ripe'], [5, 3, 'ripe'], [6, 3, 'growing']].map(([x, y, state]) => ({ x, y, state, crop: 'wheat' })), ...over,
+    at: { x: 4, y: 4 }, carrying: null, doing: null, hunger: 'hungry', mood: 'neutral', feelings: [], barrel: 5, oven: { flour: 0, water: 0 }, stacks: [], coins: 0, stand: [18, 8], day: 1, bought: { day: 1 },
+    chest: null, store: {}, spoiled: [], board: null, written: null, sections: [], chapter: null, others: [], offers: [], away: [], debts: [], kept: [], keptSpoiled: [], log: [], explained: [], inWorld: true, talking: false,
+    plots: [[3, 3, 'ripe'], [4, 3, 'ripe'], [5, 3, 'ripe'], [6, 3, 'turning gold']].map(([x, y, state]) => ({ x, y, state, crop: 'wheat' })), ...over,
   };
   let seq = 5;
   const no = (refuse) => ({ refuse });
   const off = (x, y) => Math.hypot(x - s.at.x, y - s.at.y);
   const near = (x, y) => Math.abs(x - s.at.x) <= 1 && Math.abs(y - s.at.y) <= 1;
   const way = (x, y) => [['north', '', 'south'][Math.sign(y - s.at.y) + 1], ['west', '', 'east'][Math.sign(x - s.at.x) + 1]].filter(Boolean).join('-') || null;
-  const LIMIT = { wheat: 25, flour: 25, bread: 5, water: 2 };
   const room = (kind) => (s.carrying && s.carrying.kind !== kind ? 0 : LIMIT[kind] - (s.carrying?.count ?? 0));
   const take = (kind, n) => { s.carrying = { kind, count: (s.carrying?.count ?? 0) + n, ...(kind === 'bread' ? { freshness: 'fresh' } : {}) }; };
   const give = (n) => { s.carrying = n < s.carrying.count ? { ...s.carrying, count: s.carrying.count - n } : null; };
   const inOven = () => (s.doing === 'baking' ? 'baking' : s.oven.flour && s.oven.water ? 'ready to bake' : s.oven.flour ? 'has flour, no water' : s.oven.water ? 'has water, no flour' : 'empty');
   const inBarrel = () => ['empty', 'some water', 'half full', 'nearly full', 'full'][s.barrel >= 25 ? 4 : s.barrel >= 20 ? 3 : s.barrel >= 10 ? 2 : s.barrel ? 1 : 0];
   const ripe = () => s.plots.filter((p) => p.state === 'ripe' && near(p.x, p.y));
-  const SPOTS = { windmill: [10, 4], barrel: [14, 4], oven: [14, 8] };
-  const at = (kind) => near(...SPOTS[kind]);
+  const SPOTS = { windmill: [10, 4], barrel: [14, 4], oven: [14, 8], ...(s.stand ? { stand: s.stand } : {}), ...(s.chest ? { chest: s.chest } : {}), ...(s.board ? { board: s.board } : {}) };
+  // The stand is in reach only from in front, the row south of it (convex/aiTown/reach.ts there).
+  const at = (kind) => !!SPOTS[kind] && near(...SPOTS[kind]) && (kind !== 'stand' || s.at.y > SPOTS.stand[1]);
+  const boughtToday = (kind) => (s.bought.day === s.day ? s.bought[kind] ?? 0 : 0);
+  const wants = (kind) => Math.max(0, BUYS[kind].limit - boughtToday(kind));
+  // Why a sale at the stand is refused, in the order the server checks; null when it is not.
+  const cantSell = (count) => (!s.carrying ? "You're not carrying anything."
+    : !BUYS[s.carrying.kind] ? `The town does not buy ${s.carrying.kind}.`
+    : s.carrying.freshness === 'stale' ? `The town does not buy stale ${s.carrying.kind}.`
+    : count > s.carrying.count ? `You're carrying only ${s.carrying.count} ${s.carrying.kind}.`
+    : !wants(s.carrying.kind) ? `The town has bought all the ${s.carrying.kind} it wants today.` : null);
   const thing = (id, kind, [x, y], place, own) => ({ id, kind, ...own, distance: Math.round(off(x, y) * 100) / 100, direction: way(x, y), nearest: { x, y }, near: place, cells: own.cells ?? [[x, y]] });
   const things = () => {
     const c = s.carrying?.kind;
-    const mill = { id: 'mill', name: 'the east windmill' }, bakery = { id: 'bakery', name: 'the bakery' };
+    const mill = { id: 'mill', name: 'the windmill' }, bakery = { id: 'bakery', name: 'the bakery' };
     const p = [...s.plots].sort((a, b) => off(a.x, a.y) - off(b.x, b.y))[0];
-    const states = Object.fromEntries(['bare', 'growing over', 'sown', 'growing', 'ripe'].map((w) => [w, s.plots.filter((q) => q.state === w).length]).filter(([, n]) => n));
+    const states = Object.fromEntries(['bare', 'growing over', 'sown', 'sprouting', 'growing', 'tall and green', 'turning gold', 'ripe'].map((w) => [w, s.plots.filter((q) => q.state === w).length]).filter(([, n]) => n));
     const both = c === 'water' && at('barrel') && at('oven');
     const put = (kind) => (at(kind) && (c === 'water' || (c === 'flour' && kind === 'oven')) ? [both ? `put ${kind}` : 'put'] : []);
     return [
@@ -140,15 +652,25 @@ export function farm(over = {}) {
         actions: [...(!c && s.plots.some((q) => q.state === 'bare' && near(q.x, q.y)) ? ['plant'] : []), ...(ripe().length && room('wheat') ? ['harvest'] : [])] })] : []),
       ...s.stacks.map((k) => thing(`stack:${k.x},${k.y}`, k.kind, [k.x, k.y], mill, { state: 'on the ground', count: k.count, ...(k.kind === 'bread' ? { freshness: 'fresh' } : {}),
         actions: near(k.x, k.y) ? [...(room(k.kind) ? ['grab'] : []), ...(k.kind === 'bread' ? ['eat bread'] : [])] : [] })),
-      thing('windmill:east', 'windmill', SPOTS.windmill, mill, { actions: at('windmill') && c === 'wheat' ? ['mill'] : [] }),
+      thing('windmill:west-windmill', 'windmill', SPOTS.windmill, mill, { actions: at('windmill') && c === 'wheat' ? ['mill'] : [] }),
       thing('barrel:1', 'barrel', SPOTS.barrel, bakery, { state: inBarrel(), actions: [...(at('barrel') && s.barrel && room('water') ? ['grab'] : []), ...put('barrel')] }),
       thing('oven:1', 'oven', SPOTS.oven, bakery, { state: inOven(), actions: [...put('oven'), ...(at('oven') && inOven() === 'ready to bake' && room('bread') ? ['bake'] : [])] }),
+      ...(s.stand ? [thing('stand:1', 'stand', s.stand, bakery, { ...(at('stand') ? { buys: Object.entries(BUYS).map(([kind, { price }]) => ({ kind, price, wants: wants(kind) })) } : {}),
+        actions: at('stand') && !cantSell() ? ['sell'] : [] })] : []),
+      ...(s.chest ? [thing('chest:1', 'chest', s.chest, bakery, { actions: m.actionsAtChest() })] : []),
+      ...(s.board ? [thing('board:1', 'board', s.board, bakery, { actions: m.actionsAtBoard() })] : []),
     ].sort((a, b) => a.distance - b.distance);
   };
-  const seen = () => view({ players: [], places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, feelings: s.feelings,
+  const people = () => s.others.map((p) => ({ playerId: p.id, name: p.name, description: '', position: p.at, distance: Math.round(off(p.at.x, p.at.y) * 100) / 100, direction: way(p.at.x, p.at.y), status: 'free', movement: { kind: 'standing' },
+    ...(p.asleep ? { asleep: true } : {}), ...(p.carrying ? { carrying: p.carrying } : {}), actions: [...(p.asleep ? [] : ['invite']), ...(m.canTrade(p) ? ['trade'] : []), ...(m.canPay(p).length ? ['pay'] : [])], ...(m.canPay(p).length ? { debts: m.canPay(p) } : {}) }));
+  // How Ada is, as a wake tells it: during a conversation neither her mood nor her standing.
+  const howSheIs = () => (s.talking ? { needs: {} } : { needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, standing: m.standing() });
+  const seen = () => (!s.inWorld ? view({ players: [], places: [], things: [], me: { inWorld: false } }) : s.talking ? view({ ...talking(), me: { ...talking().me, coins: s.coins, standing: m.standing(), ...m.debtsSeen() } }) : awake());
+  const awake = () => view({ players: people(), places: [], things: things(), me: { position: s.at, needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood }, feelings: s.feelings, coins: s.coins, standing: m.standing(), ...m.offersSeen(), ...m.debtsSeen(),
     ...(s.carrying ? { carrying: { ...s.carrying, ...(s.carrying.kind === 'bread' ? { actions: ['eat bread'] } : {}) } } : {}),
     ...(s.doing === 'eating' ? { eating: { kind: 'bread' } } : {}), doing: s.doing ? { kind: s.doing, text: s.doing === 'eating' ? 'eating bread' : s.doing } : { kind: 'nothing', text: 'doing nothing' } } });
-  const nearest = (kind) => { const t = things().find((x) => x.kind === kind); return ` Nearest: ${kind === 'windmill' ? 'the east windmill' : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`} ${Math.round(t.distance)} cells ${t.direction}.`; };
+  const nearest = (kind) => { const t = things().find((x) => x.kind === kind); return ` Nearest: ${kind === 'windmill' ? 'the windmill' : `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`} ${Math.round(t.distance)} cell${Math.round(t.distance) === 1 ? '' : 's'} ${t.direction}${kind === 'windmill' ? '' : `, by ${t.near.name}`}.`; };
+  const m = market(s, { no, near, nearest, room });
   // What each kind of work leaves when it ends, and the event that tells it.
   const END = {
     harvesting: () => { const r = ripe(); r.forEach((p) => { p.state = 'bare'; delete p.crop; }); take('wheat', r.length * 2); return { kind: 'harvested', crop: 'wheat', tiles: r.length, gained: r.length * 2, reason: 'done', text: `You harvested ${r.length} tiles: ${r.length * 2} wheat. No ripe wheat is left within reach.` }; },
@@ -157,12 +679,15 @@ export function farm(over = {}) {
     eating: () => { give(1); s.hunger = 'fine'; s.mood = 'content'; s.feelings = [FEELINGS.ateBread]; return { kind: 'ateBread', reason: 'full', state: 'fine', text: `You ate a bread, and you are full. ${ATE}`, moodText: ATE, feelingText: ATE }; },
   };
   const calls = {
-    log: { worldId: 'w1', inWorld: true, events: [] },
+    join: () => { if (!s.inWorld) { s.inWorld = true; m.entering(); } return null; },
+    leaveWorld: () => { s.inWorld = false; s.carrying = null; return null; },
+    log: ({ limit = 10 }) => ({ worldId: 'w1', inWorld: s.inWorld, events: s.log.slice(-limit) }),
     moveTo: ({ target }) => {
       const t = things().find((x) => x.kind === target);
-      if (!t) return no(`You can't see any ${target} from here.`);
-      if (!near(t.nearest.x, t.nearest.y)) s.at = { x: t.nearest.x + Math.sign(s.at.x - t.nearest.x), y: t.nearest.y + Math.sign(s.at.y - t.nearest.y) };
-      return { kind: 'thing', name: `a ${target}`, thingId: t.id, destination: s.at, gap: 1, stranded: false, already: false };
+      if (!t) return no(`You can't see ${SPOTS[target] || ['stand', 'chest', 'board'].includes(target) ? (target === 'oven' ? 'an' : 'a') : 'any'} ${target} from here.`);
+      const { x, y } = t.nearest, already = target === 'stand' ? at('stand') : near(x, y);
+      if (!already) s.at = { x: x + Math.sign(s.at.x - x), y: target === 'stand' ? y + 1 : y + Math.sign(s.at.y - y) };
+      return { kind: 'thing', name: `a ${target}`, thingId: t.id, destination: s.at, gap: 1, stranded: false, already };
     },
     harvest: () => (!ripe().length ? no("There's no ripe wheat within reach, and none in view.") : (s.doing = 'harvesting', { tiles: ripe().length, already: false })),
     mill: () => (!at('windmill') ? no(`There's no windmill within reach.${nearest('windmill')}`) : s.carrying?.kind !== 'wheat' ? no("You're not carrying any wheat.") : (s.doing = 'milling', { count: s.carrying.count, already: false })),
@@ -193,6 +718,19 @@ export function farm(over = {}) {
       if (takes[0] === 'barrel') s.barrel += n; else s.oven[what] += n;
       return { kind: what, put: n, into: takes[0], state: takes[0] === 'barrel' ? inBarrel() : inOven(), holding: null };
     },
+    sell: ({ count }) => {
+      if (count !== undefined && !(Number.isInteger(count) && count >= 1)) return no('Give a whole number of at least 1, or none for all of it.');
+      if (!at('stand')) return no(`There's nothing that buys within reach${s.stand ? `.${nearest('stand')}${near(...s.stand) ? ' It buys only from in front, on its south side.' : ''}` : ', and nothing in view.'}`);
+      const why = cantSell(count);
+      if (why) return no(why);
+      const { kind } = s.carrying, offered = count ?? s.carrying.count, sold = Math.min(offered, wants(kind)), paid = sold * BUYS[kind].price, unsold = offered - sold;
+      s.bought = { ...(s.bought.day === s.day ? s.bought : { day: s.day }), [kind]: boughtToday(kind) + sold };
+      s.coins += paid; give(sold);
+      return { kind, sold, to: 'stand', paid, coins: s.coins, holding: s.carrying, ...(unsold ? { unsold, text: `The town wanted only ${sold} more ${kind} today.` } : {}) };
+    },
+    read: m.read,
+    store: m.inStore, deposit: m.deposit, withdraw: m.withdraw,
+    trade: (args) => m.trade(args), pay: (args) => m.pay(args), collect: m.collect,
     bake: ({ count }) => (!at('oven') ? no(`There's no oven within reach.${nearest('oven')}`)
       : inOven() !== 'ready to bake' ? no(`This oven has no ${s.oven.flour ? 'water' : s.oven.water ? 'flour' : 'flour and no water'} in it.`)
       : s.carrying && s.carrying.kind !== 'bread' ? no(`You're carrying ${s.carrying.count} ${s.carrying.kind}, and what you bake goes into your arms, which hold only one kind of thing at a time. town drop puts it down.`)
@@ -204,19 +742,34 @@ export function farm(over = {}) {
       s.doing = 'eating'; return { kind: 'bread', already: false };
     },
     listen: (args) => {
-      if (args.done || !s.doing) return { ...idle, cursor: seq, upTo: seq };
+      if (args.done) return { ...idle, cursor: seq, upTo: seq };
+      const happened = m.pending().map((e) => ({ seq: ++seq, at: Date.now(), ...e }));
+      s.log.push(...happened);
+      if (happened.length) {
+        // Told once: what a chest and a board are.
+        const effects = Object.keys(EFFECTS).filter((k) => SPOTS[k] && !s.explained.includes(k) && args.observe);
+        s.explained.push(...effects);
+        return { ...idle, cursor: happened[0].seq - 1, events: happened, upTo: seq, ...(args.observe ? { wake: { reasons: ['salient'], why: happened.slice(0, 3), more: [], heard: [], talking: [], ...howSheIs(), effects: effects.map((k) => EFFECTS[k]) } } : {}) };
+      }
+      if (!s.doing) return { ...idle, cursor: seq, upTo: seq };
       const mood = s.mood;
       const event = { seq: ++seq, at: Date.now(), wakes: true, ...END[s.doing]() };
       s.doing = null;
       // A change of mood's word is an event of its own, after the one that tells what happened.
       const felt = s.mood === mood ? [] : [{ seq: ++seq, at: Date.now(), wakes: false, kind: 'mood', state: s.mood, text: `You ate a bread. You feel ${s.mood}.` }];
-      return { ...idle, events: [event, ...felt], upTo: seq, wake: { reasons: ['activityEnded'], why: [event, ...felt], more: [], heard: [], talking: [], needs: { hunger: s.hunger, social: 'fine', energy: 'fine', mood: s.mood } } };
+      return { ...idle, events: [event, ...felt], upTo: seq, wake: { reasons: ['activityEnded'], why: [event, ...felt], more: [], heard: [], talking: [], ...howSheIs() } };
     },
   };
-  return { before: seen, calls, state: s };
+  return { before: seen, calls, state: s, town: m.town };
 }
 
-/** A stand-in server playing `scene`: look is `before` until the command's own call, then `after`. */
+/**
+ * A stand-in server playing `scene`: look is `before` until the command's own call, then `after`.
+ * `served`: the contracts of an older server, which refuses a CLI that needs a later one, and has no
+ * function that came since (`lacks`). `lost`: the functions whose reply never comes, though they are carried out:
+ * { sell: 'reset' }, the connection is cut; 'silent', nothing is sent; or an HTTP status, with a body that is not the town's
+ * (`'fault'`: the server's own, of a function that failed).
+ */
 export async function standin(scene) {
   let acted = false;
   const seen = [];
@@ -226,13 +779,26 @@ export async function standin(scene) {
     const { args } = JSON.parse(body || '{}');
     const fn = req.url.split('/api/run/town/')[1];
     seen.push({ fn, args });
-    const reply = (value) => res.end(JSON.stringify({ status: 'success', value }));
+    const lost = scene.lost?.[fn];
+    const reply = (value) => {
+      if (lost === 'reset') return req.socket.destroy();
+      if (lost === 'silent') return;
+      if (lost) res.statusCode = lost === 'fault' ? 560 : lost;
+      if (lost === 'fault') return res.end(JSON.stringify({ status: 'error', errorMessage: '[Request ID: 1] Server Error' }));
+      res.end(lost ? '<html>Bad gateway</html>' : JSON.stringify({ status: 'success', value }));
+    };
+    if (scene.served) {
+      if (fn === 'version') return reply({ compatible: false, update: 'server', contracts: scene.served, server: { version: '0.13.1', build: 'test' }, signIn: null });
+      res.statusCode = 400;
+      if (scene.lacks?.includes(fn)) return res.end(JSON.stringify({ status: 'error', errorMessage: `Could not find public function for 'town:${fn}'` }));
+      return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: scene.served } }));
+    }
     if (fn === 'look') {
       const v = acted && scene.after ? scene.after : scene.before;
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.9'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.11'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

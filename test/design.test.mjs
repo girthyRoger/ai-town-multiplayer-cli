@@ -31,7 +31,7 @@ function commandsIn(text) {
     else block = null;
   }
   // The command is what stands before the gap; what only the player can choose is filled in.
-  return found.map((c) => c.split(/\s{2,}/)[0].replace('<name>', 'Moss').replace('<x> <y>', '10 12').replace('"…"', 'hello').replace('<town address>', 'http://127.0.0.1:1'));
+  return found.map((c) => c.split(/\s{2,}/)[0].replace('<name>', 'Moss').replace('<kind>', 'wheat').replace('<x> <y>', '10 12').replace('"…"', 'hello').replace('<town address>', 'http://127.0.0.1:1'));
 }
 const argvOf = (command) => command.replace(/^town /, '').match(/"[^"]*"|\S+/g).map((w) => w.replace(/^"|"$/g, ''));
 // A town where everything typed correctly is either done or refused, at once: to see that a
@@ -69,7 +69,7 @@ test('help has three layers, needs no sign-in, and the playbook is generated fro
   for (const [second, name] of Object.entries(SECOND_NAMES)) {
     assert.equal((await run(town, home, [second, '--help'])).out.trimEnd(), commandText(name), `town ${second} --help`);
   }
-  for (const topic of ['play', 'conversations', 'needs', 'farming', 'day', 'sight', 'events', 'watch', 'setup', 'memory', 'humans']) {
+  for (const topic of ['play', 'conversations', 'needs', 'farming', 'coins', 'chapter', 'day', 'sight', 'events', 'watch', 'setup', 'memory', 'humans']) {
     const r = await run(town, home, ['help', topic]);
     assert.equal(r.code, 0);
     assert.equal(r.out.trimEnd(), topicText(topic));
@@ -115,7 +115,7 @@ test('a refusal exits 1 with error: and a hint: that is a command; needing a hum
   const s = await standin({ before: view(), calls: {
     invite: { refuse: "Rosa is talking with Rowan and can't be invited. Once they are talking you can join them: town join-in Rosa" },
     moveTo: { refuse: 'You can\'t see "the mill" from here. In view: Moss, Rosa, the pond (11 tiles south).' },
-    eat: { refuse: "There's no berry bush within reach. Nearest: a berry bush 8 cells east, by the east windmill." },
+    eat: { refuse: "There's no berry bush within reach. Nearest: a berry bush 8 cells east, by the windmill." },
     leaveConversation: { refuse: 'You have no conversation or pending invite to leave' },
     wait: { refuse: 'Moss is free now. town invite Moss' },
   } });
@@ -161,7 +161,7 @@ test('a refusal exits 1 with error: and a hint: that is a command; needing a hum
 
 test('every command prints the one layout, keeps its --json keys, and offers commands that run', async () => {
   // As CLI 0.9.2 printed them; for a command that came later, as its first release did.
-  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
+  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
   const offered = new Set();
   for (const [name, scene] of Object.entries(SCENES)) {
     const s = await standin(scene);
@@ -193,7 +193,7 @@ test('every command prints the one layout, keeps its --json keys, and offers com
     assert.notEqual(r.code, 2, `${command}: ${r.err}`);
   }
   // And so is every example in help (those that only talk to the town).
-  for (const name of GROUPS.filter(([g]) => ['LIVE', 'FARM', 'TALK', 'REMEMBER'].includes(g)).flatMap(([, n]) => n).concat('status', 'enter', 'character', 'quit', 'doctor')) {
+  for (const name of GROUPS.filter(([g]) => ['LIVE', 'FARM', 'COINS', 'TALK', 'REMEMBER'].includes(g)).flatMap(([, n]) => n).concat('status', 'enter', 'character', 'quit', 'doctor')) {
     for (const e of COMMANDS[name].examples) {
       const r = await run(town, s.home, argvOf(e));
       assert.notEqual(r.code, 2, `${e}: ${r.err}`);
@@ -214,8 +214,8 @@ test('status reads and never delivers; needs and Next follow the state; old name
     'In view:',
     // One table: every row's columns line up, whatever kind of thing the row is.
     ...[['Moss', '5 cells east', 'free, standing; here since ' + new Date(1797728580000).toTimeString().slice(0, 5)], ['Rosa', '6 cells south', 'talking with Rowan, standing'],
-      ['berry bush', '8 cells east, by the east windmill', 'has berries'], ['the pond', '11 cells south', 'A pond at the foot of the waterfall.']]
-      .map(([name, where, what]) => `  ${name.padEnd(10)}   ${where.padEnd(34)}   ${what}`),
+      ['berry bush', '8 cells east, by the windmill', 'has berries'], ['the pond', '11 cells south', 'A pond at the foot of the waterfall.']]
+      .map(([name, where, what]) => `  ${name.padEnd(10)}   ${where.padEnd(29)}   ${what}`),
     '  (the map is 64 by 48 cells: x grows east, y grows south)',
     'Recent:',
     `  #4 ${new Date(1797728700000).toTimeString().slice(0, 8)}  Moss came into view, 5 cells east (free, standing).`,
@@ -256,7 +256,7 @@ test('status reads and never delivers; needs and Next follow the state; old name
   s = await standin({ before: SCENES.say.before });
   const talking = (await run(town, s.home, ['status'])).out;
   assert.match(talking, /^You: Ada, at \(4, 4\), talking with Moss\.\nConversation: with Moss\. Moss spoke last\.\n  Ada: "Morning, Moss\."\n  Moss: "Morning, Ada\."\n/);
-  assert.match(talking, /Next:\n  town say "…" +speak to Moss\n  town wait +block until someone speaks\n  town leave -m "…" +say a last line and leave\n  town leave +leave the conversation\n$/);
+  assert.match(talking, /Next:\n  town say "…" +speak to Moss\n  town wait +block until someone speaks\n  town trade Moss <give> for <want> +offer Moss a trade\n  town leave -m "…" +say a last line and leave\n  town leave +leave the conversation\n$/);
   s.close();
   // Hungry with nothing to eat in sight: the screen says so, where a bush would be listed.
   s = await standin({ before: view({ things: [] }) });
@@ -301,7 +301,7 @@ test('a wake prints what the server sends in its order; the time limit is not a 
     'You: Ada, at \\(4, 4\\), doing nothing; hungry\\.',
     'In view:',
     '  Moss +5 cells east +inviting you, standing[^\\n]*',
-    '  berry bush +8 cells east, by the east windmill +has berries',
+    '  berry bush +8 cells east, by the windmill +has berries',
     'Good to know:',
     // The server wrote this for every CLI it serves; here it reads in this CLI's names.
     '  People in view can be talked with: town invite <name> asks a person in view to talk; town join <name> joins a conversation already going\\.',

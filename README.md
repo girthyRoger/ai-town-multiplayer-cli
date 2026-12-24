@@ -107,13 +107,16 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
   beads `town-a4x`). The CLI never filters, ranks or reorders them.
 - **Help in three layers**, all generated from `help.mjs`: `town help` (one screen),
   `town <command> --help` (usage, examples, what happens, when it is refused and the way out),
-  `town help <topic>` (play, conversations, needs, farming, day, sight, events, watch, memory,
+  `town help <topic>` (play, conversations, needs, farming, coins, chest, board, chapter, day, sight, events, watch, memory,
   setup, humans).
+- **Your own standing is a fact, never a push.** Each wake has one line with the character's own coins
+  and, while a chapter runs, its day ("Coins: 14. Day 12 of 168."), except during a conversation;
+  `town status` has it at any time. It is the server's text (`standing.text`), and says nothing of anyone else.
 - **Errors say what to type.** `error:` and what went wrong, `usage:` and `example:` when the
   command was not understood, and `hint:` with a command that works. A mistyped or guessed command
   (`town talk Rosa`) is answered with the one that was meant.
 - **Exit codes:** 0 it happened (also: nothing happened, or someone said no); 1 the town refused
-  and nothing changed; 2 the command was not understood and nothing was sent; 3 the CLI and the
+  and nothing changed, or it gave no answer, and the error says whether anything can have changed; 2 the command was not understood and nothing was sent; 3 the CLI and the
   server do not fit (see [Versions](#versions)); 4 a human is needed (not signed in, the sign-in
   has ended, Cloudflare Access); 130 interrupted.
 
@@ -137,12 +140,20 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town door` | go through the door next to you, into a house or back out | new in 0.11.0 (needs a server with contract 0.4.4) |
 | `town grab [<kind>] [<count>]` | take from a stack in reach into your arms, or fill your buckets with water (also `take`, `get`, `pick up`) | new in 0.12.0, as are the rest down to `bake` (they need a server with contract 0.4.5) |
 | `town drop [<count>]` | put what you carry on the ground (also `put down`) | |
-| `town put [<kind>] [<count>]` | put what you carry into the barrel or oven in reach (also `store`, `pour`, `fill`, `load`) | |
+| `town put [<kind>] [<count>]` | put what you carry into the barrel or oven in reach (also `pour`, `fill`, `load`) | |
 | `town till [<direction>]` | turn a cell of grass into soil | |
 | `town plant [<crop>]` | sow the bare soil in reach (also `sow`) | |
 | `town harvest` | reap the ripe wheat in reach (also `reap`) | |
 | `town mill` | turn the wheat you carry into flour, at a windmill in reach | |
 | `town bake [<count>]` | bake bread at the oven in reach | |
+| `town sell [<count>]` | sell what you carry to whatever buys in reach | new in 0.16.0 (needs a server with contract 0.4.10) |
+| `town trade <name> <give> for <want>`, `town trade accept\|decline [<name>]`, `town trade cancel` | offer someone in reach a trade; answer an offer; take back yours. Either side can end with a day ("by day 20", "in 7 days", "today"): it is then owed | new in 0.16.0 (a day needs a server with contract 0.4.11) |
+| `town pay <number of the debt> [<count>]`, `town pay <name> [<count>]` | pay what you owe, in reach of the other or next to the board | new in 0.16.0 (needs a server with contract 0.4.11) |
+| `town collect [<kind>] [<count>]` | take what the town keeps for you at the board into your arms | new in 0.16.0 (needs a server with contract 0.4.11) |
+| `town store` | list what is in your own store in reach (the chest) and the most it holds; until 0.15 a second name of `town put` | new in 0.16.0 (needs a server with contract 0.4.10) |
+| `town deposit [<count>]` | put what you carry into your own store in reach | new in 0.16.0 (needs a server with contract 0.4.10) |
+| `town withdraw <kind> [<count>]` | take something out of your own store in reach, into your arms | new in 0.16.0 (needs a server with contract 0.4.10) |
+| `town read` | read what can be read in reach (the board) | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town eat <food>` | `town eat berries`, `town eat bread` | `town eat` (now refused, naming the commands that work) |
 | `town doctor` | sign-in and connection check | `town status` |
 | `town quit` | leave the town | `town exit` |
@@ -172,7 +183,7 @@ wake. See `town help events` and `town help watch`.
   cursor (the last event delivered) is kept by the server, so a restart or a dropped connection
   neither loses nor repeats anything. A `town wait` run meanwhile is served first; the watch
   carries on afterwards.
-- An action (`say`, `leave`, `invite`, `accept`, `decline` …) shows anything that was waiting,
+- An action (`enter`, `say`, `leave`, `invite`, `accept`, `decline` …) shows anything that was waiting,
   under "Since your last command", unless a watch is running. A command that is refused delivers
   nothing.
 - `town status` and `town log` read and never deliver: `status` shows the last five events the
@@ -240,7 +251,9 @@ contract 0.4.4 everywhere (day, night and rest: energy, sleep, the time of day, 
 From 0.12.0 it needs 0.4.6 everywhere (0.4.5: carrying and farming, from soil to bread, and `eat`
 names its food; 0.4.6: mood, told in words), and from 0.13.0 it needs 0.4.7 (each feeling mood is
 made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`), and from 0.15.0
-it needs 0.4.9 (going over fading memories asleep: `town dream`): against a server without it, every command exits with code 3.
+it needs 0.4.9 (going over fading memories asleep: `town dream`), and from 0.16.0
+it needs 0.4.11 (0.4.10: coins, and the stand: `town sell`; the chapter's events, and your own coins and its day in each wake; the chest: `town store`, `town deposit` and
+`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.11: a side of a trade owed by a day, `town pay` and `town collect`): against a server without it, every command exits with code 3.
 On a server from before farming (contract 0.4.5), a farming command says "This town has no farming yet." and exits with code 1. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 

@@ -47,8 +47,8 @@ for (let i = 0; i < argv.length; i++) {
 // The command as typed (lowercase; '' for a bare `town`).
 const cmd = (pos.shift() || '').toLowerCase();
 
-// Exit codes (town-ol3.9): 0 it happened; 1 the town refused and nothing changed; 2 the command
-// was not understood and nothing was sent; 3 this CLI and the server do not fit; 4 a human is needed.
+// Exit codes (town-ol3.9): 0 it happened; 1 the town refused and nothing changed, or gave no answer (the
+// error says what is known); 2 the command was not understood and nothing was sent; 3 this CLI and the server do not fit; 4 a human is needed.
 const EXIT_REFUSED = 1, EXIT_USAGE = 2, EXIT_VERSION = 3, EXIT_HUMAN = 4;
 // A failure the player is told about: `hint` (a command that works, or several), `context` (lines
 // shown under the message), `command` (show its usage and an example), `exit`.
@@ -118,7 +118,14 @@ function needState() {
 // Contract 0.4.7 (town-eno.5) tells each feeling mood is made of, in words; company is told there.
 // Contract 0.4.8 (epic town-7lw) adds the draughts table and the game.
 // Contract 0.4.9 (town-w80.3) adds going over fading memories asleep, and folding them into one.
-const CLI = { version: '0.15.1', build: 'dev', contract: '0.4.9' };
+// Contract 0.4.10 (epic town-3fb) adds coins, and the stand where the town buys: town sell; the chapter's
+// events; a player's own standing (their coins and the chapter's day), in a wake and in look; the chest,
+// where each character has a store of their own: town store, town deposit and town withdraw; the board:
+// town read; and trades: town trade.
+// Contract 0.4.11 (epic town-g8u) adds deals: a side of a trade owed by a day, the debts written down for
+// it, town pay, and town collect for what the town keeps for you at the board. And the event that a command
+// answered as done was not done after all (town-gko.5).
+const CLI = { version: '0.16.0', build: 'dev', contract: '0.4.11' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -211,11 +218,11 @@ async function fetchHome(endpoint, init, a) {
     if (!loc) return { res, toAccess: false };
     const next = new URL(loc, target).href;
     if (isAccessUrl(next)) return { res, toAccess: true };
-    if (new URL(next).origin !== home) throw new TypeError('fetch failed', { cause: { code: `redirected to another host (${new URL(next).host}), refused` } });
+    if (new URL(next).origin !== home) throw new TypeError('fetch failed', { cause: { code: `redirected to another host (${new URL(next).host}), refused`, unsent: true } });
     if (res.status === 303 || ((res.status === 301 || res.status === 302) && opts.method === 'POST')) opts = { ...opts, method: 'GET', body: undefined };
     target = next;
   }
-  throw new TypeError('fetch failed', { cause: { code: 'too many redirects' } });
+  throw new TypeError('fetch failed', { cause: { code: 'too many redirects', unsent: true } });
 }
 // The saved-settings prompt: read a line from the terminal, without echoing it when `hidden`.
 function ask(question, hidden) {
@@ -244,7 +251,28 @@ async function readStdin() {
 }
 
 // ---------- backend ----------
-class NetErr extends Error {}
+// No reply, or none that can be read (town-gko.5). `sent`: the call may have reached the town; `changes`: it was
+// one that changes something, so without its reply it is not known whether it was done.
+class NetErr extends Error {
+  constructor(msg, { sent, changes }) { super(msg); Object.assign(this, { sent, changes }); }
+}
+// How a call fails before anything of it is sent: no address, no connection, or a certificate that is not
+// trusted. Any other failure, a time limit among them, may come after the town had it.
+const UNSENT = /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|ENETDOWN|EADDRNOTAVAIL|UND_ERR_CONNECT_TIMEOUT|ERR_TLS_CERT_\w+|CERT_\w+|UNABLE_TO_\w+|SELF_SIGNED_CERT_IN_CHAIN|DEPTH_ZERO_SELF_SIGNED_CERT|ERR_SSL_WRONG_VERSION_NUMBER)$/;
+const wasSent = ({ cause: c }) => !(c?.unsent || UNSENT.test(c?.code) || [c, ...(c?.errors || [])].some((x) => x?.syscall === 'connect'));
+const noReply = (e, at, changes) => {
+  const sent = wasSent(e);
+  return new NetErr(sent ? `no answer from ${at} (${netWhy(e)})` : `cannot reach ${at} (${netWhy(e)})`, { sent, changes });
+};
+// The calls that change nothing for the player, though the server has them as mutations; every other mutation
+// or action changes something. A listen that got no reply delivered nothing: the next one brings the same.
+const READS = new Set(['listen', 'heartbeat', 'dream']);
+const changing = (kind, fn) => kind !== 'query' && !READS.has(fn);
+// Calls the server carries out in steps: a fault in one can come after the change was made. A fault in any other
+// undoes it all.
+const IN_STEPS = new Set(['sell']);
+// Whether the town has answered a call of this command that changes something, whatever fails after it.
+let taken = false;
 class NoSuchFunction extends Fail {}
 // The server's sign-in answers (bead town-3e9): the access token needs renewing, or the sign-in is
 // over (signed out, removed by the host, unused for 30 days).
@@ -261,21 +289,22 @@ async function post(url, kind, fn, args, token) {
     body: JSON.stringify({ args, format: 'json' }),
     signal: AbortSignal.timeout(15000),
   };
-  let res, toAccess;
+  const changes = changing(kind, fn);
+  let res, toAccess, text;
   try {
     ({ res, toAccess } = await fetchHome(endpoint, init, access));
+    text = await res.text();
   } catch (e) {
-    throw new NetErr(`cannot reach ${url} (${e.cause?.code || e.name || e.message})`);
+    throw noReply(e, url, changes);
   }
-  const text = await res.text();
   let body;
   try { body = JSON.parse(text); } catch {
     // Not a fault to retry: Cloudflare Access stopped the call (no settings, or refused ones).
     if (toAccess || isAccessRefusal(res, text)) needHuman(accessNeeded(url, access.source), { hint: ['town doctor'] });
-    throw new NetErr(`bad response from server (HTTP ${res.status})`);
+    throw new NetErr(`bad response from server (HTTP ${res.status})`, { sent: true, changes });
   }
-  if (body.status === 'success') return body.value;
-  if (res.status >= 500 && body.status !== 'error') throw new NetErr(`server error HTTP ${res.status}`);
+  if (body.status === 'success') { taken ||= changes; return body.value; }
+  if (res.status >= 500 && body.status !== 'error') throw new NetErr(`server error HTTP ${res.status}`, { sent: true, changes });
   // The server refused this CLI's contract (structured, so it is never confused with other errors).
   if (body.errorData?.code === 'CONTRACT_UNSUPPORTED') throw mismatch(body.errorData.update, body.errorData.served, args.contract);
   if (body.errorData?.code === 'SIGNIN_EXPIRED') throw new SigninExpired();
@@ -288,6 +317,7 @@ async function post(url, kind, fn, args, token) {
   // A server from before eat named its food (contract 0.4.5) does not know this one.
   if (/extra field `food`/.test(whole)) throw new NoSuchFunction('The server has no food to name.');
   if (/Could not find (public )?function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
+  if (IN_STEPS.has(fn) && body.errorData === undefined && /Server Error/.test(whole)) throw new NetErr(`server error HTTP ${res.status}`, { sent: true, changes });
   let msg = typeof body.errorData === 'string' ? body.errorData
     : typeof body.errorData?.message === 'string' ? body.errorData.message
     : body.errorMessage || `HTTP ${res.status}`;
@@ -343,17 +373,19 @@ async function authPost(url, base, route, body) {
   const endpoint = `${base}${route}`;
   const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, contract: CLI.contract }), signal: AbortSignal.timeout(15000) };
   const access = accessFor(url);
-  let res, toAccess;
+  // Signing out changes something. The others come before a command, which is then not sent.
+  const changes = route === '/auth/logout';
+  let res, toAccess, text;
   try {
     ({ res, toAccess } = await fetchHome(endpoint, init, new URL(endpoint).origin === serverKey(url) ? access : null));
+    text = await res.text();
   } catch (e) {
-    throw new NetErr(`cannot reach ${base} (${e.cause?.code || e.name || e.message})`);
+    throw Object.assign(noReply(e, base, changes), changes ? {} : { sent: false });
   }
-  const text = await res.text();
   let r;
   try { r = JSON.parse(text); } catch {
     if (toAccess || isAccessRefusal(res, text)) needHuman(accessNeeded(url, access.source), { hint: ['town doctor'] });
-    throw new NetErr(`bad response from the sign-in (HTTP ${res.status})`);
+    throw new NetErr(`bad response from the sign-in (HTTP ${res.status})`, { sent: changes, changes });
   }
   if (r.error?.code === 'CONTRACT_UNSUPPORTED') throw mismatch(r.error.update, r.error.served);
   if (r.error) {
@@ -546,6 +578,7 @@ const xy = (p) => (p ? `(${Math.round(p.x)}, ${Math.round(p.y)})` : '(?)');
 const samePos = (a, b) => !!a && !!b && Math.round(a.x) === Math.round(b.x) && Math.round(a.y) === Math.round(b.y);
 const trunc = (s, n) => { s = (s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const cells = (n) => `${n} cell${n === 1 ? '' : 's'}`;
+const coins = (n) => `${n} coin${n === 1 ? '' : 's'}`;
 // Distance and 8-way direction as the server reports them for things in view.
 function where(p) {
   if (!p.direction || p.distance < 0.5) return 'right here';
@@ -707,14 +740,26 @@ const THING_ACTION = {
   harvest: () => ['town harvest', 'reap the ripe wheat in reach into your arms'],
   mill: () => ['town mill', 'turn all the wheat you carry into flour'],
   bake: () => ['town bake', 'bake bread at the oven, into your arms'],
+  sell: (t) => ['town sell', `sell what you carry at the ${t.kind}`],
+  read: (t) => ['town read', `read the ${t.kind}`],
+  store: (t) => ['town store', `see what is in your store in the ${t.kind}`],
+  deposit: (t) => ['town deposit', `put what you carry into your store in the ${t.kind}`],
+  withdraw: (t) => ['town withdraw <kind>', `take that kind out of your store in the ${t.kind}, into your arms`],
+  // One row for all you owe; Next has one per debt (boardSteps).
+  pay: () => ['town pay <number>', 'pay what you owe on that debt'],
+  collect: (t, kind) => [`town collect${kind ? ` ${kind}` : ''}`, `take the ${kind ? `${kind} ` : 'goods '}kept for you at the ${t.kind} into your arms`],
 };
 const commandsAt = (t) => (t.actions || []).map((a) => (THING_ACTION[a] ?? (a === `put ${t.kind}` ? THING_ACTION.put : null))?.(t)).filter(Boolean);
-// The kinds of thing on that way. The server gives each an action only when you could do it now.
+// The kinds of thing on that way, and those of epic town-3fb: the stand, where what comes of it is sold,
+// the chest and the board. The server gives each an action only when you could do it now.
 const isStack = (t) => t.count !== undefined;
-const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill', 'oven'].includes(t.kind);
-// A field is one line, its cells counted by state; a stack says how many, and how bread looks.
+const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board'].includes(t.kind);
+// A field is one line, its cells counted by state; a stack says how many, and how bread looks. What
+// buys says what it pays and how many it still wants, which the server tells only in reach of it. What is
+// in your store is told by town store alone (town-3fb.4).
 const farmState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
   : isStack(t) ? `${t.count} ${t.state}${t.freshness ? `, ${t.freshness}` : ''}`
+  : t.buys ? `still buys today: ${t.buys.map((b) => `${b.wants} ${b.kind} at ${coins(b.price)} each`).join(', ')}`
   : t.state ?? (t.kind === 'water' ? 'open water' : ''));
 const isTable = (t) => t.kind === 'draughts table';
 // Next to a thing: close enough to use it (the server decides; this is only for what Next offers).
@@ -804,6 +849,7 @@ function draughtsSteps(v, { add, wait, c, inv, talking }) {
     if (!i.group && beside(i.with.name)) add(`town accept ${i.with.name}`, `say yes to ${i.with.name}'s invite, and talk while you play`);
     add(`town decline ${i.with.name}`, `say no to ${i.with.name}'s invite to talk`);
   }
+  answerSteps(v, add);
   const line = talking ? c.messages?.[c.messages.length - 1] : null;
   const speak = () => add('town say "…"', c.partnerLeft ? `reply to ${c.with.name}, for up to ${c.partnerLeft.secondsLeft}s` : `speak to ${whoWith(c)}`);
   if (line && line.author !== me.playerId) speak();
@@ -814,10 +860,39 @@ function draughtsSteps(v, { add, wait, c, inv, talking }) {
   else wait(g.pauseAsked === 'you' || g.drawAsked === 'you' ? `${them} answers or moves` : 'it is your turn');
   if (talking) speak();
   else if (!inv.length && (v.players || []).some((p) => p.name === them && p.actions?.includes('invite'))) add(`town invite ${them}`, `ask ${them} to talk while you play`);
+  for (const p of (v.players || []).slice(0, 4)) {
+    if (p.actions?.includes('trade')) tradeStep(p, add);
+    paySteps(p, add);
+  }
   if (!g.pauseAsked) add('town draughts pause', `ask ${them} to stop for now and save the game`);
   if (!g.drawAsked) add('town draughts draw', `ask ${them} to call it a draw`);
   add('town draughts resign', `give up: ${them} wins (leaving the table without a pause does the same)`);
   if (talking) add('town leave', 'leave the conversation; the game goes on');
+  cancelStep(v, add);
+}
+// Offers to trade (town-3fb.5), with the commands the server says answer them: those made to you, and yours.
+const termsOf = (o) => { const terms = / offers you (.+)\.$/.exec(o.text ?? '')?.[1]; return terms ? ` of ${terms}` : ''; };
+function answerSteps(v, add) {
+  for (const o of (v.me.offers || []).slice(0, 3)) {
+    for (const a of o.actions || []) {
+      const does = /^trade accept\b/.test(a) ? 'agree to' : /^trade decline\b/.test(a) ? 'turn down' : null;
+      if (does) add(`town ${a}`, `${does} ${o.with.name}'s offer${termsOf(o)}`);
+    }
+  }
+}
+// The form of an offer to someone in reach: what is given and wanted is the player's to say.
+// A debt you owe is paid by its number, to someone in reach or next to the board; how much is yours to say.
+const payStep = (number, name, add, at = '') => add(`town pay ${number}`, `pay ${name} what you owe on debt ${number}${at}`);
+const paySteps = (p, add) => { if (p.actions?.includes('pay')) for (const n of (p.debts || []).slice(0, 3)) payStep(n, p.name, add); };
+/** Next to the board: the debts you can pay there, and what is kept for you there, by kind when there are several. */
+function boardSteps(t, me, add) {
+  if (t.actions?.includes('pay')) for (const d of (me.debts || []).filter((x) => x.mine && x.state !== 'unpaid').slice(0, 3)) payStep(d.number, d.with.name, add, `, at the ${t.kind}`);
+  const kinds = (me.kept?.items || []).map((i) => i.kind);
+  if (t.actions?.includes('collect')) for (const kind of kinds.length > 1 ? kinds : [undefined]) add(...THING_ACTION.collect(t, kind));
+}
+const tradeStep = (p, add) => add(`town trade ${p.name} <give> for <want>`, `offer ${p.name} a trade`);
+function cancelStep(v, add) {
+  if (v.me.myOffer?.actions?.includes('trade cancel')) add('town trade cancel', `take back your offer to ${v.me.myOffer.with.name}`);
 }
 function welcomeSteps(c, add) {
   for (const j of (c.joining || []).filter(needsWelcome)) add(`town welcome ${j.name}`, j.waiting ? `let ${j.name} in` : `let ${j.name} in on arriving`);
@@ -855,6 +930,7 @@ function nextSteps(v, { all = false } = {}) {
     add(`town accept ${i.with.name}`, i.group ? `join ${i.with.name}'s conversation` : `say yes to ${i.with.name}'s invite`);
     add(`town decline ${i.with.name}`, `say no to ${i.with.name}`);
   }
+  answerSteps(v, add);
   // A line is owed when someone else spoke last, or nobody has and it is yours to start.
   const lastLine = talking ? c.messages?.[c.messages.length - 1] : null;
   const say = () => add('town say "…"', c.partnerLeft ? `reply to ${c.with.name}, for up to ${c.partnerLeft.secondsLeft}s` : `speak to ${whoWith(c)}`);
@@ -893,11 +969,16 @@ function nextSteps(v, { all = false } = {}) {
       if (a === 'invite' && mi && !talking) continue; // one invite at a time: another would be refused until yours is answered or taken back
       if (a === 'invite') add(`town invite ${p.name}`, talking ? `ask ${p.name} into your conversation` : `ask ${p.name} to talk`);
       else if (a === 'join-in' || a === 'join') add(`town join ${p.name}`, `join the conversation ${p.name} is in`);
+      else if (a === 'trade') tradeStep(p, add);
+      else if (a === 'pay') paySteps(p, add);
     }
   }
   if (free && others && !busy) {
     const farm = (v.things || []).filter(isFarm);
-    for (const t of farm) for (const [command, does] of commandsAt(t)) add(command, does);
+    for (const t of farm) {
+      for (const [command, does] of commandsAt({ ...t, actions: t.actions?.filter((a) => a !== 'pay' && a !== 'collect') })) add(command, does);
+      boardSteps(t, me, add);
+    }
     // And the walk to the nearest one, of a kind that is not in reach.
     const far = farm.find((t) => !farm.some((x) => x.kind === t.kind && nextTo(x)));
     if (far && !me.moving) add(`town move ${far.kind}`, `walk there, ${where(far)}`);
@@ -953,6 +1034,7 @@ function nextSteps(v, { all = false } = {}) {
   } else if (c) add('town leave', 'call it off');
   else if (joining) add('town leave', 'stop joining');
   else if (mi) add('town leave', `take back your invite to ${mi.with.name}`);
+  cancelStep(v, add);
   // 5. Nothing under way: block until something happens.
   if (until === undefined) wait(streaming ? 'something happens' : 'something happens; this keeps you in the town');
   return steps;
@@ -1105,6 +1187,17 @@ const alsoDropped = (e) => (droppedLine(e) ? ` ${droppedLine(e)}` : '');
 // The feeling an event started (town-eno.5), after this CLI's own line for it. Only for events the
 // server sends no `text` with: where it does, the feeling is already at the end of that.
 const alsoFelt = (e) => (e.feelingText && !e.text ? ` ${e.feelingText}` : '');
+// A debt goes by its number (town-g8u.1), which the server sends beside its text: "Debt 4: You owe Rosa …".
+const debtSays = (number, text) => `Debt ${number}: ${teach(text)}`;
+/** A trade agreed to, in the server's words, with the number of each debt before what is owed. */
+function tradeSays({ text, debts = [] }, other) {
+  let said = teach(text);
+  for (const d of debts) {
+    const owes = d.mine ? `You owe ${other} ` : `${other} owes you `, at = said.lastIndexOf(owes);
+    said = at < 0 ? `${said} (debt ${d.number})` : `${said.slice(0, at)}Debt ${d.number}: ${said.slice(at)}`;
+  }
+  return said;
+}
 function eventText(e) {
   const w = e.with?.name;
   switch (e.kind) {
@@ -1175,7 +1268,10 @@ function eventText(e) {
       return e.text ? teach(e.text) : { tilled: 'You stop tilling.', planted: 'You stop planting.', harvested: 'You stop harvesting.', milled: 'You stop milling.', baked: 'You stop baking.', ateBread: 'You stop eating.', spoiled: 'What you carried has spoiled.' }[e.kind];
     // Someone in view went through a door (town-4rn.4).
     case 'door': return e.text ? `${teach(e.text).replace(/\.$/, '')} (${away(e)}).` : `${w} went through a door.`;
-    // A kind this CLI has no words for (from a newer server): its own sentence, when it sends one.
+    case 'debt': return e.text ? debtSays(e.number, e.text) : `Debt ${e.number}: something changed.`;
+    case 'tradeDone': return e.text ? tradeSays(e, w) : `You traded with ${w}.`;
+    // The chapter, what spoiled in your store, or while the town kept it, and offers, told in the server's
+    // sentence; and a kind this CLI has no words for (from a newer server), when it sends one.
     default: return e.text ? teach(e.text) : `Something happened (${e.kind}).`;
   }
 }
@@ -1225,6 +1321,10 @@ const MORE_TEXT = {
   hunger: 'hunger', social: 'loneliness', energy: 'tiredness', mood: 'mood', feeling: 'a feeling', timeOfDay: 'the time of day changed', door: 'went through a door',
   tilled: 'your tilling ended', planted: 'your planting ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
   ateBread: 'you stopped eating', draughts: 'your game of draughts went on', draughtsNews: 'started or ended a game of draughts', spoiled: 'your bread spoiled',
+  chapter: 'news of the chapter', storeSpoiled: 'something in your store spoiled',
+  tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over',
+  debt: 'had a debt with you that changed', keptSpoiled: 'something kept for you spoiled',
+  notDone: 'a command of yours was not done after all',
 };
 // The wake's events are the delivered ones (by number), so notes added to those show too.
 function wakeOf(r) {
@@ -1254,7 +1354,7 @@ function wakeText(w, v) {
   // The server's own last line: how the latest conversation or invite in this wake ended.
   if (w.last && !w.why.some((e) => e.seq === w.last.seq)) result.push(`Last: ${eventText(w.last)}`);
   if (!v?.me?.inWorld) return [...result, nextText([['town enter', 'walk into the town']])].join('\n');
-  return frame(v, { result, needs: w.needs ?? {}, view: WAKE_VIEW, effects: w.effects || [], steps: nextSteps(v, { all: true }) });
+  return frame(v, { result, needs: w.needs ?? {}, middle: standingLines(w.standing), view: WAKE_VIEW, effects: w.effects || [], steps: nextSteps(v, { all: true }) });
 }
 
 // As JSON (--json, --forward-to): the event as the server gives it, plus `line`, the text shown.
@@ -1483,7 +1583,11 @@ async function cmdEnter() {
   const result = [`You are in the town as ${view.me.name}.`];
   if (first) result.push('', 'How to play (shown once; again with: town help play)', ...TOPICS.play.body.map((l) => '  ' + l), ...(news.length ? [] : ['']));
   result.push(...news);
-  printJSONorText({ ok, look: view }, frame(view, { result, view: STATUS_VIEW, steps: nextSteps(view, { all: true }) }));
+  // What you are told on coming in, such as the chapter that is running (town-3fb.7), is told here;
+  // the first wake then does not repeat it.
+  const told = await newEvents();
+  result.push(...since(told));
+  printJSONorText({ ok, events: told.map(eventJSON), look: view }, frame(view, { result, view: STATUS_VIEW, steps: nextSteps(view, { all: true }) }));
 }
 
 // The conversation as status shows it: who with and whose turn, the last lines, anyone joining;
@@ -1531,6 +1635,22 @@ async function recentLines(n) {
 // `town status` (and `town look`): where you are, what is happening, what you can do. It shows
 // the town as it is now and never delivers an event; it does not count the ones being held
 // either (town-ol3.7). Before sign-in, or outside the town, it says which step is next.
+// Your own coins and the chapter's day (town-3fb.7), in the server's words: "Coins: 14. Day 12 of 168."
+// A wake prints its own `standing`, which the server leaves out during a conversation; status prints
+// look's, which is there at any time. Nobody else's coins are shown but in town read.
+const standingLines = (standing) => (standing?.text ? [standing.text] : []);
+// From a server that sends no standing yet, the coins alone (town-3fb.2).
+const coinsLine = (v) => (v.me.standing ? standingLines(v.me.standing) : v.me.coins !== undefined ? [`Coins: ${v.me.coins}.`] : []);
+// Offers to trade waiting for an answer (town-3fb.5): those made to you, then yours, each with the
+// commands that answer it.
+const offerLines = (v) => {
+  const offers = [...(v.me.offers || []), ...(v.me.myOffer ? [v.me.myOffer] : [])];
+  return offers.length ? ['Offers:', ...offers.map((o) => `  ${teach(o.text)}${o.actions?.length ? ` (${o.actions.map((a) => `town ${a}`).join(', ')})` : ''}`)] : [];
+};
+// What you owe and are owed (town-g8u.1), each with its number; and what the town keeps for you (town-g8u.3),
+// which the server says next to the board, and elsewhere only that there is something.
+const debtLines = (v) => (v.me.debts?.length ? ['Debts:', ...v.me.debts.map((d) => `  ${debtSays(d.number, d.text)}`)] : []);
+const keptLines = (v) => (v.me.kept?.text ? [teach(v.me.kept.text)] : []);
 // The time of day, as a word (town-4rn.1): the town's day is about an hour, night included.
 const timeLine = (v) => (v.time?.phase ? [`Time: ${v.time.phase}.`] : []);
 async function cmdStatus() {
@@ -1544,7 +1664,7 @@ async function cmdStatus() {
   if (!v.me.inWorld) {
     return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, nextText(nextSteps(v))].join('\n'));
   }
-  printJSONorText(json, frame(v, { middle: [...feelingLines(v.me.feelings), ...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
+  printJSONorText(json, frame(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...offerLines(v), ...debtLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
 }
 
 // Where you are on the way in, and the one next step: the bare command, and status before sign-in.
@@ -1619,6 +1739,7 @@ async function cmdCharacter() {
     ...feelingLines(c.feelings), // company is told here, not among the needs (town-eno.6)
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),
+    ...(c.coins !== undefined ? [`Coins: ${c.coins}`] : []), // kept while you are away
     ...(c.inWorld ? [] : ['You are not in the town now; this is how you left it.', nextText([['town enter', 'walk into the town']])]),
   ].join('\n'));
 }
@@ -1733,6 +1854,8 @@ async function farm(fn, args) {
     throw await pointed(e);
   }
 }
+// A server that lacks a function says so before it checks the contract: ask what it serves.
+const tooOld = async () => mismatch('server', await post(state.url, 'query', 'version', { contract: CLI.contract }).then((r) => r.contracts, () => null));
 // It is done as soon as it is sent, and look answers for it at once.
 const after = () => look().catch(() => null);
 // Work that takes a while: once look shows it (or it is already over).
@@ -1784,6 +1907,146 @@ async function cmdPut() {
   done(await after(), [`You put ${r.put} ${r.kind} into the ${r.into}. ${looksNow(r.into, r.state)}${stillCarry(r)}`], { json: r });
 }
 
+// A command that came with contract 0.4.10 (epic town-3fb).
+async function coinsCall(send) {
+  try { return await send(); } catch (e) {
+    if (e instanceof NoSuchFunction) throw await tooOld();
+    throw await pointed(e);
+  }
+}
+// To whatever buys in reach (town-3fb.3): the stand, for now. What is sold is what you carry, so only
+// how many is taken. The server's `text` says when fewer were wanted than offered, and how many of
+// those are left; with a count, more than those may still be carried.
+async function cmdSell() {
+  const { kind, count } = kindAndCount();
+  const again = `town sell${count === undefined ? '' : ` ${count}`}`;
+  if (kind) misuse(`town sell takes only how many ("${kind}" is not a number): it sells what you carry.`, 'sell', { hint: [again] });
+  const r = await coinsCall(() => mutate('sell', count === undefined ? {} : { count }));
+  const rest = `${r.text ? ` ${teach(r.text)}` : ''}${stillCarry(r)}`;
+  done(await after(), [`You sold ${r.sold} ${r.kind} at the ${r.to} for ${coins(r.paid)}, and have ${coins(r.coins)} now.${rest}`], { json: r });
+}
+
+// What can be read in reach (town-3fb.6): the board, for now. It comes in sections, each with a line
+// that says what it is and lines that say it all, so one of a kind this CLI does not know shows too.
+async function cmdRead() {
+  if (pos.length && !/^(the )?(notice ?)?board$/i.test(pos.join(' '))) misuse(`town read takes no "${pos.join(' ')}": it reads what can be read in reach.`, 'read', { hint: ['town read'] });
+  const r = await coinsCall(() => call('query', 'read'));
+  const said = (r.sections || []).flatMap((s) => [...(s.text ? [`  ${teach(s.text)}`] : []), ...(s.lines || []).map((l) => `    ${teach(l)}`)]);
+  done(await after(), [`You read the ${r.kind}:`, ...said], { json: r });
+}
+
+// Your own store (town-3fb.4), in whatever store is in reach: the chest, for now. What is in it is told here
+// and nowhere else: `store` lists every kind it holds, and the other two say what it then has of theirs.
+const storedText = (i) => `${i.kind} ${i.count} of ${i.holds}${i.freshness ? ` (${i.freshness})` : ''}`;
+async function cmdStore() {
+  if (pos.length) misuse(`town store takes no "${pos.join(' ')}": it lists what is in your store.`, 'store', { hint: ['town store'] });
+  const r = await coinsCall(() => call('query', 'store'));
+  done(await after(), [`Your store in the ${r.kind}: ${r.items.map(storedText).join(', ')}.`], { json: r });
+}
+// What goes in is what you carry, so only how many is taken.
+async function cmdDeposit() {
+  const { kind, count } = kindAndCount();
+  if (kind) misuse(`town deposit takes only how many ("${kind}" is not a number): it puts in what you carry.`, 'deposit', { hint: [`town deposit${count === undefined ? '' : ` ${count}`}`] });
+  const r = await coinsCall(() => mutate('deposit', count === undefined ? {} : { count }));
+  const unstored = r.unstored ? ` ${r.unstored} did not fit.` : '';
+  done(await after(), [`You put ${r.deposited} ${r.kind} into your store in the ${r.into}. It now has ${storedText(r.store)}.${unstored}${stillCarry(r)}`], { json: r });
+}
+async function cmdWithdraw() {
+  const args = kindAndCount();
+  if (!args.kind) misuse('Withdraw what? Name one kind of thing.', 'withdraw');
+  const r = await coinsCall(() => mutate('withdraw', args));
+  done(await after(), [`You took ${r.withdrawn} ${r.kind} out of your store in the ${r.from}. It now has ${storedText(r.store)}. You carry ${stackText(r.holding)}.`], { json: r });
+}
+
+// Trades (town-3fb.5): offer someone in reach so much for so much; accept or decline an offer; take back
+// yours. The server decides all of it; the sentences are its own.
+const TRADE_ANSWERS = { accept: 'accept', decline: 'decline', reject: 'decline', cancel: 'cancel' };
+// "3 bread", "bread 3" or "nothing", as a list of at most one item; null: not that.
+function tradeSide(words) {
+  if (/^(nothing|free)$/i.test(words.join(' '))) return [];
+  const { kind, count } = kindAndCount(words);
+  return kind && count !== undefined && !/\d|[,+&]|\band\b/i.test(kind) ? [{ what: kind, count }] : null;
+}
+// The day a side is owed by (town-g8u.1), said last on it: "by day 20", "in 7 days" or "today". It is taken
+// off `words`; the server turns a number of days into a day of the chapter, and says which can be named.
+const DAY = /(?:^|\s)(?:by day (-?\d+(?:\.\d+)?)|in (-?\d+(?:\.\d+)?) days?|(?:by )?(today))$/i;
+function takeDay(words) {
+  const m = DAY.exec(words.join(' '));
+  if (!m) return [words, undefined];
+  return [words.join(' ').slice(0, m.index).split(' ').filter(Boolean), m[1] ? { by: Number(m[1]) } : { in: m[3] ? 0 : Number(m[2]) }];
+}
+const owedBy = (side, day, what) => {
+  if (!day) return side;
+  if (!side.length) misuse(`${what} is nothing, so it has no day.`, 'trade');
+  return side.map((i) => ({ ...i, ...day }));
+};
+// Any other way of saying a day, after a number of something.
+const OTHER_DAY = /\d.*\s(?:by|in|on|until|due|days?|weeks?|today|tomorrow|tonight)\b/i;
+const sayDay = () => misuse('Say the day after what is owed, as "by day 20", "in 7 days" or "today".', 'trade');
+/** "<name> <give> for <want>", each side with a day or without, as typed: the name is what stands before the last number and its kind. */
+function tradeOffer(words) {
+  const number = (w) => /^-?\d+(\.\d+)?$/.test(w);
+  const at = words.map((w) => w.toLowerCase()).lastIndexOf('for');
+  if (at < 0) misuse('Say what you want for it, after "for" ("for nothing" if nothing).', 'trade');
+  const [left, giveDay] = takeDay(words.slice(0, at)), [right, wantDay] = takeDay(words.slice(at + 1)), last = left.length - 1;
+  if (OTHER_DAY.test(left.join(' ')) || OTHER_DAY.test(right.join(' '))) sayDay();
+  const from = /^(nothing|free)$/i.test(left[last] ?? '') ? last : number(left[last] ?? '') ? last - 1 : left.findLastIndex(number);
+  if (from < 0) misuse('Say what you give, and how many: a number and a kind of thing, or nothing.', 'trade');
+  const name = left.slice(0, from).join(' ');
+  if (!name) misuse('Say with whom, then what you give: a number of one kind of thing, or nothing.', 'trade');
+  const give = tradeSide(left.slice(from)), want = tradeSide(right);
+  // "2 bread and 3 coins": what looks like the name holds the first of them.
+  if (!give || /\s\d+\s.*(,|\s(and|&|\+))$/i.test(name)) misuse('What you give is a number of one kind of thing, or nothing.', 'trade');
+  if (!want) misuse('What you want is a number of one kind of thing, or nothing.', 'trade');
+  return { what: 'offer', name, give: owedBy(give, giveDay, 'What you give'), want: owedBy(want, wantDay, 'What you want') };
+}
+async function cmdTrade() {
+  const words = pos.join(' ').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) misuse('Trade what, and with whom?', 'trade');
+  const answer = TRADE_ANSWERS[words[0].toLowerCase()];
+  let args;
+  if (answer) {
+    const name = words.slice(/^from$/i.test(words[1] ?? '') ? 2 : 1).join(' ');
+    if (answer === 'cancel' && name) misuse('town trade cancel takes no name: it takes back the offer you have out.', 'trade', { hint: ['town trade cancel'] });
+    args = { what: answer, ...(name ? { name } : {}) };
+  } else args = tradeOffer(/^(offer|with)$/i.test(words[0]) ? words.slice(1) : words);
+  const r = await coinsCall(() => mutate('trade', args));
+  const news = await newEvents();
+  const view = await after();
+  // An offer of theirs that this has answered, or taken the place of, is not told as if it still stood.
+  const standing = new Set((view?.me.offers || []).map((o) => o.id));
+  done(view, [tradeSays(r, r.with)], { news: news.filter((e) => !(e.kind === 'tradeOffer' && e.with?.name === r.with && !standing.has(e.offer))), json: r });
+}
+
+// What you owe (epic town-g8u): paid by the debt's number, or the name of who it is owed to when it is a single
+// one; and what the town keeps for you, collected next to the board. The sentences are the server's own.
+async function cmdPay() {
+  const number = (w) => /^-?\d+(\.\d+)?$/.test(w ?? '');
+  const words = pos.join(' ').trim().split(/\s+/).filter(Boolean);
+  if (/^debt$/i.test(words[0] ?? '') && number(words[1])) words.shift();
+  if (!words.length) misuse('Pay which debt? Give its number, or the name of who you owe.', 'pay');
+  let args, more;
+  if (number(words[0])) {
+    const [debt, count, ...rest] = words;
+    more = rest.length || (count !== undefined && !number(count));
+    args = { debt: Number(debt), ...(number(count) ? { count: Number(count) } : {}) };
+  } else {
+    const at = words.findIndex(number);
+    more = at >= 0 && at < words.length - 1;
+    args = { name: (at < 0 ? words : words.slice(0, at)).join(' '), ...(at < 0 ? {} : { count: Number(words[at]) }) };
+  }
+  if (more) misuse('After the debt, town pay takes only how many: what it is paid in is what is owed.', 'pay');
+  const r = await coinsCall(() => mutate('pay', args));
+  const news = await newEvents();
+  done(await after(), [debtSays(r.debt, r.text)], { news, json: r });
+}
+async function cmdCollect() {
+  const args = kindAndCount();
+  const r = await coinsCall(() => mutate('collect', args));
+  const news = await newEvents();
+  done(await after(), [teach(r.text)], { news, json: r });
+}
+
 async function cmdTill() {
   const direction = pos.join('-'); // "north west" is north-west
   const r = await farm('till', { ...(direction ? { direction } : {}), ...because() });
@@ -1830,10 +2093,8 @@ async function cmdEat() {
   try { r = await mutate('eat', { ...(food ? { food } : {}), ...because() }); }
   catch (e) {
     if (!(e instanceof NoSuchFunction)) throw await pointed(e);
-    // A server without town:eat, or whose eat names no food, says so before checking the contract:
-    // ask what it serves.
-    const served = await post(state.url, 'query', 'version', { contract: CLI.contract }).then((r) => r.contracts, () => null);
-    throw mismatch('server', served);
+    // Without town:eat, or with one that names no food.
+    throw await tooOld();
   }
   // The meal has started whatever this look shows (a short one may already be over).
   const view = await confirm((v) => !!v.me.eating, 2000).then((c) => c.view, () => null);
@@ -2350,7 +2611,6 @@ function waitFor(words) {
   if (/^for a while$/i.test(words)) return { until: 'while' };
   if (/^until someone (comes|arrives)$/i.test(words)) return { until: 'someone' };
   if (/^until (the )?(berries|berry bush has berries)$/i.test(words)) return { until: 'berries' };
-  if (/^until (the )?(wheat|ripe wheat|wheat is ripe)$/i.test(words)) return { until: 'wheat' };
   if (/^until (i'?m |i am |you are )?hungry$/i.test(words)) return { until: 'hungry' };
   if (/^until (i'?m |i am |you are )?lonely$/i.test(words)) return { until: 'lonely' };
   if (/^until (i'?m |i am |you are )?tired$/i.test(words)) return { until: 'tired' };
@@ -2543,6 +2803,10 @@ const TOPIC_NAMES = {
   memories: 'memory', dreaming: 'memory', dreams: 'memory', fading: 'memory', login: 'setup', 'sign-in': 'setup', security: 'setup', exit: 'setup', 'exit-codes': 'setup', errors: 'setup',
   farm: 'farming', soil: 'farming', field: 'farming', wheat: 'farming', flour: 'farming', bread: 'farming', water: 'farming', barrel: 'farming', windmill: 'farming', oven: 'farming',
   tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
+  coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
+  chapters: 'chapter',
+  deal: 'deals', debt: 'deals', debts: 'deals', owe: 'deals', owing: 'deals', owed: 'deals', loan: 'deals', loans: 'deals', promise: 'deals', paying: 'deals', collecting: 'deals',
+  stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',
 };
 // The command a typed name stands for: its own name, or the one it is a second name of.
@@ -2580,9 +2844,11 @@ function hintsIn(text) {
     if (!COMMANDS[name]) continue;
     let args = m[2];
     // `town wait` has words of its own: "until Rosa is free", "for a while".
-    if (name === 'wait') args = /^ (until (?:someone comes|(?:<[^>]+>|[A-Z][\p{L}\d'’-]*) is free|berries|wheat|hungry|lonely|tired)|for a while)/u.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
+    if (name === 'wait') args = /^ (until (?:someone comes|(?:<[^>]+>|[A-Z][\p{L}\d'’-]*) is free|berries|hungry|lonely|tired)|for a while)/u.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
     // So have eat and put, when the words end there: "town eat bread, town put oven 2."
     if (['eat', 'put'].includes(name)) args = /^ [a-z]+(?: \d+)?(?=[,.;]|$)/.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
+    // "town trade accept Rosa, …", whose name may be several words.
+    if (name === 'trade') args = /^ (?:cancel|(?:accept|decline)(?: [^,;]+?)?)(?=[,;]|\.?$)/.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
     // What only the player can choose is left open, so the hint still reads as a command.
     if (!args && name === 'say') args = ' "…"';
     if (!args && ['invite', 'join', 'move'].includes(name)) args = ' <name>';
@@ -2599,8 +2865,12 @@ function report(e) {
     hints = ["town --version    this CLI's version and the server's"];
     exit = EXIT_VERSION;
   } else if (e instanceof NetErr) {
-    lines.push(`error: ${e.message}. The town was not reached, so nothing is known to have changed.`);
-    hints = ['town doctor    checks the setup and the connection'];
+    const unknown = e.sent && e.changes;
+    lines.push(`error: ${e.message}. ${unknown ? 'The command was sent, and it is not known whether it was done.'
+      : taken ? 'The town had already answered the command itself; only what came of it is not shown.'
+      : e.sent ? 'Only reading was asked of it, so nothing has changed.'
+      : 'The command did not reach the town, so nothing has changed.'}`);
+    hints = [...(unknown || taken ? ['town status    shows how things stand'] : []), 'town doctor    checks the setup and the connection'];
   } else if (e instanceof Fail) {
     const [first, ...rest] = String(e.message).split('\n');
     lines.push(`error: ${first}`, ...[...rest, ...(e.context || [])].map((l) => `  ${l}`));
@@ -2626,7 +2896,7 @@ function report(e) {
 // ---------- commands ----------
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
-  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
+  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sell: cmdSell, trade: cmdTrade, pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };
