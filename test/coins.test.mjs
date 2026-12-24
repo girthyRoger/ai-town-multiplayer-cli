@@ -215,7 +215,8 @@ test('a command that was answered as done and then was not is told as the town t
   assert.equal(told(await go('log'))[0], sale);
   f.town.notDone({ command: 'sell', what: 'flour', count: 5, reason: 'asleep', why: 'You were asleep.' });
   const { events } = JSON.parse((await go('wait', '--timeout', '1', '--json')).out);
-  const { seq: _, at: __, ...event } = events[0];
+  const { seq: _, at: __, line, ...event } = events[0];
+  assert.equal(line, event.text);
   assert.deepEqual(event, { kind: 'notDone', wakes: true, command: 'sell', what: 'flour', count: 5, reason: 'asleep', text: 'You did not sell 5 flour after all. Why, at the time: You were asleep.' });
   s.close();
 });
