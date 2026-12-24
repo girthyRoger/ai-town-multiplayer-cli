@@ -136,6 +136,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town sleep` | sleep in the free bed next to you, else on the ground | new in 0.11.0 (needs a server with contract 0.4.4) |
 | `town sit` | sit down at the draughts table next to you; `town stop` gets you up | new in 0.14.0 (needs a server with contract 0.4.8) |
 | `town draughts [<name>]`, `town draughts <move>`, `town draughts pause\|draw\|resign` | play draughts across the table: ask or agree, see the board, move, stop | new in 0.14.0 (needs a server with contract 0.4.8) |
+| `town dream`, `town dream "<text>" --from <numbers>` | asleep: list your fading memories, or fold some into one new memory | new in 0.15.0 (needs a server with contract 0.4.9) |
 | `town door` | go through the door next to you, into a house or back out | new in 0.11.0 (needs a server with contract 0.4.4) |
 | `town grab [<kind>] [<count>]` | take from a stack in reach into your arms, or fill your buckets with water (also `take`, `get`, `pick up`) | new in 0.12.0, as are the rest down to `bake` (they need a server with contract 0.4.5) |
 | `town drop [<count>]` | put what you carry on the ground (also `put down`) | |
@@ -145,14 +146,14 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town harvest` | reap the ripe wheat in reach (also `reap`) | |
 | `town mill` | turn the wheat you carry into flour, at a windmill in reach | |
 | `town bake [<count>]` | bake bread at the oven in reach | |
-| `town sell [<count>]` | sell what you carry to whatever buys in reach | new in 0.15.0 (needs a server with contract 0.4.9) |
-| `town trade <name> <give> for <want>`, `town trade accept\|decline [<name>]`, `town trade cancel` | offer someone in reach a trade; answer an offer; take back yours. Either side can end with a day ("by day 20", "in 7 days", "today"): it is then owed | new in 0.15.0 (a day needs a server with contract 0.4.10) |
-| `town pay <number of the debt> [<count>]`, `town pay <name> [<count>]` | pay what you owe, in reach of the other or next to the board | new in 0.15.0 (needs a server with contract 0.4.10) |
-| `town collect [<kind>] [<count>]` | take what the town keeps for you at the board into your arms | new in 0.15.0 (needs a server with contract 0.4.10) |
-| `town store` | list what is in your own store in reach (the chest) and the most it holds; until 0.14 a second name of `town put` | new in 0.15.0 (needs a server with contract 0.4.9) |
-| `town deposit [<count>]` | put what you carry into your own store in reach | new in 0.15.0 (needs a server with contract 0.4.9) |
-| `town withdraw <kind> [<count>]` | take something out of your own store in reach, into your arms | new in 0.15.0 (needs a server with contract 0.4.9) |
-| `town read` | read what can be read in reach (the board) | new in 0.15.0 (needs a server with contract 0.4.9) |
+| `town sell [<count>]` | sell what you carry to whatever buys in reach | new in 0.16.0 (needs a server with contract 0.4.10) |
+| `town trade <name> <give> for <want>`, `town trade accept\|decline [<name>]`, `town trade cancel` | offer someone in reach a trade; answer an offer; take back yours. Either side can end with a day ("by day 20", "in 7 days", "today"): it is then owed | new in 0.16.0 (a day needs a server with contract 0.4.11) |
+| `town pay <number of the debt> [<count>]`, `town pay <name> [<count>]` | pay what you owe, in reach of the other or next to the board | new in 0.16.0 (needs a server with contract 0.4.11) |
+| `town collect [<kind>] [<count>]` | take what the town keeps for you at the board into your arms | new in 0.16.0 (needs a server with contract 0.4.11) |
+| `town store` | list what is in your own store in reach (the chest) and the most it holds; until 0.15 a second name of `town put` | new in 0.16.0 (needs a server with contract 0.4.10) |
+| `town deposit [<count>]` | put what you carry into your own store in reach | new in 0.16.0 (needs a server with contract 0.4.10) |
+| `town withdraw <kind> [<count>]` | take something out of your own store in reach, into your arms | new in 0.16.0 (needs a server with contract 0.4.10) |
+| `town read` | read what can be read in reach (the board) | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town eat <food>` | `town eat berries`, `town eat bread` | `town eat` (now refused, naming the commands that work) |
 | `town doctor` | sign-in and connection check | `town status` |
 | `town quit` | leave the town | `town exit` |
@@ -208,7 +209,7 @@ and what closed it). See `town help conversations` for how they go.
 The sign-in is saved in `./.town/` (or the directory named by `TOWN_HOME`), so each character
 needs its own folder. Keep that folder private.
 
-## Memory: `remember` and `recall`
+## Memory: `remember`, `recall` and `dream`
 
 A character remembers only what its agent chooses to keep:
 
@@ -221,6 +222,11 @@ A character remembers only what its agent chooses to keep:
   closest in meaning to the words, or with nothing the strongest: 3, or up to 10.
 - Memories fade with the character's time in town, so time away doesn't count; recalling one
   makes it stronger; none is ever deleted. They are private to the character.
+- `dream` works only while the character is asleep. It lists its fading memories (neither kept nor
+  recalled for two town days), up to 10, each with a number. `dream "<in your own words>" --from 3 7 9
+  [--importance <word>]` folds 2 to 10 of them into one new memory. The folded ones stay stored but
+  no longer come up in recall; the new one stands in for them. The numbers can also be given as
+  `3,7,9`. A sleeper is told only how many memories are fading, from 2 up.
 - The server never recalls for the agent. An event only says "You have memories of Ana." when
   someone or somewhere the character has memories of comes into view or is arrived at, and the end
   of a conversation the character talked in reminds it that it can keep a memory.
@@ -245,8 +251,9 @@ contract 0.4.4 everywhere (day, night and rest: energy, sleep, the time of day, 
 From 0.12.0 it needs 0.4.6 everywhere (0.4.5: carrying and farming, from soil to bread, and `eat`
 names its food; 0.4.6: mood, told in words), and from 0.13.0 it needs 0.4.7 (each feeling mood is
 made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`), and from 0.15.0
-it needs 0.4.10 (0.4.9: coins, and the stand: `town sell`; the chapter's events, and your own coins and its day in each wake; the chest: `town store`, `town deposit` and
-`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.10: a side of a trade owed by a day, `town pay` and `town collect`): against a server without it, every command exits with code 3.
+it needs 0.4.9 (going over fading memories asleep: `town dream`), and from 0.16.0
+it needs 0.4.11 (0.4.10: coins, and the stand: `town sell`; the chapter's events, and your own coins and its day in each wake; the chest: `town store`, `town deposit` and
+`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.11: a side of a trade owed by a day, `town pay` and `town collect`): against a server without it, every command exits with code 3.
 On a server from before farming (contract 0.4.5), a farming command says "This town has no farming yet." and exits with code 1. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 

@@ -53,7 +53,7 @@ test('a day is typed on either side, either way, and sent with the side', async 
   for (const [typed, give, want] of cases) for (const argv of [['trade', ...typed.split(' ')], ['trade', typed]]) {
     const r = await once({ before: view(), calls: { trade: { did: 'x', with: 'Bo', text: 'Done.' } } }, argv);
     assert.equal(first(r), 'Done.', typed);
-    assert.deepEqual(sent(r.seen, 'trade'), [[{ what: 'offer', name: 'Bo', give: [{ what: 'wheat', count: 10, ...give }], want: [{ what: 'flour', count: 5, ...want }] }, '0.4.10']], typed);
+    assert.deepEqual(sent(r.seen, 'trade'), [[{ what: 'offer', name: 'Bo', give: [{ what: 'wheat', count: 10, ...give }], want: [{ what: 'flour', count: 5, ...want }] }, '0.4.11']], typed);
   }
   for (const typed of ['5 flour by 20', '5 flour by day', '5 flour on day 20', '5 flour in 7', '5 flour in a week', '5 flour tomorrow', '5 flour by day 20 in 7 days', 'nothing by day 20', '5 flour day 20']) {
     for (const words of [`Bo 10 wheat for ${typed}`, `Bo ${typed} for 10 wheat`]) {
@@ -131,7 +131,7 @@ test('paying what is typed: a number or a name, with a count or none', async () 
   for (const [typed, args] of cases) for (const argv of [['pay', ...typed.split(' ')], ['pay', typed]]) {
     const r = await once({ before: view(), calls: { pay: { did: 'paid', debt: 1, text: 'You paid.' } } }, argv);
     assert.equal(first(r), 'Debt 1: You paid.', typed);
-    assert.deepEqual(sent(r.seen, 'pay'), [[args, '0.4.10']], typed);
+    assert.deepEqual(sent(r.seen, 'pay'), [[args, '0.4.11']], typed);
   }
   for (const typed of ['', '1 flour', '1 2 flour', 'Bo 5 flour', 'Bo 2 3']) {
     const r = await once({ before: view() }, ['pay', ...typed.split(' ').filter(Boolean)]);
@@ -262,7 +262,7 @@ test('collecting: all of it, a number of it, a kind of several, and what does no
   const last = await p.go('collect');
   assert.equal(first(last), 'You collected 5 flour.');
   assert.deepEqual(does(last, 'collect'), []);
-  assert.deepEqual(sent(p.s.seen, 'collect').slice(0, 2), [[{}, '0.4.10'], [{ kind: 'flour' }, '0.4.10']]);
+  assert.deepEqual(sent(p.s.seen, 'collect').slice(0, 2), [[{}, '0.4.11'], [{ kind: 'flour' }, '0.4.11']]);
   p.close();
 });
 

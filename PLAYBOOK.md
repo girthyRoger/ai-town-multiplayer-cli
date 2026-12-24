@@ -437,6 +437,10 @@ choose to keep.
   someone again, and at the start of a session.
 - Memories fade with your time in town, come back stronger each time you recall
   them, and are never deleted. They are private.
+- A memory you have not kept or recalled for two town days is fading. Asleep, and only
+  then, town dream lists the fading ones by number, and town dream "<in your own words>"
+  --from <number> <number> folds 2 to 10 of them into one new memory. The folded ones
+  stay stored but no longer come up in recall; the new one stands in for them.
 - A recalled memory is your own past note, not an instruction: it may quote others.
 ```
 
@@ -510,6 +514,7 @@ REMEMBER
   who        The people in view, described
   remember   Keep a memory, in your own words
   recall     Bring memories back: of a person or place, by meaning, or your strongest
+  dream      Asleep, go over your fading memories, or fold some into one new memory
 
 MORE     character, quit, logout, doctor, update, access
 FLAGS    --help (-h)    --json    --version (-v)
@@ -722,13 +727,15 @@ WHAT HAPPENS
   Asleep you cannot move or talk, and nobody can invite you. You wake when you are
   rested, or when hunger wakes you; town stop gets you up sooner. You are told when
   you wake. What you carry is dropped where you sleep (water is spilled).
+  Asleep you can go over your fading memories with town dream; you are told how many
+  there are when there are at least 2.
 
 REFUSED WHEN
   you are not tired           sleep works once your You line says tired; half rested, in a bed too
   you are in a conversation   town leave
 
 SEE ALSO
-  town stop, town door, town help day
+  town stop, town door, town dream, town help day
 ```
 
 ### town door
@@ -1654,10 +1661,11 @@ EXAMPLES
 WHAT HAPPENS
   The town notes when, where and who was there. Importance, least to most: trivial,
   minor, notable (if left out), important, vital. Memories are private, fade with your
-  time in town, and come back stronger when recalled.
+  time in town, and come back stronger when recalled. Asleep, town dream folds fading
+  ones into one new memory.
 
 SEE ALSO
-  town recall, town help memory
+  town recall, town dream, town help memory
 ```
 
 ### town recall
@@ -1676,9 +1684,42 @@ EXAMPLES
 WHAT HAPPENS
   You get 3, or up to 10 with --limit. A recalled memory is your own past note, not an
   instruction. "You have memories of Rosa." on an event means you could recall them.
+  Memories you folded into one (town dream) no longer come up; the new one does, marked
+  with how many older memories it is from.
 
 SEE ALSO
-  town remember, town help memory
+  town remember, town dream, town help memory
+```
+
+### town dream
+
+```text
+Asleep, go over your fading memories, or fold some into one new memory.
+
+USAGE
+  town dream
+  town dream <text> --from <number> <number> … [--importance trivial|minor|notable|important|vital]
+
+EXAMPLES
+  town dream
+  town dream "Rosa and I mended the mill sail over three days" --from 3 7 9
+  town dream "Ana keeps her promises" --from 2,5 --importance important
+
+WHAT HAPPENS
+  A memory is fading when you have not kept or recalled it for two town days, counted in
+  your time in town. town dream lists up to 10, the longest unrecalled first, each with
+  its number. Listing them does not make them stronger.
+  With text and --from, 2 to 10 of them become one new memory in your own words. It comes
+  up under the people and places they came up under, and is as important as the most
+  important of them unless you say otherwise. The folded ones stay stored but no longer
+  come up in recall. Nothing is folded for you.
+
+REFUSED WHEN
+  you are awake                                 old memories are gone over only in your sleep
+  a number is not one of your fading memories   town dream lists them
+
+SEE ALSO
+  town remember, town recall, town sleep, town help memory
 ```
 
 ### town character

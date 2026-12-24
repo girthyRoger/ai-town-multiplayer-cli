@@ -252,7 +252,7 @@ test('help states the rules of a trade, and no price nor whom to trade with; an 
   assert.ok(flat.includes('is told exactly why. The other is told only that they could not give it, or could not take it.'));
   assert.doesNotMatch(flat, /\b(?:should|better|best|worth|fair|cheap|try to|tip:|recommend|haggle|profit)\b/i);
   assert.ok(playbookText().includes('### town trade\n'));
-  assert.ok(NEWS.find(([v]) => v === '0.15')[1].some(([title]) => title === 'Trades'));
+  assert.ok(NEWS.find(([v]) => v === '0.16')[1].some(([title]) => title === 'Trades'));
   for (const argv of [['trade', 'accept'], ['read']]) {
     const r = await once({ before: view(), served: ['0.4.8'], lacks: [argv[0]] }, argv);
     assert.deepEqual([r.code, r.out], [3, ''], argv[0]);
