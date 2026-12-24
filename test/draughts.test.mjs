@@ -112,6 +112,10 @@ test('what Next offers, the server takes: talk across the board, no walk out of 
   // Asked to play from across the room, in a talk: the server would refuse the walk.
   const asked = await once({ before: view({ ...talk, things: [table({ distance: 5 })], me: { draughtsAsk: { by: 'Rowan', to: 'you' } } }) }, ['status']);
   assert.doesNotMatch(asked.out, /town move draughts/);
+  // Walking over to an accepted talk, next to the table: the server would refuse the game.
+  const c = { ...talk.conversation, state: 'accepted' };
+  const going = await once({ before: room({ conversation: c, me: { draughtsAsk: { by: 'Rowan', to: 'you' } } }) }, ['status']);
+  assert.doesNotMatch(going.out, /\n  town draughts /);
   const eating = await once({ before: seated({ ...talk, me: { seated: true, eating: { kind: 'bread' }, doing: { kind: 'talking', text: 'talking with Moss' } } }) }, ['status']);
   assert.match(eating.out, /\n  town stop +stop eating, and get up from the table\n/);
 });
@@ -127,11 +131,21 @@ test('a move is named by its squares, a late one is not called played, and refus
   const after = playing({ moves: 1, yourTurn: false });
   assert.equal((await send({ before: playing(), after, calls: { draughts: moved } }, ['draughts', '9', '14'])).sent.move, '9-14');
   assert.equal((await send({ before: playing({ legal: [{ move: '9x18', captures: 1 }] }), after, calls: { draughts: moved } }, ['draughts', '9-18'])).sent.move, '9x18');
-  const over = { seq: 6, at: 1797728700000, kind: 'draughts', what: 'over', how: 'tooSlow', result: 'lost', with: { name: 'Rowan' }, text: 'Rowan beat you at draughts: you made no move for 5 minutes.' };
+  const over = { seq: 10, at: 1797728700000, kind: 'draughts', what: 'over', how: 'tooSlow', result: 'lost', with: { name: 'Rowan' }, text: 'Rowan beat you at draughts: you made no move for 5 minutes.' };
   const base = { status: 'ok', cursor: 5, events: [], upTo: 6, more: false, held: 0, worldId: 'w1', inWorld: true };
   const late = await send({ before: playing(), after: seated(), calls: { draughts: moved, listen: (args) => (args.done ? base : { ...base, events: [over] }) } }, ['draughts', '9-14']);
   assert.deepEqual([late.code, late.out], [1, '']);
   assert.match(late.err, /^error: Your move came too late\. Rowan beat you at draughts: you made no move for 5 minutes\.\n/);
+  // With a watch running, the watch is told of it, and the command reads it in the log.
+  const watched = { ...base, status: 'following' };
+  const played = (events) => send({ before: playing(), after: seated(), calls: { draughts: moved, listen: watched, log: { worldId: 'w1', inWorld: true, events } } }, ['draughts', '9-14']);
+  const heard = await played([{ ...over, seq: 3 }, over]);
+  assert.deepEqual([heard.code, heard.out], [1, '']);
+  assert.match(heard.err, /^error: Your move came too late\./);
+  // The other gave up as it arrived: whether it was played can't be told, so it isn't claimed.
+  const quit = await played([{ ...over, how: 'resigned', result: 'won', text: 'You beat Rowan at draughts: Rowan resigned.' }]);
+  assert.match(quit.out, /^The game ended as that arrived\. You beat Rowan at draughts: Rowan resigned\.\n/);
+  assert.match((await played([{ ...over, how: 'noPieces', result: 'won', text: 'You beat Rowan.' }])).out, /^You moved 9-14\.\n/);
   const far = await once({ before: room(), calls: { sit: { refuse: "There's nowhere to sit within reach. Nearest: a draughts table 5 cells south." } } }, ['sit']);
   assert.match(far.err, /\nhint: town move draughts table /);
   const kept = await once({ before: room(), calls: { invite: { refuse: "Your invite to Moss wasn't sent: you're playing draughts with Rowan, and would have to leave the table. town draughts pause asks Rowan to stop for now." } } }, ['invite', 'Moss']);
@@ -145,7 +159,7 @@ test('a move is named by its squares, a late one is not called played, and refus
 test('draw and resign say what they did, and the game is told in a wake, a watch and the log', async () => {
   const drawn = await once({ before: playing(), after: playing({ drawAsked: 'you' }), calls: { draughts: { did: 'asked', with: 'Rowan' } } }, ['draughts', 'draw']);
   assert.match(drawn.out, /^You ask Rowan to call the game a draw\. Rowan's next move turns it down\.\n/);
-  const gone = await once({ before: playing(), after: seated(), calls: { draughts: { did: 'resigned', with: 'Rowan' } } }, ['draughts', 'resign', '--json']);
+  const gone = await once({ before: playing(), after: seated(), calls: { draughts: { did: 'resigned', with: 'Rowan' }, log: { worldId: 'w1', inWorld: true, events: [{ seq: 10, at: 1797728700000, kind: 'draughts', what: 'over', how: 'resigned', result: 'lost', with: { name: 'Rowan' }, text: 'Rowan beat you at draughts: you resigned.' }] } } }, ['draughts', 'resign', '--json']);
   assert.equal(JSON.parse(gone.out).did, 'resigned');
   const texts = ['Rowan moved 18-14. It is your turn.', 'Moss beat Sorrel at draughts.'];
   const events = [{ kind: 'draughts', what: 'turn', with: { name: 'Rowan' }, text: texts[0] }, { kind: 'draughtsNews', what: 'over', members: [{ name: 'Moss' }, { name: 'Sorrel' }], text: texts[1] }]

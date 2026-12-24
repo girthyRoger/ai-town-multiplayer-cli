@@ -160,7 +160,8 @@ test('a refusal exits 1 with error: and a hint: that is a command; needing a hum
 });
 
 test('every command prints the one layout, keeps its --json keys, and offers commands that run', async () => {
-  const fixtures = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'json-keys-0.9.2.json'), 'utf8'));
+  // As CLI 0.9.2 printed them; for a command that came later, as its first release did.
+  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
   const offered = new Set();
   for (const [name, scene] of Object.entries(SCENES)) {
     const s = await standin(scene);
@@ -180,7 +181,8 @@ test('every command prints the one layout, keeps its --json keys, and offers com
     const j = await run(town, s.home, [...scene.argv, '--json']);
     assert.equal(j.code, 0, `${name} --json: ${j.err}`);
     const keys = keysOf(JSON.parse(j.out));
-    assert.deepEqual((fixtures[name] ?? []).filter((k) => !keys.has(k)), [], `${name} --json lost keys`);
+    assert.ok(fixtures[name], `${name}: record its --json keys in test/fixtures (node tools/standin.mjs record town.mjs)`);
+    assert.deepEqual(fixtures[name].filter((k) => !keys.has(k)), [], `${name} --json lost keys`);
     s.close();
   }
   // Every command offered under Next is understood as printed.

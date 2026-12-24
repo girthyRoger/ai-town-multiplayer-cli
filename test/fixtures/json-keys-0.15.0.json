@@ -1,0 +1,23 @@
+{
+ "dream": [
+  "fading",
+  "memories",
+  "memories[].from",
+  "memories[].importance",
+  "memories[].inTownAgoMs",
+  "memories[].keptAt",
+  "memories[].n",
+  "memories[].people",
+  "memories[].place",
+  "memories[].recalls",
+  "memories[].text",
+  "trust"
+ ],
+ "dream, folding": [
+  "from",
+  "importance",
+  "keptAt",
+  "people",
+  "text"
+ ]
+}
