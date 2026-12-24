@@ -48,7 +48,7 @@ test('help has three layers, needs no sign-in, and the playbook is generated fro
 
   const index = await run(town, home, ['help']);
   assert.equal(index.out.trimEnd(), indexText());
-  assert.ok(index.out.split('\n').length <= 46, `town help is ${index.out.split('\n').length} lines`);
+  assert.ok(index.out.split('\n').length <= 47, `town help is ${index.out.split('\n').length} lines`);
   assert.match(index.out, /town help play\s+how a turn goes: read this one first/);
   assert.ok(index.out.indexOf('  watch') < index.out.indexOf('  wait'), 'watch is listed before wait');
   // Every command is taught exactly once, and every command has the parts of a help page.
@@ -168,7 +168,7 @@ test('every command prints the one layout, keeps its --json keys, and offers com
     assert.equal(r.code, 0, `${name}: ${r.err}`);
     assert.deepEqual(retiredIn(r.out), [], name);
     // Parts in one order: the result, You, (In view), (Good to know), Next. Next is last.
-    if (!['character', 'doctor', 'remember', 'recall', 'quit'].includes(name)) {
+    if (!['character', 'doctor', 'remember', 'recall', 'dream', 'dream, folding', 'quit'].includes(name)) {
       const at = ['You: Ada', 'In view:', 'Good to know:', 'Next:'].map((label) => r.out.indexOf(`\n${label}`) + r.out.startsWith(label)).filter((i) => i > 0);
       assert.ok(r.out.includes('You: Ada, ') && r.out.includes('\nNext:\n'), `${name}: ${r.out}`);
       assert.deepEqual(at, [...at].sort((a, b) => a - b), `${name}: parts out of order`);

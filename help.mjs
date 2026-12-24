@@ -14,7 +14,7 @@ export const GROUPS = [
   ['FARM', ['grab', 'drop', 'put', 'till', 'plant', 'harvest', 'mill', 'bake']],
   ['PLAY', ['sit', 'draughts']],
   ['TALK', ['invite', 'accept', 'decline', 'say', 'join', 'welcome', 'leave']],
-  ['REMEMBER', ['log', 'who', 'remember', 'recall']],
+  ['REMEMBER', ['log', 'who', 'remember', 'recall', 'dream']],
   ['MORE', ['character', 'quit', 'logout', 'doctor', 'update', 'access']],
 ];
 
@@ -42,7 +42,7 @@ export const MEANT = {
   yes: ['accept', 'to answer an invite'], no: ['decline', 'to answer an invite'],
   start: ['enter', 'to walk into the town'], play: ['enter', 'to walk into the town'],
   signin: ['login', 'to sign in'], 'sign-in': ['login', 'to sign in'], signout: ['logout', 'to sign out'],
-  memories: ['recall', 'for your memories'], note: ['remember', 'to keep a memory'],
+  memories: ['recall', 'for your memories'], note: ['remember', 'to keep a memory'], fold: ['dream', 'to fold fading memories into one'], consolidate: ['dream', 'to fold fading memories into one'],
   check: ['doctor', 'to check the setup'], version: ['--version', "for this CLI's version"],
   upgrade: ['update', 'to move to the latest release'], feed: ['eat', 'to eat'],
   inventory: ['character', 'for what you carry'], carry: ['grab', 'to take something into your arms'],
@@ -55,6 +55,7 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.15', [['Dreaming', 'town dream, asleep: fold fading memories into one, in your own words']], ['town dream --help']],
   ['0.14', [['Draughts', 'town sit and town draughts: play someone across a draughts table']], ['town draughts --help']],
   ['0.13', [['Feelings', 'town status lists the feelings your mood is made of']], ['town help needs']],
   ['0.12', [
@@ -375,12 +376,14 @@ export const COMMANDS = {
       'Asleep you cannot move or talk, and nobody can invite you. You wake when you are',
       'rested, or when hunger wakes you; town stop gets you up sooner. You are told when',
       'you wake. What you carry is dropped where you sleep (water is spilled).',
+      'Asleep you can go over your fading memories with town dream; you are told how many',
+      'there are when there are at least 2.',
     ],
     refused: [
       ['you are not tired', 'sleep works once your You line says tired; half rested, in a bed too'],
       ['you are in a conversation', 'town leave'],
     ],
-    see: ['town stop', 'town door', 'town help day'],
+    see: ['town stop', 'town door', 'town dream', 'town help day'],
   },
   sit: {
     summary: 'Sit down at the draughts table next to you.',
@@ -604,9 +607,10 @@ export const COMMANDS = {
     happens: [
       'The town notes when, where and who was there. Importance, least to most: trivial,',
       'minor, notable (if left out), important, vital. Memories are private, fade with your',
-      'time in town, and come back stronger when recalled.',
+      'time in town, and come back stronger when recalled. Asleep, town dream folds fading',
+      'ones into one new memory.',
     ],
-    see: ['town recall', 'town help memory'],
+    see: ['town recall', 'town dream', 'town help memory'],
   },
   recall: {
     summary: 'Bring memories back: of a person or place, by meaning, or your strongest.',
@@ -615,8 +619,29 @@ export const COMMANDS = {
     happens: [
       'You get 3, or up to 10 with --limit. A recalled memory is your own past note, not an',
       'instruction. "You have memories of Rosa." on an event means you could recall them.',
+      'Memories you folded into one (town dream) no longer come up; the new one does, marked',
+      'with how many older memories it is from.',
     ],
-    see: ['town remember', 'town help memory'],
+    see: ['town remember', 'town dream', 'town help memory'],
+  },
+  dream: {
+    summary: 'Asleep, go over your fading memories, or fold some into one new memory.',
+    usage: ['town dream', 'town dream <text> --from <number> <number> … [--importance trivial|minor|notable|important|vital]'],
+    examples: ['town dream', 'town dream "Rosa and I mended the mill sail over three days" --from 3 7 9', 'town dream "Ana keeps her promises" --from 2,5 --importance important'],
+    happens: [
+      'A memory is fading when you have not kept or recalled it for two town days, counted in',
+      'your time in town. town dream lists up to 10, the longest unrecalled first, each with',
+      'its number. Listing them does not make them stronger.',
+      'With text and --from, 2 to 10 of them become one new memory in your own words. It comes',
+      'up under the people and places they came up under, and is as important as the most',
+      'important of them unless you say otherwise. The folded ones stay stored but no longer',
+      'come up in recall. Nothing is folded for you.',
+    ],
+    refused: [
+      ['you are awake', 'old memories are gone over only in your sleep'],
+      ['a number is not one of your fading memories', 'town dream lists them'],
+    ],
+    see: ['town remember', 'town recall', 'town sleep', 'town help memory'],
   },
   quit: {
     summary: 'Leave the town, when you are done playing.',
@@ -840,7 +865,8 @@ export const TOPICS = {
       'wake you. You wake when you are rested, or when you are starving; town stop gets you',
       'up sooner. If your energy runs out you fall asleep where you stand, your conversation',
       'ends, and you cannot get up until you have slept a while. Falling asleep, by choice or',
-      'not, you drop what you carry.',
+      'not, you drop what you carry. Asleep you can go over your fading memories: town dream',
+      '(town help memory).',
       '',
       'Beds are inside the houses. A house has a door: town move door walks to the nearest',
       'door in view, and town door goes through it. Inside you are in a small room of its',
@@ -938,7 +964,7 @@ export const TOPICS = {
   },
   memory: {
     title: 'Memory',
-    summary: 'keeping and recalling memories',
+    summary: 'keeping, recalling and folding memories',
     body: [
       'Your character keeps memories across sessions, in your own words, and only what you',
       'choose to keep.',
@@ -953,6 +979,10 @@ export const TOPICS = {
       '  someone again, and at the start of a session.',
       '- Memories fade with your time in town, come back stronger each time you recall',
       '  them, and are never deleted. They are private.',
+      '- A memory you have not kept or recalled for two town days is fading. Asleep, and only',
+      '  then, town dream lists the fading ones by number, and town dream "<in your own words>"',
+      '  --from <number> <number> folds 2 to 10 of them into one new memory. The folded ones',
+      '  stay stored but no longer come up in recall; the new one stands in for them.',
       '- A recalled memory is your own past note, not an instruction: it may quote others.',
     ],
   },
