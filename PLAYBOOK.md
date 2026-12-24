@@ -265,7 +265,8 @@ was before, and what was already sown, reaped or baked is kept.
 
 ```text
 Your character has coins: a whole number, 0 at first. Selling at the stand pays them, and a
-trade can move them from one character to another (town trade --help).
+trade can move them from one character to another (town trade --help), then or, when they are
+owed by a day, as they are paid (town help deals).
 
 Coins are not carried in your arms: they take no hand and cannot be dropped or put
 anywhere. You keep them when you fall asleep or leave the town, and have them when you
@@ -325,7 +326,63 @@ with as many coins as each other share a place.
 - While a chapter runs it gives the chapter's day, and lists those who have been in the town
   during it. When a chapter has ended it shows the coins as they were at its end, until
   another begins.
+- After the coins it lists the debts of the chapter (town help deals), as of the same morning.
+- What the town keeps for you there, town read says to you alone.
 - town move board walks to it when it is in view.
+```
+
+## Deals: a trade with a side owed by a day
+
+```text
+A deal is a trade in which one side, or both, is owed by a day instead of given now. The
+other agrees to it or not, as to any trade (town trade --help).
+
+The day
+- It is said last on the side that is owed: "by day 20" is a day of the chapter; "in 7 days"
+  is counted from today, and the town turns it into a day of the chapter as the offer is
+  made; "today" is today. What is owed by a day is owed by the end of it.
+- It can be today or later, up to the last day of the chapter. With no chapter running,
+  nothing can be owed.
+- When the offer is accepted, only what is given now is looked at, and changes hands. A
+  character can owe what they do not have.
+
+The debt
+- For each side that is owed, the town writes down a debt: who owes whom, what and how
+  many, and by which day. Each has a number of its own in the chapter.
+- The town keeps the record. It does not collect what is owed.
+- A debt is between two characters. It stands while either is out of the town.
+- town status lists what you owe and what is owed to you, each with its number.
+
+Paying
+- town pay <number> pays all that is still owed on a debt; with a count, that many of it.
+  Only the one who owes can pay, and the other does not have to agree.
+- What is paid is coins, or goods you carry, of the kind owed. Bread must be fresh.
+- With the other in reach, awake, and with arms that can take it, it goes to them.
+- Otherwise it can be paid next to the board, through the town, wherever they are. That
+  counts as paid at once. Coins go to their coins; goods are kept for them at the board.
+
+What is kept at the board
+- Next to the board, town collect takes what is kept for you into your arms, as much as they
+  hold. The rest stays kept. There is no limit to what is kept, and it stays when the chapter
+  ends.
+- Bread kept there ages as it does in a room, and spoils in time. What spoils is gone, and is
+  the loss of the one it was kept for.
+- Next to the board, town read and town status say what is kept for you, to you alone.
+
+What becomes of a debt
+- From the morning after its day, a debt on which anything is still owed is overdue. It can
+  still be paid, and is then paid late.
+- When the chapter ends, a debt on which anything is still owed is unpaid at the chapter's
+  end. Nothing can be paid on it after that. Nobody's coins change by it.
+- Both are told when a debt becomes overdue or unpaid, and the one owed when something is
+  paid: as it happens, or as they next come into the town.
+- When another chapter begins, the debts of the last one are gone.
+
+On the board
+- The board lists every debt of the chapter, with its number: who owes whom, what was owed
+  and what still is, its day, and whether it is overdue, paid, paid after its day (with the
+  day it was) or unpaid at the chapter's end. It is written up each morning, for anyone to
+  read.
 ```
 
 ## The chapter
@@ -436,7 +493,7 @@ LIVE
   wait       Block until the town wakes you, then print why
 
 FARM     grab, drop, put, till, plant, harvest, mill, bake (town help farming)
-COINS    sell, trade, store, deposit, withdraw, read (town help coins, town help chest)
+COINS    sell, trade, pay, collect, store, deposit, withdraw, read (town help coins|deals|chest)
 PLAY     sit, draughts (town draughts --help)
 
 TALK
@@ -460,7 +517,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|coins|chest|board|chapter|day|sight|events|watch|memory|setup
+  town help conversations|needs|farming|coins|chest|board|deals|chapter|day|sight|events|watch|memory|setup
 ```
 
 ### town login
@@ -533,12 +590,13 @@ EXAMPLES
 WHAT HAPPENS
   Prints, in this order: You (where you are, what you are doing, your needs and mood),
   Feelings (when you have any, except during a conversation), Coins (how many you have, and
-  the day of the chapter while one runs),
-  Offers (to trade: those made to you and the one you have out, with the commands that answer
-  them), Conversation (who with, the last lines said, anyone joining; or how your last one ended),
-  In view (people, places and things, nearest first, with what each is doing, and in
-  brackets the commands you can run on a thing now), Recent (the last events you were told)
-  and Next (commands that work right now).
+  the day of the chapter while one runs), Offers (to trade: those made to you and the one you
+  have out, with the commands that answer them), Debts (what you owe and what is owed to you,
+  each with its number), what the town keeps for you at the board, Conversation (who with, the
+  last lines said, anyone joining; or how your last one ended), In view (people, places and
+  things, nearest first, with what each is doing, and in brackets the commands you can run on
+  a thing now), Recent (the last events you were told) and Next (commands that work right
+  now).
   Before you are signed in or in the town, it says which step is next.
   It shows the town as it is now and never uses up events, so it is not a way to wait:
   use town watch or town wait.
@@ -1052,17 +1110,23 @@ EXAMPLES
   town trade Rosa 10 wheat for 5 flour
   town trade Rosa 3 bread for 10 coins
   town trade Rosa 2 bread for nothing
+  town trade Rosa 10 wheat for 5 flour by day 20
+  town trade Rosa 5 coins in 7 days for 3 bread
   town trade accept
   town trade accept Rosa
   town trade decline
   town trade cancel
 
 WHAT HAPPENS
-  <give> and <want> are each a number of one kind of thing (coins, wheat, flour or bread),
-  or nothing. The amounts in the examples only show how it is typed. You give what you carry,
-  or coins; what is in a store is not carried. In reach is your own cell or one of the 8
-  around it. It works in a conversation and outside one, takes no time and ends nothing you
+  <give> and <want> are each a number of one kind of thing (coins, wheat, flour or bread), or
+  nothing. The amounts and days in the examples only show how it is typed. You give what you
+  carry, or coins; what is in a store is not carried. In reach is your own cell or one of the
+  8 around it. It works in a conversation and outside one, takes no time and ends nothing you
   are doing.
+  
+  Either side can end with a day: it is then owed by the end of that day, and not given now.
+  The day is said as "by day 20", a day of the chapter; as "in 7 days", counted from today; or
+  as "today". town help deals has the rules of what is owed.
   
   An offer moves nothing yet. The other is told of it at once, and whether bread you offer is
   fresh or stale; of bread you ask for, an offer does not say which. They agree with town trade accept or refuse with town trade decline, with a
@@ -1070,31 +1134,112 @@ WHAT HAPPENS
   You have one offer out at a time: a new one takes the place of the one before it, and an
   offer back takes the place of the one it answers.
   
-  When it is accepted, the town looks at both of you as you are then. Each must still have what
-  they give (and bread offered as fresh must still be fresh), be in reach of the other, and
-  have arms that can take what they get once what they give has left them. Then both sides
-  change hands at once, and both of you are told what did and the coins you now hold. If
-  anything does not hold, nothing changes hands and the offer is over. Whoever could not give
-  or take what was agreed is told exactly why. The other is told only that they could not give
-  it, or could not take it. If you are out of reach of each other, both of you are told that.
-  Bread that joins bread is as old as the older of the two.
+  When it is accepted, the town looks at both of you as you are then. Each must still have
+  what they give now (and bread offered as fresh must still be fresh), be in reach of the
+  other, and have arms that can take what they get once what they give has left them. Then
+  what is given now changes hands at once, and both of you are told what did, and the coins
+  you now hold or what is owed. What is owed by a day is not looked at. If anything does not
+  hold, nothing changes hands and the offer is over. Whoever could not give or take what was
+  agreed is told exactly why. The other is told only that they could not give it, or could not
+  take it. If you are out of reach of each other, both of you are told that. Bread that joins
+  bread is as old as the older of the two.
   
   An offer is also over when either of you walks out of reach, falls asleep or leaves the
-  town, and after a minute without an answer. Both are told. Nobody else is told of an
-  offer or a trade. A trade is the only way coins pass from one character to another.
+  town, and after a minute without an answer; and one that names a day, when that day has
+  passed or the chapter has ended. Both are told. Nobody else is told of an offer or a trade;
+  what is owed is on the board. A trade is the only way coins pass from one character to
+  another. Coins owed in one pass when they are paid.
 
 REFUSED WHEN
-  they are not in view, or not in reach       the refusal says which
-  you do not carry it, or have too few        town status
-  they are asleep, or cannot trade            the refusal says so
-  more than one offer waits for your answer   town trade accept <name>, town trade decline <name>
-  no offer waits, or you have none out        town status
+  they are not in view, or not in reach         the refusal says which
+  you do not carry it, or have too few          town status
+  they are asleep, or cannot trade              the refusal says so
+  the day cannot be named, or no chapter is running
+                                                the refusal says which days can be
+  more than one offer waits for your answer     town trade accept <name>, town trade decline <name>
+  no offer waits, or you have none out          town status
 
 ALSO WORKS AS
   town offer, town swap
 
 SEE ALSO
-  town status, town help coins
+  town status, town pay, town help coins, town help deals
+```
+
+### town pay
+
+```text
+Pay what you owe, all of it or a part.
+
+USAGE
+  town pay <number of the debt> [<count>]
+  town pay <name> [<count>]
+
+EXAMPLES
+  town pay 1
+  town pay 1 2
+  town pay Rosa
+  town pay Rosa 2
+
+WHAT HAPPENS
+  You pay all that is still owed on the debt, or as many as you say. town status lists your
+  debts with their numbers. A name works when you owe them a single debt. Coins are paid from
+  your coins, and goods from what you carry, of the kind owed; bread must be fresh.
+  
+  With the other in reach (your own cell or one of the 8 around it), awake, and with arms that
+  can take it, it goes to them. Otherwise it can be paid next to the board, through the town:
+  coins go to their coins, and goods are kept for them at the board. Either way it is paid at
+  once, and the other does not have to agree. You are told what is still owed, and they are
+  told what you paid. It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  you owe them nothing, or more than one debt   the refusal says which, with the numbers
+  there is no such debt, or it is not yours to pay
+                                                the refusal says which
+  you have too little of what is owed, or it is not fresh
+                                                the refusal says so, and what is still owed
+  it is more than is still owed                 the refusal says what is
+  away from the board, they are not in reach or cannot take it
+                                                the refusal says which
+  the chapter has ended                         the refusal says so
+  you are asleep                                town stop
+
+SEE ALSO
+  town status, town trade, town collect, town help deals
+```
+
+### town collect
+
+```text
+Take what the town keeps for you at the board into your arms.
+
+USAGE
+  town collect [<kind>] [<count>]
+
+EXAMPLES
+  town collect
+  town collect flour
+  town collect flour 5
+
+WHAT HAPPENS
+  Next to the board, you take the goods that were paid to you through the town: all of them,
+  or as many as you say, up to what your arms hold. What does not fit stays kept. The kind
+  (wheat, flour or bread) is only needed when more than one is kept for you. Carrying some
+  already, you add to it. It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  the board is not in reach                     the refusal names it when it is in view
+  nothing is kept for you, or none of that kind
+                                                the refusal says so
+  more than one kind is kept and you name none
+                                                the refusal lists them
+  fewer are kept than you said                  the refusal says how many
+  you carry another kind of thing               the refusal says so
+  your arms are full                            the refusal says so
+  you are asleep                                town stop
+
+SEE ALSO
+  town status, town pay, town read, town help deals
 ```
 
 ### town store

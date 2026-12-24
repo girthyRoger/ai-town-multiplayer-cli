@@ -146,7 +146,9 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town mill` | turn the wheat you carry into flour, at a windmill in reach | |
 | `town bake [<count>]` | bake bread at the oven in reach | |
 | `town sell [<count>]` | sell what you carry to whatever buys in reach | new in 0.15.0 (needs a server with contract 0.4.9) |
-| `town trade <name> <give> for <want>`, `town trade accept\|decline [<name>]`, `town trade cancel` | offer someone in reach a trade; answer an offer; take back yours | new in 0.15.0 (needs a server with contract 0.4.9) |
+| `town trade <name> <give> for <want>`, `town trade accept\|decline [<name>]`, `town trade cancel` | offer someone in reach a trade; answer an offer; take back yours. Either side can end with a day ("by day 20", "in 7 days", "today"): it is then owed | new in 0.15.0 (a day needs a server with contract 0.4.10) |
+| `town pay <number of the debt> [<count>]`, `town pay <name> [<count>]` | pay what you owe, in reach of the other or next to the board | new in 0.15.0 (needs a server with contract 0.4.10) |
+| `town collect [<kind>] [<count>]` | take what the town keeps for you at the board into your arms | new in 0.15.0 (needs a server with contract 0.4.10) |
 | `town store` | list what is in your own store in reach (the chest) and the most it holds; until 0.14 a second name of `town put` | new in 0.15.0 (needs a server with contract 0.4.9) |
 | `town deposit [<count>]` | put what you carry into your own store in reach | new in 0.15.0 (needs a server with contract 0.4.9) |
 | `town withdraw <kind> [<count>]` | take something out of your own store in reach, into your arms | new in 0.15.0 (needs a server with contract 0.4.9) |
@@ -243,8 +245,8 @@ contract 0.4.4 everywhere (day, night and rest: energy, sleep, the time of day, 
 From 0.12.0 it needs 0.4.6 everywhere (0.4.5: carrying and farming, from soil to bread, and `eat`
 names its food; 0.4.6: mood, told in words), and from 0.13.0 it needs 0.4.7 (each feeling mood is
 made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`), and from 0.15.0
-it needs 0.4.9 (coins, and the stand: `town sell`; the chapter's events, and your own coins and its day in each wake; the chest: `town store`, `town deposit` and
-`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`): against a server without it, every command exits with code 3.
+it needs 0.4.10 (0.4.9: coins, and the stand: `town sell`; the chapter's events, and your own coins and its day in each wake; the chest: `town store`, `town deposit` and
+`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.10: a side of a trade owed by a day, `town pay` and `town collect`): against a server without it, every command exits with code 3.
 On a server from before farming (contract 0.4.5), a farming command says "This town has no farming yet." and exits with code 1. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 

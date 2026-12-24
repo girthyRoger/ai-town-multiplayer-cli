@@ -112,7 +112,9 @@ function needState() {
 // events; a player's own standing (their coins and the chapter's day), in a wake and in look; the chest,
 // where each character has a store of their own: town store, town deposit and town withdraw; the board:
 // town read; and trades: town trade.
-const CLI = { version: '0.15.0', build: 'dev', contract: '0.4.9' };
+// Contract 0.4.10 (epic town-g8u) adds deals: a side of a trade owed by a day, the debts written down for
+// it, town pay, and town collect for what the town keeps for you at the board.
+const CLI = { version: '0.15.0', build: 'dev', contract: '0.4.10' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -707,6 +709,9 @@ const THING_ACTION = {
   store: (t) => ['town store', `see what is in your store in the ${t.kind}`],
   deposit: (t) => ['town deposit', `put what you carry into your store in the ${t.kind}`],
   withdraw: (t) => ['town withdraw <kind>', `take that kind out of your store in the ${t.kind}, into your arms`],
+  // One row for all you owe; Next has one per debt (boardSteps).
+  pay: () => ['town pay <number>', 'pay what you owe on that debt'],
+  collect: (t, kind) => [`town collect${kind ? ` ${kind}` : ''}`, `take the ${kind ? `${kind} ` : 'goods '}kept for you at the ${t.kind} into your arms`],
 };
 const commandsAt = (t) => (t.actions || []).map((a) => (THING_ACTION[a] ?? (a === `put ${t.kind}` ? THING_ACTION.put : null))?.(t)).filter(Boolean);
 // The kinds of thing on that way, and those of epic town-3fb: the stand, where what comes of it is sold,
@@ -819,7 +824,10 @@ function draughtsSteps(v, { add, wait, c, inv, talking }) {
   else wait(g.pauseAsked === 'you' || g.drawAsked === 'you' ? `${them} answers or moves` : 'it is your turn');
   if (talking) speak();
   else if (!inv.length && (v.players || []).some((p) => p.name === them && p.actions?.includes('invite'))) add(`town invite ${them}`, `ask ${them} to talk while you play`);
-  for (const p of (v.players || []).slice(0, 4)) if (p.actions?.includes('trade')) tradeStep(p, add);
+  for (const p of (v.players || []).slice(0, 4)) {
+    if (p.actions?.includes('trade')) tradeStep(p, add);
+    paySteps(p, add);
+  }
   if (!g.pauseAsked) add('town draughts pause', `ask ${them} to stop for now and save the game`);
   if (!g.drawAsked) add('town draughts draw', `ask ${them} to call it a draw`);
   add('town draughts resign', `give up: ${them} wins (leaving the table without a pause does the same)`);
@@ -837,6 +845,15 @@ function answerSteps(v, add) {
   }
 }
 // The form of an offer to someone in reach: what is given and wanted is the player's to say.
+// A debt you owe is paid by its number, to someone in reach or next to the board; how much is yours to say.
+const payStep = (number, name, add, at = '') => add(`town pay ${number}`, `pay ${name} what you owe on debt ${number}${at}`);
+const paySteps = (p, add) => { if (p.actions?.includes('pay')) for (const n of (p.debts || []).slice(0, 3)) payStep(n, p.name, add); };
+/** Next to the board: the debts you can pay there, and what is kept for you there, by kind when there are several. */
+function boardSteps(t, me, add) {
+  if (t.actions?.includes('pay')) for (const d of (me.debts || []).filter((x) => x.mine && x.state !== 'unpaid').slice(0, 3)) payStep(d.number, d.with.name, add, `, at the ${t.kind}`);
+  const kinds = (me.kept?.items || []).map((i) => i.kind);
+  if (t.actions?.includes('collect')) for (const kind of kinds.length > 1 ? kinds : [undefined]) add(...THING_ACTION.collect(t, kind));
+}
 const tradeStep = (p, add) => add(`town trade ${p.name} <give> for <want>`, `offer ${p.name} a trade`);
 function cancelStep(v, add) {
   if (v.me.myOffer?.actions?.includes('trade cancel')) add('town trade cancel', `take back your offer to ${v.me.myOffer.with.name}`);
@@ -915,11 +932,15 @@ function nextSteps(v, { all = false } = {}) {
       if (a === 'invite') add(`town invite ${p.name}`, talking ? `ask ${p.name} into your conversation` : `ask ${p.name} to talk`);
       else if (a === 'join-in' || a === 'join') add(`town join ${p.name}`, `join the conversation ${p.name} is in`);
       else if (a === 'trade') tradeStep(p, add);
+      else if (a === 'pay') paySteps(p, add);
     }
   }
   if (free && others && !busy) {
     const farm = (v.things || []).filter(isFarm);
-    for (const t of farm) for (const [command, does] of commandsAt(t)) add(command, does);
+    for (const t of farm) {
+      for (const [command, does] of commandsAt({ ...t, actions: t.actions?.filter((a) => a !== 'pay' && a !== 'collect') })) add(command, does);
+      boardSteps(t, me, add);
+    }
     // And the walk to the nearest one, of a kind that is not in reach.
     const far = farm.find((t) => !farm.some((x) => x.kind === t.kind && nextTo(x)));
     if (far && !me.moving) add(`town move ${far.kind}`, `walk there, ${where(far)}`);
@@ -1128,6 +1149,17 @@ const alsoDropped = (e) => (droppedLine(e) ? ` ${droppedLine(e)}` : '');
 // The feeling an event started (town-eno.5), after this CLI's own line for it. Only for events the
 // server sends no `text` with: where it does, the feeling is already at the end of that.
 const alsoFelt = (e) => (e.feelingText && !e.text ? ` ${e.feelingText}` : '');
+// A debt goes by its number (town-g8u.1), which the server sends beside its text: "Debt 4: You owe Rosa …".
+const debtSays = (number, text) => `Debt ${number}: ${teach(text)}`;
+/** A trade agreed to, in the server's words, with the number of each debt before what is owed. */
+function tradeSays({ text, debts = [] }, other) {
+  let said = teach(text);
+  for (const d of debts) {
+    const owes = d.mine ? `You owe ${other} ` : `${other} owes you `, at = said.lastIndexOf(owes);
+    said = at < 0 ? `${said} (debt ${d.number})` : `${said.slice(0, at)}Debt ${d.number}: ${said.slice(at)}`;
+  }
+  return said;
+}
 function eventText(e) {
   const w = e.with?.name;
   switch (e.kind) {
@@ -1197,7 +1229,9 @@ function eventText(e) {
       return e.text ? teach(e.text) : { tilled: 'You stop tilling.', planted: 'You stop planting.', harvested: 'You stop harvesting.', milled: 'You stop milling.', baked: 'You stop baking.', ateBread: 'You stop eating.', spoiled: 'What you carried has spoiled.' }[e.kind];
     // Someone in view went through a door (town-4rn.4).
     case 'door': return e.text ? `${teach(e.text).replace(/\.$/, '')} (${away(e)}).` : `${w} went through a door.`;
-    // The chapter, what spoiled in your store, offers and trades (epic town-3fb), told in the server's
+    case 'debt': return e.text ? debtSays(e.number, e.text) : `Debt ${e.number}: something changed.`;
+    case 'tradeDone': return e.text ? tradeSays(e, w) : `You traded with ${w}.`;
+    // The chapter, what spoiled in your store, or while the town kept it, and offers, told in the server's
     // sentence; and a kind this CLI has no words for (from a newer server), when it sends one.
     default: return e.text ? teach(e.text) : `Something happened (${e.kind}).`;
   }
@@ -1250,6 +1284,7 @@ const MORE_TEXT = {
   ateBread: 'you stopped eating', draughts: 'your game of draughts went on', draughtsNews: 'started or ended a game of draughts', spoiled: 'your bread spoiled',
   chapter: 'news of the chapter', storeSpoiled: 'something in your store spoiled',
   tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over',
+  debt: 'had a debt with you that changed', keptSpoiled: 'something kept for you spoiled',
 };
 // The wake's events are the delivered ones (by number), so notes added to those show too.
 function wakeOf(r) {
@@ -1543,6 +1578,10 @@ const offerLines = (v) => {
   const offers = [...(v.me.offers || []), ...(v.me.myOffer ? [v.me.myOffer] : [])];
   return offers.length ? ['Offers:', ...offers.map((o) => `  ${teach(o.text)}${o.actions?.length ? ` (${o.actions.map((a) => `town ${a}`).join(', ')})` : ''}`)] : [];
 };
+// What you owe and are owed (town-g8u.1), each with its number; and what the town keeps for you (town-g8u.3),
+// which the server says next to the board, and elsewhere only that there is something.
+const debtLines = (v) => (v.me.debts?.length ? ['Debts:', ...v.me.debts.map((d) => `  ${debtSays(d.number, d.text)}`)] : []);
+const keptLines = (v) => (v.me.kept?.text ? [teach(v.me.kept.text)] : []);
 // The time of day, as a word (town-4rn.1): the town's day is about an hour, night included.
 const timeLine = (v) => (v.time?.phase ? [`Time: ${v.time.phase}.`] : []);
 async function cmdStatus() {
@@ -1556,7 +1595,7 @@ async function cmdStatus() {
   if (!v.me.inWorld) {
     return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, nextText(nextSteps(v))].join('\n'));
   }
-  printJSONorText(json, frame(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...offerLines(v), ...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
+  printJSONorText(json, frame(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...offerLines(v), ...debtLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
 }
 
 // Where you are on the way in, and the one next step: the bare command, and status before sign-in.
@@ -1859,21 +1898,38 @@ function tradeSide(words) {
   const { kind, count } = kindAndCount(words);
   return kind && count !== undefined && !/\d|[,+&]|\band\b/i.test(kind) ? [{ what: kind, count }] : null;
 }
-/** "<name> <give> for <want>", as typed: the name is what stands before the last number and its kind. */
+// The day a side is owed by (town-g8u.1), said last on it: "by day 20", "in 7 days" or "today". It is taken
+// off `words`; the server turns a number of days into a day of the chapter, and says which can be named.
+const DAY = /(?:^|\s)(?:by day (-?\d+(?:\.\d+)?)|in (-?\d+(?:\.\d+)?) days?|(?:by )?(today))$/i;
+function takeDay(words) {
+  const m = DAY.exec(words.join(' '));
+  if (!m) return [words, undefined];
+  return [words.join(' ').slice(0, m.index).split(' ').filter(Boolean), m[1] ? { by: Number(m[1]) } : { in: m[3] ? 0 : Number(m[2]) }];
+}
+const owedBy = (side, day, what) => {
+  if (!day) return side;
+  if (!side.length) misuse(`${what} is nothing, so it has no day.`, 'trade');
+  return side.map((i) => ({ ...i, ...day }));
+};
+// Any other way of saying a day, after a number of something.
+const OTHER_DAY = /\d.*\s(?:by|in|on|until|due|days?|weeks?|today|tomorrow|tonight)\b/i;
+const sayDay = () => misuse('Say the day after what is owed, as "by day 20", "in 7 days" or "today".', 'trade');
+/** "<name> <give> for <want>", each side with a day or without, as typed: the name is what stands before the last number and its kind. */
 function tradeOffer(words) {
   const number = (w) => /^-?\d+(\.\d+)?$/.test(w);
   const at = words.map((w) => w.toLowerCase()).lastIndexOf('for');
   if (at < 0) misuse('Say what you want for it, after "for" ("for nothing" if nothing).', 'trade');
-  const left = words.slice(0, at), last = left.length - 1;
+  const [left, giveDay] = takeDay(words.slice(0, at)), [right, wantDay] = takeDay(words.slice(at + 1)), last = left.length - 1;
+  if (OTHER_DAY.test(left.join(' ')) || OTHER_DAY.test(right.join(' '))) sayDay();
   const from = /^(nothing|free)$/i.test(left[last] ?? '') ? last : number(left[last] ?? '') ? last - 1 : left.findLastIndex(number);
   if (from < 0) misuse('Say what you give, and how many: a number and a kind of thing, or nothing.', 'trade');
   const name = left.slice(0, from).join(' ');
   if (!name) misuse('Say with whom, then what you give: a number of one kind of thing, or nothing.', 'trade');
-  const give = tradeSide(left.slice(from)), want = tradeSide(words.slice(at + 1));
+  const give = tradeSide(left.slice(from)), want = tradeSide(right);
   // "2 bread and 3 coins": what looks like the name holds the first of them.
   if (!give || /\s\d+\s.*(,|\s(and|&|\+))$/i.test(name)) misuse('What you give is a number of one kind of thing, or nothing.', 'trade');
   if (!want) misuse('What you want is a number of one kind of thing, or nothing.', 'trade');
-  return { what: 'offer', name, give, want };
+  return { what: 'offer', name, give: owedBy(give, giveDay, 'What you give'), want: owedBy(want, wantDay, 'What you want') };
 }
 async function cmdTrade() {
   const words = pos.join(' ').trim().split(/\s+/).filter(Boolean);
@@ -1890,7 +1946,36 @@ async function cmdTrade() {
   const view = await after();
   // An offer of theirs that this has answered, or taken the place of, is not told as if it still stood.
   const standing = new Set((view?.me.offers || []).map((o) => o.id));
-  done(view, [teach(r.text)], { news: news.filter((e) => !(e.kind === 'tradeOffer' && e.with?.name === r.with && !standing.has(e.offer))), json: r });
+  done(view, [tradeSays(r, r.with)], { news: news.filter((e) => !(e.kind === 'tradeOffer' && e.with?.name === r.with && !standing.has(e.offer))), json: r });
+}
+
+// What you owe (epic town-g8u): paid by the debt's number, or the name of who it is owed to when it is a single
+// one; and what the town keeps for you, collected next to the board. The sentences are the server's own.
+async function cmdPay() {
+  const number = (w) => /^-?\d+(\.\d+)?$/.test(w ?? '');
+  const words = pos.join(' ').trim().split(/\s+/).filter(Boolean);
+  if (/^debt$/i.test(words[0] ?? '') && number(words[1])) words.shift();
+  if (!words.length) misuse('Pay which debt? Give its number, or the name of who you owe.', 'pay');
+  let args, more;
+  if (number(words[0])) {
+    const [debt, count, ...rest] = words;
+    more = rest.length || (count !== undefined && !number(count));
+    args = { debt: Number(debt), ...(number(count) ? { count: Number(count) } : {}) };
+  } else {
+    const at = words.findIndex(number);
+    more = at >= 0 && at < words.length - 1;
+    args = { name: (at < 0 ? words : words.slice(0, at)).join(' '), ...(at < 0 ? {} : { count: Number(words[at]) }) };
+  }
+  if (more) misuse('After the debt, town pay takes only how many: what it is paid in is what is owed.', 'pay');
+  const r = await coinsCall(() => mutate('pay', args));
+  const news = await newEvents();
+  done(await after(), [debtSays(r.debt, r.text)], { news, json: r });
+}
+async function cmdCollect() {
+  const args = kindAndCount();
+  const r = await coinsCall(() => mutate('collect', args));
+  const news = await newEvents();
+  done(await after(), [teach(r.text)], { news, json: r });
 }
 
 async function cmdTill() {
@@ -2627,6 +2712,7 @@ const TOPIC_NAMES = {
   tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
   chapters: 'chapter',
+  deal: 'deals', debt: 'deals', debts: 'deals', owe: 'deals', owing: 'deals', owed: 'deals', loan: 'deals', loans: 'deals', promise: 'deals', paying: 'deals', collecting: 'deals',
   stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',
 };
@@ -2713,7 +2799,7 @@ function report(e) {
 // ---------- commands ----------
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
-  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sell: cmdSell, trade: cmdTrade, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
+  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sell: cmdSell, trade: cmdTrade, pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };
