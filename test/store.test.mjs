@@ -33,12 +33,12 @@ const LISTED = /\b(?:40|43|44|75|15) (?:wheat|flour|bread)|(?:wheat|flour|bread)
 
 test('town store lists every kind with the most the store holds, and changes nothing', async () => {
   const p = await play({ chest: CHEST, store: { wheat: 40, bread: 3 } });
-  assert.equal(first(await p.go('store')), 'Your store in the chest: wheat 40 of 75, flour 0 of 75, bread 3 of 15 (fresh), raw fish 0 of 15.');
+  assert.equal(first(await p.go('store')), 'Your store in the chest: wheat 40 of 75, flour 0 of 75, bread 3 of 15 (fresh), raw fish 0 of 15, wood 0 of 45.');
   const json = JSON.parse((await p.go('store', '--json')).out);
-  assert.deepEqual([json.ok, json.kind, json.items], [true, 'chest', [{ kind: 'wheat', count: 40, holds: 75 }, { kind: 'flour', count: 0, holds: 75 }, { kind: 'bread', count: 3, holds: 15, freshness: 'fresh' }, { kind: 'raw fish', count: 0, holds: 15 }]]);
+  assert.deepEqual([json.ok, json.kind, json.items], [true, 'chest', [{ kind: 'wheat', count: 40, holds: 75 }, { kind: 'flour', count: 0, holds: 75 }, { kind: 'bread', count: 3, holds: 15, freshness: 'fresh' }, { kind: 'raw fish', count: 0, holds: 15 }, { kind: 'wood', count: 0, holds: 45 }]]);
   assert.deepEqual(p.state.store, { wheat: 40, bread: 3 });
   p.close();
-  assert.equal(first(await once(farm({ chest: CHEST }), ['store'])), 'Your store in the chest: wheat 0 of 75, flour 0 of 75, bread 0 of 15, raw fish 0 of 15.');
+  assert.equal(first(await once(farm({ chest: CHEST }), ['store'])), 'Your store in the chest: wheat 0 of 75, flour 0 of 75, bread 0 of 15, raw fish 0 of 15, wood 0 of 45.');
 });
 
 test('deposit and withdraw move things between the arms and the store, all or a count, and say what it then has', async () => {
@@ -80,7 +80,7 @@ test('no status, wake, log or character sheet carries what is in the store, as t
         if (argv !== wait) assert.ok(r.code === 0 || argv[0] === 'character', r.err);
         else assert.match(r.out, /chapter has begun/i);
         // What a chest is, told once, names what one holds, and is the same for everyone.
-        assert.doesNotMatch(r.out.replace(/up to 75 wheat, 75 flour, 15 bread and 15 raw fish/g, ''), LISTED, `${argv.join(' ')} ${json}`);
+        assert.doesNotMatch(r.out.replace(/up to 75 wheat, 75 flour, 15 bread, 15 raw fish and 45 wood/g, ''), LISTED, `${argv.join(' ')} ${json}`);
       }
     }
     p.close();
@@ -110,11 +110,11 @@ test('each refusal is shown with its reason, exits 1, and hints only at what is 
   const cases = [
     ...['store', 'deposit', 'withdraw wheat'].flatMap((c) => [[{ chest: [4, 9], carrying: wheat(1) }, c, far, go], [{}, c, "There's no store in reach, and none in view.", status]]),
     [{ chest: CHEST }, 'deposit', "You're not carrying anything.", status],
-    [{ chest: CHEST, carrying: { kind: 'water', count: 2 } }, 'deposit', "A chest takes only wheat, flour, bread and raw fish, and you're carrying 2 water.", status],
+    [{ chest: CHEST, carrying: { kind: 'water', count: 2 } }, 'deposit', "A chest takes only wheat, flour, bread, raw fish and wood, and you're carrying 2 water.", status],
     [{ chest: CHEST, carrying: wheat(5) }, 'deposit 6', "You're carrying only 5 wheat.", status],
     [{ chest: CHEST, carrying: wheat(5) }, 'deposit 0', 'Give a whole number of at least 1, or none for all of it.', status],
     [{ chest: CHEST, carrying: wheat(5), store: { wheat: 75 } }, 'deposit', 'Your store is full of wheat: 75 is as much as it holds.', status],
-    [{ chest: CHEST }, 'withdraw water', 'You can\'t withdraw "water". What can be withdrawn: wheat, flour, bread, raw fish.', status],
+    [{ chest: CHEST }, 'withdraw water', 'You can\'t withdraw "water". What can be withdrawn: wheat, flour, bread, raw fish, wood.', status],
     [{ chest: CHEST }, 'withdraw wheat', "There's no wheat in your store.", status],
     [{ chest: CHEST, store: { wheat: 40 }, carrying: { kind: 'flour', count: 1 } }, 'withdraw wheat', "You're carrying 1 flour, and you can carry only one kind of thing at a time.", status],
     [{ chest: CHEST, store: { wheat: 40 }, carrying: wheat(25) }, 'withdraw wheat', 'Your arms are full: 25 wheat is as much as you can carry.', status],
@@ -153,7 +153,7 @@ test('bread that spoiled in the store is told at the chest; what a chest is, onc
   q.town.spoil();
   const r = await q.go(...wait);
   assert.deepEqual(told(r), ['3 bread in your store has spoiled.']);
-  assert.match(r.out, /\nGood to know:\n  A chest: you have a store of your own in it, for up to 75 wheat, 75 flour, 15 bread and 15 raw fish\. Next to one, town store lists what is in yours, town deposit puts in what you carry, and town withdraw <kind> takes it out\./);
+  assert.match(r.out, /\nGood to know:\n  A chest: you have a store of your own in it, for up to 75 wheat, 75 flour, 15 bread, 15 raw fish and 45 wood\. Next to one, town store lists what is in yours, town deposit puts in what you carry, and town withdraw <kind> takes it out\./);
   q.close();
 });
 
@@ -167,7 +167,7 @@ test('town move chest walks to it, and is refused when none is in view', async (
 
 test("help: the chest's rules are the chest's; the commands say only that they work on a store in reach", async () => {
   const flat = topicText('chest').replace(/\s+/g, ' ');
-  for (const rule of ['Your store in the chest holds up to 75 wheat, 75 flour, 15 bread and 15 raw fish. It holds no water.', 'Bread keeps in it as it does in a room', 'Nobody else can see into it, put into it or take from it', 'What is in your store is told only by town store']) assert.ok(flat.includes(rule), rule);
+  for (const rule of ['Your store in the chest holds up to 75 wheat, 75 flour, 15 bread, 15 raw fish and 45 wood. It holds no water.', 'Bread keeps in it as it does in a room', 'Nobody else can see into it, put into it or take from it', 'What is in your store is told only by town store']) assert.ok(flat.includes(rule), rule);
   assert.doesNotMatch(flat, /town (?:put|grab)\b/);
   assert.equal((await once({ before: view() }, ['help', 'chest'])).out.trimEnd(), topicText('chest'));
   for (const name of ['store', 'deposit', 'withdraw']) {
