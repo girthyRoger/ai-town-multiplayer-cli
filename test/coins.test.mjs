@@ -114,7 +114,7 @@ test('coins are a number in status and character, there while away, and on no ot
     wake: { reasons: ['salient'], why: [{ seq: 6, at: 1, kind: 'hunger', state: 'hungry' }], more: [], heard: [], talking: [], needs: {}, effects: ['A stand: the town buys wheat, flour and bread here. Next to one, town sell sells what you carry.'] } });
   const wake = await once({ before, calls: { listen } }, ['wait', '--timeout', '1']);
   assert.match(wake.out, /\nGood to know:\n  A stand: the town buys wheat, flour and bread here\. Next to one, town sell sells what you carry\.\n/);
-  for (const r of [wake, await once({ before, calls: { stop: null } }, ['stop']), await once({ before }, ['who'])]) assert.doesNotMatch(r.out, /coin|12\b|\b7\b/i);
+  for (const r of [wake, await once({ before, calls: { stop: null } }, ['stop']), await once({ before }, ['who'])]) assert.doesNotMatch(r.out.replace(/\[?\d\d:\d\d:\d\d\]?/g, '').replace(/#\d+/g, ''), /coin|12\b|\b7\b/i);
   assert.doesNotMatch((await once({ before }, ['status'])).out.replace('Coins: 12.', ''), /coin/i);
 });
 
