@@ -96,7 +96,7 @@ test('help: town fish, one line in How to play, and the news; rules only (town-8
   assert.match(topicText('coins'), /It does not buy raw fish, cooked fish or wood\./);
   assert.match(indexText(), /mill, bake, fish, chop, cook \(town help farming\)/);
   assert.doesNotMatch(page, /\b(?:should|better|best|worth|try to|tip:|recommend|goal|aim|win|rich|safe)\b/i);
-  assert.deepEqual(NEWS.find(([v]) => v === '0.17')[2], ['town fish --help', 'town chop --help']);
+  assert.deepEqual(NEWS.find(([v]) => v === '0.17')[2], ['town fish --help', 'town chop --help', 'town cook --help']);
   assert.ok(COMMANDS.fish && playbookText().includes('### town fish\n'));
   for (const word of ['fishing', 'raw fish']) assert.equal((await once({ before: view() }, ['help', ...word.split(' ')])).out.trimEnd(), topicText('farming'));
 });
