@@ -69,7 +69,7 @@ test('town sleep says where; town stop gets a sleeper up; a sleeper is offered o
   const inBed = await once({ before: room({ things: [doorOut, bed(0, { distance: 1 })] }), after: asleep('bed', 'asleep in a bed'), calls: { sleep: { on: 'bed', where: 'in a bed', already: false } } }, ['sleep']);
   assert.equal(inBed.code, 0, inBed.err);
   assert.equal(inBed.out, [
-    'You go to sleep in a bed. You wake when you are rested, or when hunger wakes you; town stop gets you up sooner.',
+    'You go to sleep in a bed. You wake when you are rested, or when you become starving, weak or dying; town stop gets you up sooner.',
     'You: Ada, at (79, 8) inside the west house, asleep in a bed; tired.',
     'Next:',
     '  town wait        block until you wake up',

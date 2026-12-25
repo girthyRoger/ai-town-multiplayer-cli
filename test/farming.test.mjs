@@ -245,7 +245,7 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
   const expected = told.map(([, text]) => text);
   const waited = await once({ before: view(), calls: { listen: (args) => (args.done ? base : { ...base, events, wake }) } }, ['wait', '--timeout', '1']);
   assert.deepEqual(lines(waited.out), expected);
-  assert.match(waited.out, /\n  Also: your bread spoiled\.\n/);
+  assert.match(waited.out, /\n  Also: what you carried spoiled\.\n/);
   // The watch prints the wake, then ends as the player is no longer in the town.
   let reads = 0;
   const watched = await once({ before: view(), calls: { listen: () => (reads++ ? { ...base, inWorld: false } : { ...base, events, wake }) } }, ['watch']);
@@ -253,7 +253,7 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves these events out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.11');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.15');
 });
 
 test('going to sleep and leaving the town say what was dropped or spilled', async () => {
@@ -311,7 +311,7 @@ test('help teaches the way from soil to bread, as rules: no numbers that cannot 
   const at = chain.map((c) => topic.indexOf(`\n  ${c} `));
   assert.ok(at.every((i) => i > 0), chain.filter((c, i) => at[i] < 0).join(', '));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
-  assert.match(indexText(), /grab, drop, put, till, plant, harvest, mill, bake \(town help farming\)/);
+  assert.match(indexText(), /grab, drop, put, till, plant, harvest, mill, bake, fish, chop, cook \(town help farming\)/);
   for (const word of ['farm', 'wheat', 'bread', 'oven']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topic);
   const pages = [topic, ...['grab', 'drop', 'put', 'till', 'plant', 'harvest', 'mill', 'bake', 'eat'].map(commandText)].join('\n');
   // No times, yields, meter points or what a barrel or an oven holds.

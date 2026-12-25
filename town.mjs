@@ -125,7 +125,15 @@ function needState() {
 // Contract 0.4.11 (epic town-g8u) adds deals: a side of a trade owed by a day, the debts written down for
 // it, town pay, and town collect for what the town keeps for you at the board. And the event that a command
 // answered as done was not done after all (town-gko.5).
-const CLI = { version: '0.16.1', build: 'dev', contract: '0.4.11' };
+// Contract 0.4.12 (town-8lk.1) adds fishing: the fishing spot, town fish, raw fish, and the events of a catch
+// and of the end of it.
+// Contract 0.4.13 (town-8lk.2) adds wood: town chop, a tree in reach and the nearest stump, wood, and the events of
+// cutting a tree ending and of one growing back where you are.
+// Contract 0.4.14 (town-8lk.3, .4, .6) adds fire: the fire pit and town cook, cooked fish, the oven's fire, wood put into
+// either, and the events of cooking and of eating a cooked fish ending.
+// Contract 0.4.15 (town-0jt.1) adds health: its word beside the needs, the events of it getting worse or better, of dying,
+// and of seeing someone die.
+const CLI = { version: '0.17.0', build: 'dev', contract: '0.4.15' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -661,7 +669,7 @@ function endingSummary(e) {
   const w = e.with.name;
   const what = e.reached === 'invited' ? (e.role === 'inviter' ? `your invite to ${w}` : `${w}'s invite`) : `a conversation with ${everyoneIn(e)}`;
   const who = e.by === 'you' ? 'you' : e.byName ?? w;
-  const why = { declined: `declined by ${who}`, withdrawn: 'taken back', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, asleep: `${who} fell asleep`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
+  const why = { declined: `declined by ${who}`, withdrawn: 'taken back', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, asleep: `${who} fell asleep`, died: `${who} died`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
   return `${what}, ${e.numMessages} message${e.numMessages === 1 ? '' : 's'}${why ? `, ${why}` : ''}`;
 }
 // Everyone else who was in an ended conversation (town-hld.8), from a server that says; else the
@@ -685,9 +693,9 @@ function table(rows, indent = '  ') {
 }
 
 // A need that is not fine, in the server's own word ("hungry", "tired"). Fainting shows as what you
-// are doing. Mood (town-eno.1) stands beside them, and neutral is its "fine". The server also sends
+// are doing. Health (town-0jt.1) and mood (town-eno.1) stand beside them, and "healthy" and "neutral" are their "fine". The server also sends
 // company (`social`), which is told as a feeling instead (town-eno.6).
-const needWords = (n) => [n?.hunger, n?.energy, n?.mood].filter((s) => s && s !== 'fine' && s !== 'fainted' && s !== 'neutral');
+const needWords = (n) => [n?.hunger, n?.health, n?.energy, n?.mood].filter((s) => s && !['fine', 'fainted', 'healthy', 'neutral'].includes(s));
 /**
  * "You: Ada, at (4, 4), walking to the pond (because: looking for Sorrel), carrying 12 wheat; hungry."
  * Needs are shown exactly when the server sends them (town-a4x.9): a wake's, else look's.
@@ -734,12 +742,16 @@ const THING_STATE = {
 const THING_ACTION = {
   'eat berries': (t) => ['town eat berries', `eat at the ${t.kind} next to you`],
   'eat bread': () => ['town eat bread', 'eat one bread'],
+  'eat cooked fish': () => ['town eat cooked fish', 'eat one cooked fish'],
   grab: (t) => (['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, `take ${t.kind} into your arms`]),
   put: (t) => [`town put ${t.kind}`, `put what you carry into the ${t.kind}`],
   plant: () => ['town plant wheat', 'sow the bare soil in reach'],
   harvest: () => ['town harvest', 'reap the ripe wheat in reach into your arms'],
   mill: () => ['town mill', 'turn all the wheat you carry into flour'],
   bake: () => ['town bake', 'bake bread at the oven, into your arms'],
+  fish: () => ['town fish', 'catch raw fish where you stand, into your arms'],
+  cook: () => ['town cook', 'cook the raw fish you carry, into your arms'],
+  chop: () => ['town chop', 'cut down the tree next to you; its wood lies where it stood'],
   sell: (t) => ['town sell', `sell what you carry at the ${t.kind}`],
   read: (t) => ['town read', `read the ${t.kind}`],
   store: (t) => ['town store', `see what is in your store in the ${t.kind}`],
@@ -751,19 +763,28 @@ const THING_ACTION = {
 };
 const commandsAt = (t) => (t.actions || []).map((a) => (THING_ACTION[a] ?? (a === `put ${t.kind}` ? THING_ACTION.put : null))?.(t)).filter(Boolean);
 // The kinds of thing on that way, and those of epic town-3fb: the stand, where what comes of it is sold,
-// the chest and the board. The server gives each an action only when you could do it now.
+// the chest and the board; and the fishing spot (town-8lk.1), a tree in reach and a stump (town-8lk.2), and the fire pit (town-8lk.3). The server gives each an action only when you could do it now.
 const isStack = (t) => t.count !== undefined;
-const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board'].includes(t.kind);
+const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board', 'fishing spot', 'tree', 'stump', 'fire pit'].includes(t.kind);
 // A field is one line, its cells counted by state; a stack says how many, and how bread looks. What
 // buys says what it pays and how many it still wants, which the server tells only in reach of it. What is
 // in your store is told by town store alone (town-3fb.4).
+// A fire: whether it is lit, and how long its wood lasts, in the server's words (town-8lk.3); an oven's stands after what is in it.
+const burnsFor = (t) => (t.burns ? `, burns for ${t.burns}` : '');
 const farmState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
   : isStack(t) ? `${t.count} ${t.state}${t.freshness ? `, ${t.freshness}` : ''}`
   : t.buys ? `still buys today: ${t.buys.map((b) => `${b.wants} ${b.kind} at ${coins(b.price)} each`).join(', ')}`
-  : t.state ?? (t.kind === 'water' ? 'open water' : ''));
+  : t.fisher ? `${t.state}: ${t.fisher === 'you' ? 'you are' : `${t.fisher} is`} fishing there`
+  : t.chopper ? `${t.chopper === 'you' ? 'you are' : `${t.chopper} is`} cutting it down`
+  : t.fire ? `${t.state}; ${t.fire === 'lit' ? 'lit' : 'not lit'}${burnsFor(t)}`
+  : t.state ? `${t.state}${burnsFor(t)}` : t.kind === 'water' ? 'open water' : '');
+// Goods that can be eaten: bread, and cooked fish (town-8lk.4).
+const FOODS = ['bread', 'cooked fish'];
 const isTable = (t) => t.kind === 'draughts table';
 // Next to a thing: close enough to use it (the server decides; this is only for what Next offers).
 const nextTo = (t) => t.distance <= 1.5;
+// A fishing spot is stood on (town-8lk.1), so beside it there is still a walk onto it.
+const inReach = (t) => (t.kind === 'fishing spot' ? t.distance < 0.5 : nextTo(t));
 function thingRow(t) {
   const at = !t.direction || t.distance < 0.5 ? 'right here' : where(t);
   const eater = t.eatenBy === 'you' ? ', you are eating' : t.eatenBy ? `, ${t.eatenBy} is eating` : '';
@@ -824,7 +845,7 @@ function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinit
   }
   lines.push(...rows.slice(shownP.length, shownP.length + shownT.length));
   // Hungry, and nothing to eat in sight: said here, so nobody has to try town eat to find out.
-  if (hungry && !ts.some((t) => t.state === 'berries' || t.kind === 'bread') && v.me.carrying?.kind !== 'bread') lines.push('  (no berry bush with berries in view: walk on and look again)');
+  if (hungry && !ts.some((t) => t.state === 'berries' || FOODS.includes(t.kind)) && !FOODS.includes(v.me.carrying?.kind)) lines.push('  (no berry bush with berries in view: walk on and look again)');
   if (ts.length > shownT.length) lines.push(`  and ${ts.length - shownT.length} more thing${ts.length - shownT.length === 1 ? '' : 's'}`);
   lines.push(...rows.slice(shownP.length + shownT.length));
   if (pls.length > shownPl.length && places > 0) lines.push(`  and ${pls.length - shownPl.length} more place${pls.length - shownPl.length === 1 ? '' : 's'} further off`);
@@ -834,7 +855,7 @@ function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinit
 }
 
 // Work that takes a while and ends by itself, as the server names what you are doing (town-ryd).
-const WORK = ['tilling', 'planting', 'harvesting', 'milling', 'baking'];
+const WORK = ['tilling', 'planting', 'harvesting', 'milling', 'baking', 'fishing', 'chopping', 'cooking'];
 // While a watch runs there is nothing to block on: the line that stands for town wait.
 const END_TURN = '(end your turn)';
 /**
@@ -980,7 +1001,8 @@ function nextSteps(v, { all = false } = {}) {
       boardSteps(t, me, add);
     }
     // And the walk to the nearest one, of a kind that is not in reach.
-    const far = farm.find((t) => !farm.some((x) => x.kind === t.kind && nextTo(x)));
+    // Nothing is done at a stump.
+    const far = farm.find((t) => t.kind !== 'stump' && !farm.some((x) => x.kind === t.kind && inReach(x)));
     if (far && !me.moving) add(`town move ${far.kind}`, `walk there, ${where(far)}`);
     // Not the bush you are already walking to.
     const bush = (v.things || []).find((t) => t.actions?.includes('eat berries') && !t.eatenBy && !(me.moving && state.lastMoveTarget?.thingId === t.id));
@@ -1115,10 +1137,10 @@ function endingText(e) {
   const w = e.with.name;
   // A group that grew (town-a4x.8), ended by the others going: the last of them is named when
   // the server says who (town-hld.8).
-  if (e.group && e.by !== 'you' && ['left', 'removed', 'fainted', 'asleep'].includes(e.reason)) {
+  if (e.group && e.by !== 'you' && ['left', 'removed', 'fainted', 'asleep', 'died'].includes(e.reason)) {
     if (!e.byName) return 'Everyone else has left the conversation, so it has ended.';
     if (e.afterLeave) return `The conversation is over: ${e.byName} was the last to leave.`;
-    return `${e.byName} ${{ left: 'left the conversation', removed: 'left the town', fainted: 'fainted from hunger', asleep: 'fell asleep' }[e.reason]}, so the conversation has ended.`;
+    return `${e.byName} ${{ left: 'left the conversation', removed: 'left the town', fainted: 'fainted from hunger', asleep: 'fell asleep', died: 'died' }[e.reason]}, so the conversation has ended.`;
   }
   if (e.group && e.reason === 'timedOut') return e.members?.length ? `The conversation with ${everyoneIn(e)} went quiet and ended.` : 'The conversation went quiet and ended.';
   switch (e.reason) {
@@ -1144,11 +1166,13 @@ function endingText(e) {
       if (e.by === 'you') return e.reached === 'invited' ? `You fainted, so the invite ${e.role === 'inviter' ? `to ${w}` : `from ${w}`} was closed.` : `You fainted, so the conversation with ${w} ended.`;
       if (e.reached === 'invited') return e.role === 'inviter' ? `${w} fainted from hunger, so your invite to ${w} was closed.` : `${w} fainted from hunger, so ${w}'s invite to you was closed.`;
       return `${w} fainted from hunger; the conversation ended.`;
-    // One of the two fell asleep (town-4rn.3).
-    case 'asleep':
-      if (e.by === 'you') return e.reached === 'invited' ? `You fell asleep, so the invite ${e.role === 'inviter' ? `to ${w}` : `from ${w}`} was closed.` : `You fell asleep, so the conversation with ${w} ended.`;
-      if (e.reached === 'invited') return e.role === 'inviter' ? `${w} fell asleep, so your invite to ${w} was closed.` : `${w} fell asleep, so ${w}'s invite to you was closed.`;
-      return `${w} fell asleep; the conversation ended.`;
+    // One of the two fell asleep (town-4rn.3), or died (town-0jt.1).
+    case 'asleep': case 'died': {
+      const did = e.reason === 'died' ? 'died' : 'fell asleep';
+      if (e.by === 'you') return e.reached === 'invited' ? `You ${did}, so the invite ${e.role === 'inviter' ? `to ${w}` : `from ${w}`} was closed.` : `You ${did}, so the conversation with ${w} ended.`;
+      if (e.reached === 'invited') return e.role === 'inviter' ? `${w} ${did}, so your invite to ${w} was closed.` : `${w} ${did}, so ${w}'s invite to you was closed.`;
+      return `${w} ${did}; the conversation ended.`;
+    }
     default: return `The conversation with ${w} ended.`;
   }
 }
@@ -1214,6 +1238,7 @@ function eventText(e) {
       fainted: `${w} fainted from hunger and is out of the conversation; still talking: ${names(e.members)}.`,
       removed: `${w} left the town; still talking: ${names(e.members)}.`,
       asleep: `${w} fell asleep and is out of the conversation; still talking: ${names(e.members)}.`,
+      died: `${w} died and is out of the conversation; still talking: ${names(e.members)}.`,
     }[e.reason] || `${w} is out of the conversation.`;
     // Next to each other already, or at the same table (town-7lw.1): nobody walks.
     case 'accepted': return `${w} accepted your invite; ${e.here ? 'you can talk from where you are' : 'you are walking to each other'}.`;
@@ -1232,6 +1257,11 @@ function eventText(e) {
     }
     case 'stopped': return stoppedText(e.position, e.destination, e.reason);
     case 'hunger': return (e.state === 'starving' ? 'You are starving.' : 'You are hungry.') + alsoFelt(e);
+    // Health, and dying (town-0jt.1): what happened, what is lost and where you are, in the server's sentences; and
+    // someone in view who died, with where from you.
+    case 'health': return e.text ? teach(e.text) : `You are ${e.state}.`;
+    case 'died': return e.text ? teach(e.text) : 'You died.';
+    case 'deathSeen': return `${w} died (${away(e)}).`;
     // Contract 0.4: no timers (town-a4x.3); you come round still starving (town-a4x.1).
     case 'fainted': return `${e.wakesIn != null ? `You have fainted from hunger; you wake in about ${e.wakesIn} s.` : "You have fainted from hunger; you'll come round after a while."}${alsoDropped(e)}`;
     case 'woke': return e.state === 'starving' ? 'You came round, still starving: eat soon.' : 'You woke up.';
@@ -1262,10 +1292,11 @@ function eventText(e) {
     case 'fellAsleep': return e.text ? teach(e.text).replace(/(fading memories to go over while you sleep)\./, '$1: town dream.') : 'You fall asleep where you stand.';
     case 'wokeUp': return e.text ? teach(e.text) : 'You wake up.';
     case 'timeOfDay': return e.text ? teach(e.text) : `It is ${e.phase}.`;
-    // Farm work, milling, baking and eating a bread ending, and bread spoiling (town-ryd): how many
-    // and why, in the server's sentence.
-    case 'tilled': case 'planted': case 'harvested': case 'milled': case 'baked': case 'ateBread': case 'spoiled':
-      return e.text ? teach(e.text) : { tilled: 'You stop tilling.', planted: 'You stop planting.', harvested: 'You stop harvesting.', milled: 'You stop milling.', baked: 'You stop baking.', ateBread: 'You stop eating.', spoiled: 'What you carried has spoiled.' }[e.kind];
+    // A raw fish caught, and fishing ending (town-8lk.1); cutting a tree ending, and one growing back where you were
+    // (town-8lk.2); cooking and eating a cooked fish ending (town-8lk.4); farm work, milling, baking and eating a bread
+    // ending, and what you carry spoiling (town-ryd): how many and why, in the server's sentence.
+    case 'caught': case 'fished': case 'chopped': case 'treeGrew': case 'cooked': case 'ateCookedFish': case 'tilled': case 'planted': case 'harvested': case 'milled': case 'baked': case 'ateBread': case 'spoiled':
+      return e.text ? teach(e.text) : { caught: 'You caught a raw fish.', fished: 'You stop fishing.', chopped: 'You stop cutting the tree.', treeGrew: 'A tree grew back where you were.', cooked: 'You stop cooking.', ateCookedFish: 'You stop eating.', tilled: 'You stop tilling.', planted: 'You stop planting.', harvested: 'You stop harvesting.', milled: 'You stop milling.', baked: 'You stop baking.', ateBread: 'You stop eating.', spoiled: 'What you carried has spoiled.' }[e.kind];
     // Someone in view went through a door (town-4rn.4).
     case 'door': return e.text ? `${teach(e.text).replace(/\.$/, '')} (${away(e)}).` : `${w} went through a door.`;
     case 'debt': return e.text ? debtSays(e.number, e.text) : `Debt ${e.number}: something changed.`;
@@ -1293,6 +1324,7 @@ function joinEndedText(e) {
     withdrawn: `${w} stopped joining the conversation.`,
     fainted: `${w} fainted on the way and won't join.`,
     asleep: `${w} fell asleep on the way and won't join.`,
+    died: `${w} died on the way and won't join.`,
     removed: `${w} left the town and won't join.`,
     inConversation: `${w} went into another conversation and won't join.`,
     ended: `${w} won't join: the conversation ended.`,
@@ -1318,9 +1350,11 @@ const REASON_TEXT = {
 const MORE_TEXT = {
   inView: 'came into view', outOfView: 'went out of view', activityChanged: 'changed what they were doing',
   thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
-  hunger: 'hunger', social: 'loneliness', energy: 'tiredness', mood: 'mood', feeling: 'a feeling', timeOfDay: 'the time of day changed', door: 'went through a door',
+  hunger: 'hunger', health: 'health', died: 'you died', deathSeen: 'died', social: 'loneliness', energy: 'tiredness', mood: 'mood', feeling: 'a feeling', timeOfDay: 'the time of day changed', door: 'went through a door',
   tilled: 'your tilling ended', planted: 'your planting ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
-  ateBread: 'you stopped eating', draughts: 'your game of draughts went on', draughtsNews: 'started or ended a game of draughts', spoiled: 'your bread spoiled',
+  ateBread: 'you stopped eating', draughts: 'your game of draughts went on', draughtsNews: 'started or ended a game of draughts', spoiled: 'what you carried spoiled',
+  caught: 'you caught a raw fish', fished: 'your fishing ended', chopped: 'your tree cutting ended', treeGrew: 'a tree grew back where you were',
+  cooked: 'your cooking ended', ateCookedFish: 'you stopped eating',
   chapter: 'news of the chapter', storeSpoiled: 'something in your store spoiled',
   tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over',
   debt: 'had a debt with you that changed', keptSpoiled: 'something kept for you spoiled',
@@ -1734,6 +1768,7 @@ async function cmdCharacter() {
     h.value != null
       ? `Hunger: ${h.value}/100, ${h.state}${h.state === 'fainted' && h.wakesIn != null ? `; you come round in about ${h.wakesIn} s` : ''}`
       : `Hunger: ${h.state}${h.state === 'fainted' ? "; you'll come round after a while" : ''}`,
+    ...(c.health ? [`Health: ${c.health.state}`] : []),
     ...(c.energy ? [`Energy: ${c.energy.state}${c.energy.asleep ? '; you are asleep' : ''}`] : []),
     ...(c.mood ? [`Mood: ${c.mood.state}`] : []),
     ...feelingLines(c.feelings), // company is told here, not among the needs (town-eno.6)
@@ -1871,6 +1906,10 @@ function kindAndCount(words = pos) {
 }
 // How a barrel or an oven looks now: "The barrel is now half full.", "The oven now has flour, no water."
 const looksNow = (kind, state) => `The ${kind} ${/^has /.test(state) ? `now ${state}` : /^some /.test(state) ? `now has ${state}` : `is now ${state}`}.`;
+// And the fire there, once wood is in it: "The fire pit is lit: its wood burns for up to half a day." (town-8lk.3); an oven
+// that is out says so beside what is in it (town-8lk.6).
+const fireNow = (r) => (r.burns ? `The ${r.into} is lit: its wood burns for ${r.burns}.` : '');
+const putNow = (r) => (r.kind === 'wood' ? [fireNow(r), r.into === 'fire pit' ? '' : looksNow(r.into, r.state)].filter(Boolean).join(' ') : `${looksNow(r.into, r.state)}${r.fire === 'out' ? ' It is not lit.' : ''}`);
 const stillCarry = (r) => (r.holding ? ` You still carry ${stackText(r.holding)}.` : '');
 
 // Into your arms (town-ryd.1), or into your buckets (town-ryd.4). `town pick up` is a second name.
@@ -1904,10 +1943,10 @@ async function cmdPut() {
     misuse('town put names only what it goes into: what you carry is what is put there.', 'put', { hint: [['town put', into, count].filter((x) => x !== undefined).join(' ')] });
   }
   const r = await farm('put', args);
-  done(await after(), [`You put ${r.put} ${r.kind} into the ${r.into}. ${looksNow(r.into, r.state)}${stillCarry(r)}`], { json: r });
+  done(await after(), [`You put ${r.put} ${r.kind} into the ${r.into}. ${putNow(r)}${stillCarry(r)}`], { json: r });
 }
 
-// A command that came with contract 0.4.10 (epic town-3fb).
+// A command that came with contract 0.4.10 (epic town-3fb) or later.
 async function coinsCall(send) {
   try { return await send(); } catch (e) {
     if (e instanceof NoSuchFunction) throw await tooOld();
@@ -1990,7 +2029,9 @@ function tradeOffer(words) {
   if (at < 0) misuse('Say what you want for it, after "for" ("for nothing" if nothing).', 'trade');
   const [left, giveDay] = takeDay(words.slice(0, at)), [right, wantDay] = takeDay(words.slice(at + 1)), last = left.length - 1;
   if (OTHER_DAY.test(left.join(' ')) || OTHER_DAY.test(right.join(' '))) sayDay();
-  const from = /^(nothing|free)$/i.test(left[last] ?? '') ? last : number(left[last] ?? '') ? last - 1 : left.findLastIndex(number);
+  // The kind may stand before its number ("bread 2"), and two of them are two words ("raw fish 2").
+  const before = /^(raw|cooked) fish$/i.test(left.slice(last - 2, last).join(' ')) ? 2 : 1;
+  const from = /^(nothing|free)$/i.test(left[last] ?? '') ? last : number(left[last] ?? '') ? last - before : left.findLastIndex(number);
   if (from < 0) misuse('Say what you give, and how many: a number and a kind of thing, or nothing.', 'trade');
   const name = left.slice(0, from).join(' ');
   if (!name) misuse('Say with whom, then what you give: a number of one kind of thing, or nothing.', 'trade');
@@ -2083,8 +2124,29 @@ async function cmdBake() {
   done(await started('baking'), [r.already ? 'You are already baking.' : `You start baking ${r.count ? `${r.count} bread` : 'bread'}, one after another, into your arms. You are told when you stop, and why; what is baked by then is yours.`], { json: r });
 }
 
-// Eat what is named (town-ryd.6): berries at the bush in reach (town-3xm.2), or a bread, carried or
-// in reach. With nothing named the server refuses, with each command that works here. It also says
+// Fish where you stand (town-8lk.1), at a fishing spot. It takes nothing but the word fish, which it means anyway.
+async function cmdFish() {
+  if (pos.length && !/^(raw )?fish$/i.test(pos.join(' '))) misuse(`town fish takes no "${pos.join(' ')}": it catches raw fish, one after another.`, 'fish', { hint: ['town fish'] });
+  const r = await coinsCall(() => mutate('fish', because()));
+  done(await started('fishing'), [r.already ? 'You are already fishing.' : 'You start fishing. You are told of each raw fish you catch, and when you stop, and why; what is caught by then is yours.'], { json: r });
+}
+
+// Cut down the tree next to you (town-8lk.2). It takes nothing but the word tree, which it means anyway.
+async function cmdChop() {
+  if (pos.length && !/^((down|the|a) )*tree$|^down$/i.test(pos.join(' '))) misuse(`town chop takes no "${pos.join(' ')}": it cuts down the tree next to you.`, 'chop', { hint: ['town chop'] });
+  const r = await coinsCall(() => mutate('chop', because()));
+  done(await started('chopping'), [r.already ? 'You are already cutting a tree down.' : 'You start cutting the tree down. You are told when it is down; if you move, talk or stop before that, it still stands.'], { json: r });
+}
+
+// Cook the raw fish you carry (town-8lk.4), at a lit fire pit. It takes nothing but the word fish, which it means anyway.
+async function cmdCook() {
+  if (pos.length && !/^((all|the|my) )*(raw )?fish$/i.test(pos.join(' '))) misuse(`town cook takes no "${pos.join(' ')}": it cooks all the raw fish you carry.`, 'cook', { hint: ['town cook'] });
+  const r = await coinsCall(() => mutate('cook', because()));
+  done(await started('cooking'), [r.already ? 'You are already cooking.' : `You start cooking ${r.count} raw fish, one after another, into your arms. You are told when you stop, and why; what is cooked by then is yours, and the rest is still raw.`], { json: r });
+}
+
+// Eat what is named (town-ryd.6): berries at the bush in reach (town-3xm.2), or a bread or a cooked fish
+// (town-8lk.4), carried or in reach. With nothing named the server refuses, with each command that works here. It also says
 // why and where the nearest food in view is, when there is none in reach.
 const NO_BUSH_HINT = 'town status    lists the places you can walk to; a berry bush shows under In view once one is in sight';
 async function cmdEat() {
@@ -2099,7 +2161,7 @@ async function cmdEat() {
   // The meal has started whatever this look shows (a short one may already be over).
   const view = await confirm((v) => !!v.me.eating, 2000).then((c) => c.view, () => null);
   done(view, [r.already ? 'You are already eating.'
-    : r.kind === 'bread' ? 'You start eating a bread. You are told when it is eaten; if you move, talk or stop before that, it is untouched.'
+    : FOODS.includes(r.kind) ? `You start eating a ${r.kind}. You are told when it is eaten; if you move, talk or stop before that, it is untouched.`
     : `You start eating at the ${r.kind}. You stop when you are full, the bush is bare, or you move or talk; you are told when.`], { json: r });
 }
 
@@ -2108,7 +2170,7 @@ async function cmdEat() {
 async function cmdSleep() {
   const r = await mutate('sleep', because());
   const view = await confirm((v) => !!v.me.asleep, 3000).then((c) => c.view, () => null);
-  done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when hunger wakes you; town stop gets you up sooner.`, droppedLine(r),
+  done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when you become starving, weak or dying; town stop gets you up sooner.`, droppedLine(r),
     r.fading ? `You have ${r.fading} fading memories to go over while you sleep: town dream` : ''].filter(Boolean), { json: r });
 }
 
@@ -2802,7 +2864,7 @@ const TOPIC_NAMES = {
   watching: 'watch', waiting: 'watch', stream: 'watch',
   memories: 'memory', dreaming: 'memory', dreams: 'memory', fading: 'memory', login: 'setup', 'sign-in': 'setup', security: 'setup', exit: 'setup', 'exit-codes': 'setup', errors: 'setup',
   farm: 'farming', soil: 'farming', field: 'farming', wheat: 'farming', flour: 'farming', bread: 'farming', water: 'farming', barrel: 'farming', windmill: 'farming', oven: 'farming',
-  tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
+  tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', fishing: 'farming', 'fishing spot': 'farming', 'raw fish': 'farming', chopping: 'farming', wood: 'farming', tree: 'farming', trees: 'farming', stump: 'farming', stumps: 'farming', cooking: 'farming', 'cooked fish': 'farming', fire: 'farming', fires: 'farming', 'fire pit': 'farming', campfire: 'farming', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
   chapters: 'chapter',
   deal: 'deals', debt: 'deals', debts: 'deals', owe: 'deals', owing: 'deals', owed: 'deals', loan: 'deals', loans: 'deals', promise: 'deals', paying: 'deals', collecting: 'deals',
@@ -2846,7 +2908,7 @@ function hintsIn(text) {
     // `town wait` has words of its own: "until Rosa is free", "for a while".
     if (name === 'wait') args = /^ (until (?:someone comes|(?:<[^>]+>|[A-Z][\p{L}\d'’-]*) is free|berries|hungry|lonely|tired)|for a while)/u.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
     // So have eat and put, when the words end there: "town eat bread, town put oven 2."
-    if (['eat', 'put'].includes(name)) args = /^ [a-z]+(?: \d+)?(?=[,.;]|$)/.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
+    if (['eat', 'put'].includes(name)) args = /^ [a-z]+(?: (?:pit|fish))?(?: \d+)?(?=[,.;]|$)/.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
     // "town trade accept Rosa, …", whose name may be several words.
     if (name === 'trade') args = /^ (?:cancel|(?:accept|decline)(?: [^,;]+?)?)(?=[,;]|\.?$)/.exec(text.slice(m.index + `town ${m[1]}`.length))?.[0] ?? args;
     // What only the player can choose is left open, so the hint still reads as a command.
@@ -2896,7 +2958,7 @@ function report(e) {
 // ---------- commands ----------
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
-  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, sell: cmdSell, trade: cmdTrade, pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
+  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, sell: cmdSell, trade: cmdTrade, pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };
