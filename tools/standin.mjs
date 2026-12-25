@@ -544,6 +544,11 @@ const EFFECTS = {
   board: 'A board: the town writes up here how many coins each character has. Next to one, town read reads it.',
 };
 
+const WELL = { hunger: 'fine', health: 'healthy', social: 'fine', energy: 'fine' };
+/** Dying, as the server tells the one who died (contract 0.4.15, convex/aiTown/health.ts there). */
+export const DIED = { seq: 6, at: 1797728700000, kind: 'died', position: { x: 30, y: 12 }, coins: 12, dropped: { kind: 'wheat', count: 3 }, wakes: true,
+  text: 'You starved: you had no health left, and you died. You dropped 3 wheat where you died. The 12 coins you had are gone. Your memories, your store, what the town keeps for you and your debts are as they were. You are in the town again, at (30, 12). Your needs and your health are full.' };
+
 export const SCENES = {
   status: { argv: ['status'], old: ['look'], before: view({ lastConversation: { id: 'c:0', with: withMoss, members: [withMoss], reached: 'talking', role: 'inviter', reason: 'left', by: 'them', byName: 'Moss', numMessages: 4 } }) },
   who: { argv: ['who'], before: view() },
@@ -575,6 +580,9 @@ export const SCENES = {
   'a wake': { argv: ['wait', '--timeout', '1'], old: ['observe', '--timeout', '1'], before: view({ invites: [{ id: 'c:2', with: withMoss, at: 1 }], players: [{ ...MOSS, status: 'invited', role: 'inviter', withName: 'you', actions: ['invite'] }] }),
     calls: { listen: (args) => (args.done ? idle : { ...idle, events: [{ ...invited, wakes: true }], upTo: 6,
       wake: { reasons: ['salient'], why: [invited], more: [{ kind: 'outOfView', names: ['Sorrel'], others: 0 }], heard: [], talking: [], needs: { hunger: 'hungry', social: 'fine' }, effects: ['People in view can be talked with: town invite <name> asks a person in view to talk; town join-in <name> joins a conversation already going.'] } }) } },
+  // A character that has just died (town-0jt.1).
+  'a death': { argv: ['wait', '--timeout', '1'], before: view({ me: { position: { x: 30, y: 12 }, coins: 0, needs: WELL } }),
+    calls: { listen: (args) => (args.done ? idle : { ...idle, events: [DIED], upTo: 6, wake: { reasons: ['breakThrough'], why: [DIED], more: [], heard: [], talking: [], needs: WELL, effects: [] } }) } },
   remember: { argv: ['remember', 'Moss', 'grows', 'beans'], before: view(), calls: { remember: { text: 'Moss grows beans', importance: 'notable', place: null, people: ['Moss'] } } },
   recall: { argv: ['recall'], before: view(), calls: { recall: { by: 'all', memories: [{ text: 'Moss grows beans', importance: 'notable', inTownAgoMs: 60000, keptAt: 1797728700000, place: null, people: ['Moss'] }] } } },
   // Asleep, with fading memories to go over (town-w80.3).
@@ -814,7 +822,7 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.14'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.15'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

@@ -131,7 +131,9 @@ function needState() {
 // cutting a tree ending and of one growing back where you are.
 // Contract 0.4.14 (town-8lk.3, .4, .6) adds fire: the fire pit and town cook, cooked fish, the oven's fire, wood put into
 // either, and the events of cooking and of eating a cooked fish ending.
-const CLI = { version: '0.17.0', build: 'dev', contract: '0.4.14' };
+// Contract 0.4.15 (town-0jt.1) adds health: its word beside the needs, the events of it getting worse or better, of dying,
+// and of seeing someone die.
+const CLI = { version: '0.17.0', build: 'dev', contract: '0.4.15' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -667,7 +669,7 @@ function endingSummary(e) {
   const w = e.with.name;
   const what = e.reached === 'invited' ? (e.role === 'inviter' ? `your invite to ${w}` : `${w}'s invite`) : `a conversation with ${everyoneIn(e)}`;
   const who = e.by === 'you' ? 'you' : e.byName ?? w;
-  const why = { declined: `declined by ${who}`, withdrawn: 'taken back', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, asleep: `${who} fell asleep`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
+  const why = { declined: `declined by ${who}`, withdrawn: 'taken back', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, asleep: `${who} fell asleep`, died: `${who} died`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
   return `${what}, ${e.numMessages} message${e.numMessages === 1 ? '' : 's'}${why ? `, ${why}` : ''}`;
 }
 // Everyone else who was in an ended conversation (town-hld.8), from a server that says; else the
@@ -691,9 +693,9 @@ function table(rows, indent = '  ') {
 }
 
 // A need that is not fine, in the server's own word ("hungry", "tired"). Fainting shows as what you
-// are doing. Mood (town-eno.1) stands beside them, and neutral is its "fine". The server also sends
+// are doing. Health (town-0jt.1) and mood (town-eno.1) stand beside them, and "healthy" and "neutral" are their "fine". The server also sends
 // company (`social`), which is told as a feeling instead (town-eno.6).
-const needWords = (n) => [n?.hunger, n?.energy, n?.mood].filter((s) => s && s !== 'fine' && s !== 'fainted' && s !== 'neutral');
+const needWords = (n) => [n?.hunger, n?.health, n?.energy, n?.mood].filter((s) => s && !['fine', 'fainted', 'healthy', 'neutral'].includes(s));
 /**
  * "You: Ada, at (4, 4), walking to the pond (because: looking for Sorrel), carrying 12 wheat; hungry."
  * Needs are shown exactly when the server sends them (town-a4x.9): a wake's, else look's.
@@ -1135,10 +1137,10 @@ function endingText(e) {
   const w = e.with.name;
   // A group that grew (town-a4x.8), ended by the others going: the last of them is named when
   // the server says who (town-hld.8).
-  if (e.group && e.by !== 'you' && ['left', 'removed', 'fainted', 'asleep'].includes(e.reason)) {
+  if (e.group && e.by !== 'you' && ['left', 'removed', 'fainted', 'asleep', 'died'].includes(e.reason)) {
     if (!e.byName) return 'Everyone else has left the conversation, so it has ended.';
     if (e.afterLeave) return `The conversation is over: ${e.byName} was the last to leave.`;
-    return `${e.byName} ${{ left: 'left the conversation', removed: 'left the town', fainted: 'fainted from hunger', asleep: 'fell asleep' }[e.reason]}, so the conversation has ended.`;
+    return `${e.byName} ${{ left: 'left the conversation', removed: 'left the town', fainted: 'fainted from hunger', asleep: 'fell asleep', died: 'died' }[e.reason]}, so the conversation has ended.`;
   }
   if (e.group && e.reason === 'timedOut') return e.members?.length ? `The conversation with ${everyoneIn(e)} went quiet and ended.` : 'The conversation went quiet and ended.';
   switch (e.reason) {
@@ -1164,11 +1166,13 @@ function endingText(e) {
       if (e.by === 'you') return e.reached === 'invited' ? `You fainted, so the invite ${e.role === 'inviter' ? `to ${w}` : `from ${w}`} was closed.` : `You fainted, so the conversation with ${w} ended.`;
       if (e.reached === 'invited') return e.role === 'inviter' ? `${w} fainted from hunger, so your invite to ${w} was closed.` : `${w} fainted from hunger, so ${w}'s invite to you was closed.`;
       return `${w} fainted from hunger; the conversation ended.`;
-    // One of the two fell asleep (town-4rn.3).
-    case 'asleep':
-      if (e.by === 'you') return e.reached === 'invited' ? `You fell asleep, so the invite ${e.role === 'inviter' ? `to ${w}` : `from ${w}`} was closed.` : `You fell asleep, so the conversation with ${w} ended.`;
-      if (e.reached === 'invited') return e.role === 'inviter' ? `${w} fell asleep, so your invite to ${w} was closed.` : `${w} fell asleep, so ${w}'s invite to you was closed.`;
-      return `${w} fell asleep; the conversation ended.`;
+    // One of the two fell asleep (town-4rn.3), or died (town-0jt.1).
+    case 'asleep': case 'died': {
+      const did = e.reason === 'died' ? 'died' : 'fell asleep';
+      if (e.by === 'you') return e.reached === 'invited' ? `You ${did}, so the invite ${e.role === 'inviter' ? `to ${w}` : `from ${w}`} was closed.` : `You ${did}, so the conversation with ${w} ended.`;
+      if (e.reached === 'invited') return e.role === 'inviter' ? `${w} ${did}, so your invite to ${w} was closed.` : `${w} ${did}, so ${w}'s invite to you was closed.`;
+      return `${w} ${did}; the conversation ended.`;
+    }
     default: return `The conversation with ${w} ended.`;
   }
 }
@@ -1234,6 +1238,7 @@ function eventText(e) {
       fainted: `${w} fainted from hunger and is out of the conversation; still talking: ${names(e.members)}.`,
       removed: `${w} left the town; still talking: ${names(e.members)}.`,
       asleep: `${w} fell asleep and is out of the conversation; still talking: ${names(e.members)}.`,
+      died: `${w} died and is out of the conversation; still talking: ${names(e.members)}.`,
     }[e.reason] || `${w} is out of the conversation.`;
     // Next to each other already, or at the same table (town-7lw.1): nobody walks.
     case 'accepted': return `${w} accepted your invite; ${e.here ? 'you can talk from where you are' : 'you are walking to each other'}.`;
@@ -1252,6 +1257,11 @@ function eventText(e) {
     }
     case 'stopped': return stoppedText(e.position, e.destination, e.reason);
     case 'hunger': return (e.state === 'starving' ? 'You are starving.' : 'You are hungry.') + alsoFelt(e);
+    // Health, and dying (town-0jt.1): what happened, what is lost and where you are, in the server's sentences; and
+    // someone in view who died, with where from you.
+    case 'health': return e.text ? teach(e.text) : `You are ${e.state}.`;
+    case 'died': return e.text ? teach(e.text) : 'You died.';
+    case 'deathSeen': return `${w} died (${away(e)}).`;
     // Contract 0.4: no timers (town-a4x.3); you come round still starving (town-a4x.1).
     case 'fainted': return `${e.wakesIn != null ? `You have fainted from hunger; you wake in about ${e.wakesIn} s.` : "You have fainted from hunger; you'll come round after a while."}${alsoDropped(e)}`;
     case 'woke': return e.state === 'starving' ? 'You came round, still starving: eat soon.' : 'You woke up.';
@@ -1314,6 +1324,7 @@ function joinEndedText(e) {
     withdrawn: `${w} stopped joining the conversation.`,
     fainted: `${w} fainted on the way and won't join.`,
     asleep: `${w} fell asleep on the way and won't join.`,
+    died: `${w} died on the way and won't join.`,
     removed: `${w} left the town and won't join.`,
     inConversation: `${w} went into another conversation and won't join.`,
     ended: `${w} won't join: the conversation ended.`,
@@ -1339,7 +1350,7 @@ const REASON_TEXT = {
 const MORE_TEXT = {
   inView: 'came into view', outOfView: 'went out of view', activityChanged: 'changed what they were doing',
   thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
-  hunger: 'hunger', social: 'loneliness', energy: 'tiredness', mood: 'mood', feeling: 'a feeling', timeOfDay: 'the time of day changed', door: 'went through a door',
+  hunger: 'hunger', health: 'health', died: 'you died', deathSeen: 'died', social: 'loneliness', energy: 'tiredness', mood: 'mood', feeling: 'a feeling', timeOfDay: 'the time of day changed', door: 'went through a door',
   tilled: 'your tilling ended', planted: 'your planting ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
   ateBread: 'you stopped eating', draughts: 'your game of draughts went on', draughtsNews: 'started or ended a game of draughts', spoiled: 'what you carried spoiled',
   caught: 'you caught a raw fish', fished: 'your fishing ended', chopped: 'your tree cutting ended', treeGrew: 'a tree grew back where you were',
@@ -1757,6 +1768,7 @@ async function cmdCharacter() {
     h.value != null
       ? `Hunger: ${h.value}/100, ${h.state}${h.state === 'fainted' && h.wakesIn != null ? `; you come round in about ${h.wakesIn} s` : ''}`
       : `Hunger: ${h.state}${h.state === 'fainted' ? "; you'll come round after a while" : ''}`,
+    ...(c.health ? [`Health: ${c.health.state}`] : []),
     ...(c.energy ? [`Energy: ${c.energy.state}${c.energy.asleep ? '; you are asleep' : ''}`] : []),
     ...(c.mood ? [`Mood: ${c.mood.state}`] : []),
     ...feelingLines(c.feelings), // company is told here, not among the needs (town-eno.6)
@@ -2158,7 +2170,7 @@ async function cmdEat() {
 async function cmdSleep() {
   const r = await mutate('sleep', because());
   const view = await confirm((v) => !!v.me.asleep, 3000).then((c) => c.view, () => null);
-  done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when hunger wakes you; town stop gets you up sooner.`, droppedLine(r),
+  done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when you become starving, weak or dying; town stop gets you up sooner.`, droppedLine(r),
     r.fading ? `You have ${r.fading} fading memories to go over while you sleep: town dream` : ''].filter(Boolean), { json: r });
 }
 

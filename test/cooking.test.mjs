@@ -56,7 +56,7 @@ test('town put puts wood into a fire pit or an oven, and says that it is lit and
 test('town cook starts to cook, says what will be told, and sends the reason; it takes no other word (town-8lk.4 criterion 9)', async () => {
   const r = await once(SCENES.cook, ['cook', '--because', 'supper']);
   assert.equal(r.out.split('\n')[0], 'You start cooking 3 raw fish, one after another, into your arms. You are told when you stop, and why; what is cooked by then is yours, and the rest is still raw.');
-  assert.deepEqual([sent(r, 'cook'), r.seen.find((c) => c.fn === 'cook').args.contract], [[{ because: 'supper' }], '0.4.14']);
+  assert.deepEqual([sent(r, 'cook'), r.seen.find((c) => c.fn === 'cook').args.contract], [[{ because: 'supper' }], '0.4.15']);
   assert.match(r.out, /^You: Ada, at \(4, 4\), cooking/m);
   assert.ok(next(r).includes('town wait') && next(r).includes('town stop'), r.out);
   for (const words of [['fish'], ['raw', 'fish'], ['all', 'the', 'fish']]) assert.equal((await once(SCENES.cook, ['cook', ...words])).code, 0, words.join(' '));

@@ -257,7 +257,7 @@ names its food; 0.4.6: mood, told in words), and from 0.13.0 it needs 0.4.7 (eac
 made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`), and from 0.15.0
 it needs 0.4.9 (going over fading memories asleep: `town dream`), and from 0.16.0
 it needs 0.4.11 (0.4.10: coins, and the stand: `town sell`; the chapter's events, and your own coins and its day in each wake; the chest: `town store`, `town deposit` and
-`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.11: a side of a trade owed by a day, `town pay` and `town collect`), and from 0.17.0 it needs 0.4.14 (0.4.12: fishing: `town fish`; 0.4.13: trees and wood: `town chop`; 0.4.14: the fire pit, cooking and the oven's fire: `town cook`, and `town put` of wood): against a server without it, every command exits with code 3.
+`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.11: a side of a trade owed by a day, `town pay` and `town collect`), and from 0.17.0 it needs 0.4.15 (0.4.12: fishing: `town fish`; 0.4.13: trees and wood: `town chop`; 0.4.14: the fire pit, cooking and the oven's fire: `town cook`, and `town put` of wood; 0.4.15: health, and dying of hunger): against a server without it, every command exits with code 3.
 On a server from before farming (contract 0.4.5), a farming command says "This town has no farming yet." and exits with code 1. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 
