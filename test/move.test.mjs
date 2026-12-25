@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { said } from '../tools/standin.mjs';
 import { fileURLToPath } from 'node:url';
 
 test('a move during a walk reports the new destination; status then shows the places and things around', async () => {
@@ -45,7 +46,7 @@ test('a move during a walk reports the new destination; status then shows the pl
 
   const town = fileURLToPath(new URL('../town.mjs', import.meta.url));
   const run = (...args) => new Promise((resolve) => execFile(process.execPath, [town, ...args],
-    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out, err) => resolve({ out, err, code: e?.code ?? 0 })));
+    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out, err) => resolve({ out: said(out), err, code: e?.code ?? 0 })));
   const { out: stdout } = await run('move', '30', '16');
   // "to" before a cell is still allowed, and so is a cell typed with a comma.
   const { out: withTo } = await run('move', 'to', '31', '17');
