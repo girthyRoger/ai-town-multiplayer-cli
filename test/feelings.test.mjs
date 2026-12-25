@@ -116,7 +116,8 @@ test('town wait until lonely still works', async () => {
 
 test('help says what mood is made of and the three strengths in order, and names no cause', async () => {
   const needs = topicText('needs');
-  const said = needs.split(/\n\s*\n/).filter((p) => /\b(?:mood|feelings?)\b/.test(p) && !p.startsWith('Needs (')).join('\n').replace(/\s+/g, ' ');
+  // What dying does to a mood is told with the rest of dying (health.test.mjs).
+  const said = needs.split(/\n\s*\n/).filter((p) => /\b(?:mood|feelings?)\b/.test(p) && !p.startsWith('Needs (') && !p.startsWith('With no health left')).join('\n').replace(/\s+/g, ' ');
   assert.match(said, /made of your feelings: each comes from something that happened to you, [^.]*and passes\./);
   assert.match(said, /from weakest to strongest: a little, somewhat, a lot\./);
   assert.match(said, /Company is not a need: going without it is felt in your mood\. So is hunger at its worst\./);

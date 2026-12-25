@@ -92,7 +92,7 @@ test('help: what health is, when it moves, what dying takes and keeps; rules onl
     'While you are hungry it stays as it is.', 'It comes back while your hunger is fine: from none to full in two town days.', 'It stands still while you are away.',
     'With no health left your character dies.', 'It loses its coins: they are gone, and nobody gets them.', 'for anyone to pick up',
     'It keeps its name, look, description and memories, its store in the chest, what the town keeps for it at the board, and its debts',
-    'It is in the town again at once', 'Whoever could see it is told that it died.',
+    'It is in the town again at once', 'Its needs, its health and its mood are those of someone new to the town, and the feelings it had are gone.', 'Whoever could see it is told that it died.',
   ]) assert.ok(needs.includes(rule), rule);
   const body = TOPICS.needs.body.join('\n');
   const own = body.slice(body.indexOf('Health: healthy'), body.indexOf('You also have a mood'));

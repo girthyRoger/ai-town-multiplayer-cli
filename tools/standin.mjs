@@ -547,7 +547,7 @@ const EFFECTS = {
 const WELL = { hunger: 'fine', health: 'healthy', social: 'fine', energy: 'fine' };
 /** Dying, as the server tells the one who died (contract 0.4.15, convex/aiTown/health.ts there). */
 export const DIED = { seq: 6, at: 1797728700000, kind: 'died', position: { x: 30, y: 12 }, coins: 12, dropped: { kind: 'wheat', count: 3 }, wakes: true,
-  text: 'You starved: you had no health left, and you died. You dropped 3 wheat where you died. The 12 coins you had are gone. Your memories, your store, what the town keeps for you and your debts are as they were. You are in the town again, at (30, 12). Your needs and your health are full.' };
+  text: 'You starved: you had no health left, and you died. You dropped 3 wheat where you died. The 12 coins you had are gone. Your memories, your store, what the town keeps for you and your debts are as they were. You are in the town again, at (30, 12). Your needs, your health and your mood are those of someone new to the town.' };
 
 export const SCENES = {
   status: { argv: ['status'], old: ['look'], before: view({ lastConversation: { id: 'c:0', with: withMoss, members: [withMoss], reached: 'talking', role: 'inviter', reason: 'left', by: 'them', byName: 'Moss', numMessages: 4 } }) },
