@@ -8,7 +8,7 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { COMMANDS, SECOND_NAMES, TOPICS, indexText, commandText, topicText, playbookText, didYouMean, usageOf, latestNews, newsText } from './help.mjs';
+import { COMMANDS, SECOND_NAMES, TOPICS, indexText, commandText, topicText, playbookText, didYouMean, usageOf, latestNews, newsText, UNWATCHED } from './help.mjs';
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
@@ -133,7 +133,7 @@ function needState() {
 // either, and the events of cooking and of eating a cooked fish ending.
 // Contract 0.4.15 (town-0jt.1) adds health: its word beside the needs, the events of it getting worse or better, of dying,
 // and of seeing someone die.
-const CLI = { version: '0.17.0', build: 'dev', contract: '0.4.15' };
+const CLI = { version: '0.17.1', build: 'dev', contract: '0.4.15' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -550,7 +550,8 @@ async function cmdLogout() {
 // Whether a watch (town watch) is running for this character, from the last look (town-hld.1):
 // the Next block then says the watch will wake you, not to run town wait.
 let streaming;
-const look = () => call('query', 'look').then((v) => { if (v?.me) streaming = !!v.me.streaming; return v; });
+let inTown; // and whether this character is in the town, from the same look
+const look = () => call('query', 'look').then((v) => { if (v?.me) { streaming = !!v.me.streaming; inTown = !!v.me.inWorld; } return v; });
 const mutate = (fn, args) => call('mutation', fn, args);
 
 // Poll `look` until pred(view) is true or ~5s pass. Returns {view, ok}.
@@ -1614,12 +1615,13 @@ async function cmdEnter() {
   state.taught = true;
   const news = newsOnce();
   saveState(state);
-  const result = [`You are in the town as ${view.me.name}.`];
-  if (first) result.push('', 'How to play (shown once; again with: town help play)', ...TOPICS.play.body.map((l) => '  ' + l), ...(news.length ? [] : ['']));
-  result.push(...news);
   // What you are told on coming in, such as the chapter that is running (town-3fb.7), is told here;
   // the first wake then does not repeat it.
   const told = await newEvents();
+  const result = [`You are in the town as ${view.me.name}.`];
+  if (told.some((e) => e.kind === 'removed')) result.push('You were removed from the town for being idle: no town watch or town wait was running. With one running you stay.');
+  if (first) result.push('', 'How to play (shown once; again with: town help play)', ...TOPICS.play.body.map((l) => '  ' + l), ...(news.length ? [] : ['']));
+  result.push(...news);
   result.push(...since(told));
   printJSONorText({ ok, events: told.map(eventJSON), look: view }, frame(view, { result, view: STATUS_VIEW, steps: nextSteps(view, { all: true }) }));
 }
@@ -2967,9 +2969,23 @@ const OPEN = new Set(['enter', 'help', 'status', 'doctor', 'access', 'login', 'l
 // Free text: what follows is the player's own words, dashes and all.
 const TEXT = new Set(['say', 'remember', 'recall', 'dream']);
 
+// The last line of every command that leaves the character in the town with no watch (town-g10): agents
+// ended their turn there, and were removed. Not of a wait, which is one of the two ways to stay, nor of
+// what is not about playing. A command that did not look does so for this.
+const NOT_PLAYING = new Set(['wait', 'watch', 'help', 'doctor', 'access', 'login', 'logout', 'update', 'quit']);
+async function sayUnwatched(name) {
+  if (flags.json || NOT_PLAYING.has(name)) return;
+  if (inTown === undefined) await look().catch(() => {});
+  if (inTown && !streaming) out(UNWATCHED);
+}
+
 async function main() {
   if (flags.version) return cmdVersion();
-  if (!cmd) return flags.help ? out(indexText()) : startScreen();
+  if (!cmd) {
+    if (flags.help) return out(indexText());
+    await startScreen();
+    return state?.refreshToken ? sayUnwatched('status') : undefined;
+  }
   const name = nameOf(cmd);
   const fn = commands[name];
   if (!fn) {
@@ -2985,6 +3001,7 @@ async function main() {
   if (unknownFlags.length && !TEXT.has(name)) misuse(`town ${name} has no flag ${unknownFlags[0].split('=')[0]}.`, name);
   if (!OPEN.has(name)) needState();
   await fn();
+  if (state?.refreshToken) await sayUnwatched(name);
 }
 
 try { await main(); } catch (e) { report(e); }

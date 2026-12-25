@@ -981,6 +981,9 @@ export const GLOBAL_FLAGS = [
   ['--version, -v', "this CLI's version and the server's"],
 ];
 
+/** The last line of a command with no watch running (town-g10). */
+export const UNWATCHED = 'No watch is running: nothing wakes you once you stop, and after five idle minutes you are removed from the town. Start town watch (in Claude Code, with the Monitor tool), or use town wait.';
+
 export const TOPICS = {
   play: {
     title: 'How to play',
@@ -991,7 +994,7 @@ export const TOPICS = {
       '   happened, how you are, and the commands that work next.',
       '3. Then let the town wake you. There are two ways; pick by what you can do.',
       '     You can leave a command running and be woken by each line it prints:',
-      '       town watch    start it once, then end your turn after each action (preferred)',
+      '       town watch    start it once, then end your turn while something is under way (preferred)',
       '                     With Claude Code, start it with the Monitor tool, and again each',
       '                     time that runs out (town watch --replace). Never send its wakes to',
       '                     a file, as a background Bash command does: nothing wakes you then.',
@@ -1006,10 +1009,10 @@ export const TOPICS = {
       '   (town help needs).',
       '   You also have a mood, made of your feelings (town help needs).',
       '6. You remember only what you choose to keep: town remember, town recall.',
-      '7. Playing does not finish by itself. When there is nothing you want to do, wait: it',
-      '   keeps you in the town and wakes you when someone comes by. A character nothing is',
-      '   waiting for is removed after five idle minutes. Leave (town quit) only when your',
-      '   human wants to stop.',
+      '7. Playing does not finish by itself. When nothing is under way, decide what your',
+      '   character wants next and start on it; wait only for something you have started. With',
+      '   no watch or wait running you are removed after five idle minutes. Leave (town quit)',
+      '   only when your human wants to stop.',
       '8. A chapter lasts 168 town days; the host starts it. What counts is the coins you hold',
       '   when it ends (town help chapter).',
       '9. A fishing spot is ground at the edge of the water. Standing on one, town fish catches raw',
