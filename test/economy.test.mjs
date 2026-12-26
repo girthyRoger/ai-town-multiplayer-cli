@@ -86,11 +86,14 @@ test('a refusal names the command that gets on from there', async () => {
   assert.deepEqual((await refused(['harvest'], "There's no ripe crop within reach. Nearest: a ripe crop 5 cells east.", view({ things: [plots(6, false), plots(9, true)] }))).slice(1), ['town move 9 4    walks to it']);
 });
 
-test('watering ending is told in the server\'s sentence, and getting up says how your mood changes the work', async () => {
+test('watering and a meal ending are told in the server\'s sentence, and getting up says how your mood changes the work', async () => {
   const text = 'You watered 10 cells. Your buckets are empty. 6 cells of this field still wait.';
   const e = { seq: 6, at: 1797728700000, kind: 'watered', tiles: 10, waiting: 6, reason: 'empty', text };
-  const r = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events: [e, { seq: 7, at: e.at, kind: 'watered' }] } } }, ['log']);
-  assert.deepEqual(r.out.split('\n').filter((l) => l.startsWith('  #')).map((l) => l.replace(/^  #\d+ \S+ +/, '')), [text, 'You stop watering.']);
+  // How the food has worn is at the end of the meal's own sentence (town-eno.3).
+  const worn = "You've had a lot of pumpkin pie lately, and it lifts your spirits less.";
+  const ate = { seq: 8, at: e.at, kind: 'ateFood', food: 'pumpkin pie', reason: 'done', state: 'fine', text: `You ate a pumpkin pie. ${worn}`, worn: 'less', wornText: worn };
+  const r = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events: [e, { seq: 7, at: e.at, kind: 'watered' }, ate] } } }, ['log']);
+  assert.deepEqual(r.out.split('\n').filter((l) => l.startsWith('  #')).map((l) => l.replace(/^  #\d+ \S+ +/, '')), [text, 'You stop watering.', ate.text]);
   assert.deepEqual((await says(['stop'], { spiritsText: FLIES }, { before: view({ me: { asleep: true } }), after: view() }))[0], ['You get up.', FLIES]);
 });
 
