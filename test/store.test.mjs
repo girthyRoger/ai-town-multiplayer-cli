@@ -29,7 +29,7 @@ const CHEST = [4, 5];
 const ADVICE = /\b(?:should|better|best|worth|try to|tip:|recommend|most(?! it)|goal|aim|win|rich|safe)\b/i;
 const sent = (p, fn) => p.s.seen.filter((c) => c.fn === fn).map(({ args: { token, contract, ...args } }) => args);
 
-const LISTED = /\b(?:40|43|44|75|15) (?:wheat|flour|bread)|(?:wheat|flour|bread) \d+ of|"holds"|"items"|"store":|your store:/i;
+const LISTED = /\b(?:40|43|44|75|15) (?:wheat|flour|bread)|(?:wheat|flour|bread) \d+ of|"holds": *\d|"items"|"store":|your store:/i;
 
 test('town store lists every kind with the most the store holds, and changes nothing', async () => {
   const p = await play({ chest: CHEST, store: { wheat: 40, bread: 3 } });
@@ -167,7 +167,7 @@ test('town move chest walks to it, and is refused when none is in view', async (
 
 test("help: the chest's rules are the chest's; the commands say only that they work on a store in reach", async () => {
   const flat = topicText('chest').replace(/\s+/g, ' ');
-  for (const rule of ['Your store in the chest holds up to 75 wheat, 75 flour, 15 bread, 15 raw fish, 15 cooked fish and 45 wood. It holds no water.', 'Bread keeps in it as it does in a room', 'Nobody else can see into it, put into it or take from it', 'What is in your store is told only by town store']) assert.ok(flat.includes(rule), rule);
+  for (const rule of ['town store lists what is in your store and the most it holds of each kind. It holds no water.', 'Bread keeps in it as it does in a room', 'Nobody else can see into it, put into it or take from it', 'What is in your store is told only by town store']) assert.ok(flat.includes(rule), rule);
   assert.doesNotMatch(flat, /town (?:put|grab)\b/);
   assert.equal((await once({ before: view() }, ['help', 'chest'])).out.trimEnd(), topicText('chest'));
   for (const name of ['store', 'deposit', 'withdraw']) {

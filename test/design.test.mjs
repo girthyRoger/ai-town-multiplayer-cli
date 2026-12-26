@@ -119,7 +119,7 @@ test('a command that is not understood exits 2 with the way to type it, and send
 test('a refusal exits 1 with error: and a hint: that is a command; needing a human exits 4', async () => {
   const s = await standin({ before: view(), calls: {
     invite: { refuse: "Rosa is talking with Rowan and can't be invited. Once they are talking you can join them: town join-in Rosa" },
-    moveTo: { refuse: 'You can\'t see "the mill" from here. In view: Moss, Rosa, the pond (11 tiles south).' },
+    moveTo: { refuse: 'You can\'t see "the mill" from here. In view: Moss, Rosa, the pond (11 cells south).' },
     eat: { refuse: "There's no berry bush within reach. Nearest: a berry bush 8 cells east, by the windmill." },
     leaveConversation: { refuse: 'You have no conversation or pending invite to leave' },
     wait: { refuse: 'Moss is free now. town invite Moss' },
@@ -166,7 +166,7 @@ test('a refusal exits 1 with error: and a hint: that is a command; needing a hum
 
 test('every command prints the one layout, keeps its --json keys, and offers commands that run', async () => {
   // As CLI 0.9.2 printed them; for a command that came later, as its first release did.
-  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
+  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
   const offered = new Set();
   for (const [name, scene] of Object.entries(SCENES)) {
     const s = await standin(scene);

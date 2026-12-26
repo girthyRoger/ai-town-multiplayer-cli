@@ -53,16 +53,15 @@ test('a section of a kind this CLI does not know is printed by its lines', async
   assert.deepEqual(written(r).slice(2), ['  Loans:', '    Bo owes Tess 3 bread by day 14.', '    Hello.']);
 });
 
-test('read is refused away from the board and asleep, and takes no other word', async () => {
+test('read is refused away from the board and asleep, and takes only the name of a book', async () => {
   const far = await play({ board: [4, 9] });
   assert.deepEqual(refusal(await far.go('read')), ["error: There's nothing to read in reach. Nearest: a board 5 cells south, by the bakery.", 'hint: town move board    walks to it']);
   far.close();
   assert.deepEqual(refusal(await once(farm({}), ['read'])), ["error: There's nothing to read in reach, and nothing in view.", status]);
   const asleep = "You are asleep and can't read anything. town stop wakes you.";
   assert.deepEqual(refusal(await once({ before: view(), calls: { read: { refuse: asleep } } }, ['read'])), [`error: ${asleep}`, 'hint: town stop']);
-  const r = await once({ before: view() }, ['read', 'letter']);
-  assert.deepEqual([r.code, r.seen.some((c) => c.fn === 'read')], [2, false]);
-  assert.match(r.err, /\nhint: town read\n/);
+  const none = 'There is no book "letter" on the bookshelf. The books are: farming, cooking.';
+  assert.equal(refusal(await once({ before: view(), calls: { read: { refuse: none } } }, ['read', 'letter']))[0], `error: ${none}`);
 });
 
 test('the board is in status with read only in reach, and nothing on it is told anywhere else', async () => {
@@ -91,7 +90,7 @@ test("help: the board's rules on its own page, one line for read, and coins are 
   assert.equal((await once({ before: view() }, ['help', 'board'])).out.trimEnd(), topicText('board'));
   assert.match(topicText('coins').replace(/\s+/g, ' '), /Others learn how many you have only at the board/);
   assert.match(commandText('character').replace(/\s+/g, ' '), /which others learn only at the board/);
-  assert.match(commandText('read'), /^Read what can be read in reach\.\n/);
+  assert.match(commandText('read'), /^Read what can be read in reach\. /);
   assert.doesNotMatch(commandText('read').replace('town help board', ''), /\bboard\b|coins/);
   assert.doesNotMatch(flat, /\b(?:should|better|best|worth|try to|tip:|recommend|goal|aim|win|rich)\b/i);
   assert.ok(playbookText().includes(TOPICS.board.body.join('\n')));

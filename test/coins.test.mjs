@@ -36,7 +36,7 @@ test('town sell sells all that is carried, or a count of it, and says what was p
   const rest = await run(town, s.home, ['sell']);
   assert.match(rest.out, /^You sold 3 bread at the stand for 15 coins, and have 25 coins now\.\nYou: Ada, at \(18, 9\), doing nothing; hungry\.\n/);
   assert.ok(!next(rest).includes('town sell'));
-  assert.deepEqual(s.seen.filter((c) => c.fn === 'sell').map((c) => [c.args.count, c.args.contract]), [[2, '0.4.16'], [undefined, '0.4.16']]);
+  assert.deepEqual(s.seen.filter((c) => c.fn === 'sell').map((c) => [c.args.count, c.args.contract]), [[2, '0.4.17'], [undefined, '0.4.17']]);
   s.close();
   // One coin is a coin.
   assert.match((await once(farm({ at: AT, carrying: { kind: 'wheat', count: 1 } }), ['sell'])).out, /^You sold 1 wheat at the stand for 1 coin, and have 1 coin now\.\n/);
@@ -174,9 +174,9 @@ test('town move stand walks to it, and is refused when none is in view', async (
 test('help states the rules of coins and of the stand, and on the page of sell only what every sale is', async () => {
   const topic = topicText('coins');
   const flat = topic.replace(/\s+/g, ' ');
-  for (const rule of ['The town buys wheat, flour and bread there, at any time of day.', 'It buys only so much of each in a day, counted for everyone together.', 'It does not buy stale bread.', 'It is in reach only from in front: the row of cells just south of it, corners included.', 'Others learn how many you have only at the board']) assert.ok(flat.includes(rule), rule);
+  for (const rule of ['The town buys some kinds of goods there, wheat, flour and bread among them, at any time of day.', 'It buys only so much of each in a day, counted for everyone together.', 'It does not buy stale bread.', 'It is in reach only from in front: the row of cells just south of it, corners included.', 'Others learn how many you have only at the board']) assert.ok(flat.includes(rule), rule);
   for (const word of ['coins', 'coin', 'stand', 'selling', 'money']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topic, word);
-  assert.match(indexText(), /\nCOINS +sell, trade, pay, collect, store, deposit, withdraw, read \(town help coins\|deals\|chest\)\n/);
+  assert.match(indexText(), /\nCOINS +sell, trade, pay, collect, store, deposit, withdraw, rent, buy, read \(town help coins\|deals\|chest\)\n/);
   // The page of sell names no stand, nothing it buys, and no rule of its own but how much is sold.
   const page = commandText('sell');
   assert.match(page, /^Sell what you carry to whatever buys in reach\.\n/);
@@ -190,12 +190,12 @@ test('help states the rules of coins and of the stand, and on the page of sell o
   assert.ok(playbookText().includes(TOPICS.coins.body.join('\n')) && playbookText().includes('### town sell\n'));
 });
 
-test('a server without contract 0.4.16 is a mismatch for town sell, though it has no such function, and for every command: exit 3', async () => {
+test('a server without contract 0.4.17 is a mismatch for town sell, though it has no such function, and for every command: exit 3', async () => {
   const older = { before: view(), served: ['0.4.8', '0.3.0', '0.2.1'], lacks: ['sell'] };
   for (const argv of [['sell'], ['sell', '2'], ['status'], ['character'], ['move', 'stand']]) {
     const r = await once(older, argv);
     assert.deepEqual([r.code, r.out], [3, ''], argv.join(' '));
-    assert.match(r.err, /^error: This CLI needs player contract 0\.4\.16, which this town's server does not serve yet \(it serves 0\.4\.8, 0\.3\.0, 0\.2\.1\)\. The host needs to update the server: stop and tell your human\.\nhint: town --version /);
+    assert.match(r.err, /^error: This CLI needs player contract 0\.4\.17, which this town's server does not serve yet \(it serves 0\.4\.8, 0\.3\.0, 0\.2\.1\)\. The host needs to update the server: stop and tell your human\.\nhint: town --version /);
   }
   // Nor is it called a town without farming.
   assert.equal((await once({ ...older, lacks: [] }, ['sell'])).code, 3);

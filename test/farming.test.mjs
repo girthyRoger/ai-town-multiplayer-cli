@@ -64,7 +64,7 @@ test('grab, drop and put say what was taken, put and left, in the one layout', a
   assert.deepEqual(await first(['drop'], { kind: 'water', put: 2, onTile: 0, holding: null, spilled: true, text: 'You tipped out 2 water: it is gone.' }), ['You tipped out 2 water: it is gone.', {}]);
   assert.deepEqual(await first(['put'], { kind: 'water', put: 1, into: 'barrel', state: 'full', holding: water(1) }), ['You put 1 water into the barrel. The barrel is now full. You still carry 1 water.', {}]);
   assert.deepEqual(await first(['put', 'barrel'], { kind: 'water', put: 2, into: 'barrel', state: 'some water', holding: null }), ['You put 2 water into the barrel. The barrel now has some water.', { kind: 'barrel' }]);
-  assert.deepEqual(await first(['put', 'into', 'the', 'oven', '3'], { kind: 'flour', put: 3, into: 'oven', state: 'has flour, no water', holding: null }), ['You put 3 flour into the oven. The oven now has flour, no water.', { kind: 'the oven', count: 3 }]);
+  assert.deepEqual(await first(['put', 'into', 'the', 'oven', '3'], { kind: 'flour', put: 3, into: 'oven', state: 'free', holds: ['flour'], holding: null }), ['You put 3 flour into the oven. The oven now has flour.', { kind: 'the oven', count: 3 }]);
   // As JSON, the server's reply beside the view.
   const json = JSON.parse((await once({ before: view(), calls: reply }, ['grab', '--json'])).out);
   assert.deepEqual([json.ok, json.taken, json.left, json.holding], [true, 5, 0, { kind: 'wheat', count: 5 }]);
@@ -84,10 +84,10 @@ test('till, plant, harvest, mill, bake and eat bread start an activity, as eatin
     ['You start tilling the cell to the north-west, (3, 3). You are told when it is done; if you move, talk or stop before that, no soil is made.', { direction: 'north-west' }]);
   assert.match((await start(['till'], 'tilling', { x: 4, y: 4, direction: null, already: false }))[0], /^You start tilling the cell you stand on, \(4, 4\)\./);
   assert.deepEqual(await start(['plant', 'wheat'], 'planting', { crop: 'wheat', tiles: 6, already: false }),
-    ['You start sowing wheat in the bare soil in reach (6 cells), one cell after another. You are told when you stop, and why; what is sown by then stays sown.', { crop: 'wheat' }]);
+    ['You start sowing wheat in the bare soil of your field (6 cells), one cell after another. You are told when you stop, and why; what is sown by then stays sown.', { crop: 'wheat' }]);
   assert.deepEqual((await start(['plant'], 'planting', { crop: 'wheat', tiles: 1, already: true })), ['You are already planting.', {}]);
   assert.deepEqual(await start(['harvest'], 'harvesting', { tiles: 1, already: false }),
-    ['You start reaping the ripe wheat in reach (1 cell) into your arms, one cell after another. You are told when you stop, and why; what is reaped by then is yours.', {}]);
+    ['You start reaping what is ripe in your field (1 cell) into your arms. You are told when you stop, and why; what is reaped by then is yours.', {}]);
   assert.deepEqual(await start(['mill'], 'milling', { count: 12, already: false }),
     ['You start milling 12 wheat. You are told when it is done; if you move, talk or stop before that, it is still wheat.', {}]);
   assert.deepEqual(await start(['bake', '2'], 'baking', { count: 2, already: false }),
@@ -112,10 +112,9 @@ test('a refusal is in the CLI\'s words, with a command that works for each way o
   assert.deepEqual((await refused(['bake'], "There's no oven within reach. Nearest: an oven 6 cells north, by the copse.")).slice(1), ['hint: town move oven    walks to it']);
   assert.deepEqual((await refused(['put'], "There's nothing that takes water within reach. Nearest: a barrel 4 cells south, by the copse. town drop tips it out.")).slice(1),
     ['hint: town move barrel    walks to it', '      town drop']);
-  // A cell of soil in one state: the nearest such cell in view, which need not be the nearest field.
-  const fields = view({ things: [field({ bare: 1 }, { plots: [{ x: 6, y: 4, state: 'growing over' }] }), field({ ripe: 2 }, { distance: 5, plots: [{ x: 4, y: 10, state: 'ripe', crop: 'wheat' }, { x: 4, y: 9, state: 'ripe', crop: 'wheat' }] })] });
-  assert.deepEqual((await refused(['harvest'], "There's no ripe wheat within reach. Nearest: ripe wheat 5 cells south, by the copse.", fields)).slice(1), ['hint: town move 4 9    walks to it']);
-  assert.deepEqual((await refused(['plant'], "There's no bare soil within reach. Nearest: bare soil 2 cells east, by the copse.", fields)).slice(1), ['hint: town move 6 4    walks to it']);
+  // A cell of your own soil in one state is walked to by the name the server gives it.
+  assert.deepEqual((await refused(['harvest'], "There's no ripe crop within reach. Nearest: a ripe crop 5 cells south, by the copse.")).slice(1), ['hint: town move ripe crop    walks to it']);
+  assert.deepEqual((await refused(['plant'], "There's no bare soil within reach. Nearest: bare soil 2 cells east, by the copse.")).slice(1), ['hint: town move bare soil    walks to it']);
   // Nothing in view: no more than that is said.
   assert.match((await refused(['harvest'], "There's no ripe wheat within reach, and none in view.")).join('\n'), /^error: There's no ripe wheat in reach, and none in view\.\nhint: town status    shows where you are and what you can do$/);
   // Several commands work: each on a line of its own, as it runs.
@@ -123,14 +122,14 @@ test('a refusal is in the CLI\'s words, with a command that works for each way o
     ['error: More than one thing in reach takes water. Say which: town put barrel, town put oven.', 'hint: town put barrel', '      town put oven']);
   assert.deepEqual((await refused(['put', '1'], 'More than one thing within reach takes water. Say which: town put barrel 1, town put oven 1.')).slice(1), ['hint: town put barrel 1', '      town put oven 1']);
   assert.deepEqual((await refused(['till'], "You need your hands free to till, and you're carrying 2 bread. town drop puts it down.")).slice(1), ['hint: town drop']);
-  assert.deepEqual((await refused(['drop'], "There's a stack of 12 wheat where you stand, and a tile holds only one kind of thing."))[0], "error: There's a stack of 12 wheat where you stand, and a cell holds only one kind of thing.");
-  assert.deepEqual((await refused(['till', 'north'], 'The tile to the north is tilled soil already.'))[0], 'error: The cell to the north is tilled soil already.');
-  assert.deepEqual((await refused(['till', 'up'], '"up" is no direction. Directions: east, west; none for the tile you stand on.')).slice(1), ['hint: town till --help    names the directions']);
+  assert.deepEqual((await refused(['drop'], "There's a stack of 12 wheat where you stand, and a cell holds only one kind of thing."))[0], "error: There's a stack of 12 wheat where you stand, and a cell holds only one kind of thing.");
+  assert.deepEqual((await refused(['till', 'north'], 'The cell to the north is tilled soil already.'))[0], 'error: The cell to the north is tilled soil already.');
+  assert.deepEqual((await refused(['till', 'up'], '"up" is no direction. Directions: east, west; none for the cell you stand on.')).slice(1), ['hint: town till --help    names the directions']);
   assert.deepEqual((await refused(['bake'], "You can't bake while you're in a conversation. Leave it first.")).slice(1), ['hint: town leave']);
 
   // Not understood: nothing is sent, and the hint is what was meant.
   const s = await standin({ before: view() });
-  for (const [argv, hint] of [[['drop', 'wheat', '5'], 'town drop 5'], [['put', '2', 'flour', 'in', 'the', 'oven'], 'town put oven 2'], [['mill', '5'], 'town mill'], [['harvest', 'soil'], 'town harvest'], [['bake', 'cake'], 'town bake'],
+  for (const [argv, hint] of [[['drop', 'wheat', '5'], 'town drop 5'], [['put', '2', 'flour', 'in', 'the', 'oven'], 'town put oven 2'], [['mill', '5'], 'town mill'], [['harvest', 'soil'], 'town harvest'],
     [['farm', 'help'], 'town help farming']]) {
     const r = await run(town, s.home, argv);
     assert.equal(r.code, 2, argv.join(' '));
@@ -178,7 +177,7 @@ test('status lists each thing on one line, with the commands that work on it now
     thing('water', { distance: 2 }),
     stack('wheat', 12), stack('bread', 3, { freshness: 'stale', distance: 1, actions: ['grab', 'eat bread'] }),
     thing('windmill', { distance: 5, direction: 'east', near: MILL }),
-    thing('oven', { state: 'ready to bake', actions: ['put', 'bake'] }),
+    thing('oven', { state: 'free', holds: ['flour', 'water'], actions: ['put', 'bake bread'] }),
     { id: 'bush:1', kind: 'berry bush', state: 'berries', distance: 1, direction: 'west', near: null, actions: ['eat berries'] },
   ];
   const moss = { playerId: 'p:2', name: 'Moss', distance: 2, direction: 'east', status: 'free', movement: { kind: 'standing' }, actions: [], activity: 'tilling' };
@@ -189,19 +188,19 @@ test('status lists each thing on one line, with the commands that work on it now
   assert.deepEqual(rows.slice(0, 10), [
     ['Moss', '2 cells east', 'free, tilling'],
     ['Rosa', '2 cells east', 'free, standing, carrying 2 water'],
-    ['tilled soil', '1 cell east, by the copse', '9 cells: 3 bare, 4 growing, 2 ripe (town plant wheat, town harvest)'],
+    ['tilled soil', '1 cell east, by the copse', '9 cells: 3 bare, 4 growing, 2 ripe (town plant <crop>, town harvest)'],
     ['barrel', '1 cell south, by the pond', 'some water (town grab water, town put barrel)'],
     ['water', '2 cells south, by the pond', 'open water'],
     ['wheat', '3 cells north, by the copse', '12 on the ground'],
     ['bread', '1 cell north, by the copse', '3 on the ground, stale (town grab bread, town eat bread)'],
     ['windmill', '5 cells east, the windmill'],
-    ['oven', '1 cell south, by the pond', 'ready to bake (town put oven, town bake)'],
+    ['oven', '1 cell south, by the pond', 'free; holds flour, water (town put oven, town bake bread)'],
     ['berry bush', '1 cell west', 'has berries (town eat berries)'],
   ]);
   assert.match(status.out, /^You: Ada, at \(4, 4\), doing nothing, carrying 1 bread \(fresh\); hungry\.\n/);
   // Next: the same commands, nearest first, each once, then the player's own.
   assert.deepEqual(status.out.split('Next:\n')[1].trimEnd().split('\n').map((l) => l.trim().split(/\s{3,}/)[0]), [
-    'town plant wheat', 'town harvest', 'town grab water', 'town put barrel', 'town grab bread', 'town eat bread', 'town put oven', 'town bake',
+    'town plant <crop>', 'town harvest', 'town grab water', 'town put barrel', 'town grab bread', 'town eat bread', 'town put oven', 'town bake bread',
     'town move water', 'town eat berries', 'town drop', 'town move <x> <y>', 'town wait',
   ]);
   // Hungry with bread at hand: nobody is told there is nothing to eat.
@@ -224,8 +223,8 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
   const carried = { dropped: { kind: 'wheat', count: 12 } };
   const told = [
     [{ kind: 'tilled', reason: 'done', text: 'You tilled the soil.' }, 'You tilled the soil.'],
-    [{ kind: 'planted', tiles: 6, reason: 'done', text: 'You sowed 6 tiles. No bare soil is left within reach.' }, 'You sowed 6 cells. No bare soil is left in reach.'],
-    [{ kind: 'harvested', tiles: 4, gained: 7, reason: 'armsFull', text: 'You harvested 4 tiles: 7 wheat. Your arms have no room for more.' }, 'You harvested 4 cells: 7 wheat. Your arms have no room for more.'],
+    [{ kind: 'planted', tiles: 6, reason: 'done', text: 'You sowed 6 cells. No bare soil is left within reach.' }, 'You sowed 6 cells. No bare soil is left in reach.'],
+    [{ kind: 'harvested', tiles: 4, gained: 7, reason: 'armsFull', text: 'You harvested 4 cells: 7 wheat. Your arms have no room for more.' }, 'You harvested 4 cells: 7 wheat. Your arms have no room for more.'],
     [{ kind: 'milled', count: 12, reason: 'moved', text: "You didn't finish milling, and no flour was made. You moved away." }, "You didn't finish milling, and no flour was made. You moved away."],
     [{ kind: 'baked', count: 3, reason: 'noWater', text: 'You baked 3 bread. The water ran out.' }, 'You baked 3 bread. The water ran out.'],
     [{ kind: 'ateBread', reason: 'full', state: 'fine', text: 'You ate a bread, and you are full.' }, 'You ate a bread, and you are full.'],
@@ -253,7 +252,7 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves these events out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.16');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.17');
 });
 
 test('going to sleep and leaving the town say what was dropped or spilled', async () => {
@@ -264,8 +263,8 @@ test('going to sleep and leaving the town say what was dropped or spilled', asyn
   assert.match(left.out, /^You left the town\. You spilled 2 water\.\nNext:/);
 });
 
-test('town wait does not take wheat, as any unknown thing to wait for, and no help mentions it (town-3fb.12)', async () => {
-  for (const words of ['until wheat', 'until the wheat', 'until ripe wheat', 'until wheat is ripe']) {
+test('town wait does not take wheat or another crop, as any unknown thing to wait for, and no help mentions it (town-3fb.12)', async () => {
+  for (const words of ['until wheat', 'until the wheat', 'until ripe wheat', 'until wheat is ripe', 'until potato', 'until pumpkin']) {
     // The stand-in would take it, as the server does from an older CLI.
     const r = await once({ before: view(), calls: { wait: { waiting: 'until wheat is ripe' } } }, ['wait', ...words.split(' ')]);
     assert.equal(r.code, (await once({ before: view() }, ['wait', 'until', 'tomorrow'])).code);
@@ -277,7 +276,7 @@ test('town wait does not take wheat, as any unknown thing to wait for, and no he
   assert.deepEqual([berries.code, sent(berries, 'wait')], [0, { until: 'berries' }]);
   const playbook = fs.readFileSync(new URL('../PLAYBOOK.md', import.meta.url), 'utf8');
   for (const text of [commandText('wait'), topicText('farming'), commandText('plant'), playbook]) {
-    assert.doesNotMatch(text, /until (the )?(ripe )?wheat|wait[^\n]*wheat/i);
+    assert.doesNotMatch(text, /until (the )?(ripe )?(wheat|potato|pumpkin)|wait[^\n]*wheat/i);
   }
 });
 
@@ -307,17 +306,17 @@ test('a town without farming says so in one line for each farming command, and n
 test('help teaches the way from soil to bread, as rules: no numbers that cannot be seen, no advice', async () => {
   const topic = topicText('farming');
   // Every command of the chain, in order.
-  const chain = ['town till', 'town plant wheat', 'town harvest', 'town mill', 'town put oven', 'town grab water', 'town bake', 'town eat bread'];
+  const chain = ['town till', 'town plant wheat', 'town grab water', 'town water', 'town harvest', 'town mill', 'town put oven', 'town bake', 'town eat bread'];
   const at = chain.map((c) => topic.indexOf(`\n  ${c} `));
   assert.ok(at.every((i) => i > 0), chain.filter((c, i) => at[i] < 0).join(', '));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
-  assert.match(indexText(), /grab, drop, put, till, plant, harvest, mill, bake, fish, chop, cook \(town help farming\)/);
+  assert.match(indexText(), /grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook \(town help farming\)/);
   for (const word of ['farm', 'wheat', 'bread', 'oven']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topic);
   const pages = [topic, ...['grab', 'drop', 'put', 'till', 'plant', 'harvest', 'mill', 'bake', 'eat'].map(commandText)].join('\n');
   // No times, yields, meter points or what a barrel or an oven holds.
   assert.doesNotMatch(pages, /\d+ (?:s|sec|second|min|minute|hour|day|week|energy|point)s?\b|\b(?:week|twice|double)\b|\d%/i);
   assert.doesNotMatch(pages, /\b(?:should|better|best|worth|try to|tip:|recommend)\b/i);
-  for (const rule of [/Wheat yields more in soil that\n  touches other tilled soil/, /Dropping destroys nothing/, /keeps much longer indoors than out/, /A bread is a whole meal/]) assert.match(topic, rule);
+  for (const rule of [/Dropping destroys nothing/, /keeps much longer indoors than out/, /A bread is a whole meal/]) assert.match(topic, rule);
   // A bush is half a meal, wherever food is explained (criterion 14).
   assert.match(commandText('eat'), /half a meal/);
   assert.match(topicText('needs'), /half a meal/);
@@ -345,7 +344,7 @@ test('from a ripe field to eating bread, each next command is on the screen (col
     played.push(command);
   };
   for (const command of ['town harvest', 'town wait', 'town move windmill', 'town mill', 'town wait', 'town move oven', 'town put oven',
-    'town move barrel', 'town grab water', 'town move oven', 'town put oven', 'town bake', 'town wait', 'town eat bread', 'town wait']) await play(command);
+    'town move barrel', 'town grab water', 'town move oven', 'town put oven', 'town bake bread', 'town wait', 'town eat bread', 'town wait']) await play(command);
   assert.match(screen, /You ate a bread, and you are full\. You ate a bread: it lifts your mood somewhat\.\n  #\d+ \S+  You ate a bread\. You feel content\.\nYou: Ada, at \(\d+, \d+\), doing nothing, carrying 1 bread \(fresh\); content\.\n/);
   // Refused on the way, the player is told what works.
   assert.match((await run(town, s.home, ['eat'])).err, /hint: town eat bread\n$/);

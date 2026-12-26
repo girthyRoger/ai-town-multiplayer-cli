@@ -247,7 +247,7 @@ test('each refusal is shown with its reason, exits 1, and leaves no offer', asyn
 
 test('help states the rules of a trade, and no price nor whom to trade with; an older server is a mismatch', async () => {
   const page = commandText('trade'), flat = page.replace(/\s+/g, ' ');
-  for (const rule of ['You have one offer out at a time', 'after a minute without an answer', 'have arms that can take what they get once what they give has left them', 'A trade is the only way coins pass from one character to another.']) assert.ok(flat.includes(rule), rule);
+  for (const rule of ['You have one offer out at a time', 'after a minute without an answer', 'have room for what they get once what they give has left them', 'A trade is the only way coins pass from one character to another.']) assert.ok(flat.includes(rule), rule);
   assert.doesNotMatch(flat, /water|both are told why/i);
   assert.ok(flat.includes('is told exactly why. The other is told only that they could not give it, or could not take it.'));
   assert.doesNotMatch(flat, /\b(?:should|better|best|worth|fair|cheap|try to|tip:|recommend|haggle|profit)\b/i);

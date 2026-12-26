@@ -81,6 +81,11 @@ export const tree = (own = {}) => ({ id: 'tree:4,3', kind: 'tree', distance: 1, 
 /** The fire pit next to Ada (town-8lk.3): lit, or out with `state: 'out', burns: undefined`. */
 export const pit = (own = {}) => ({ id: 'fire-pit:1', kind: 'fire pit', distance: 1, direction: 'east', nearest: { x: 5, y: 4 }, near: { id: 'copse', name: 'the copse' }, cells: [[5, 4]], state: 'lit', burns: 'up to half a day', actions: [], ...own });
 export const stump = (own = {}) => ({ ...tree(own), kind: 'stump', state: undefined });
+/** A field of someone else's in reach with a cell that waits for water, an oven whose fee is paid or not, and the bookshelf with one book bought or not (contract 0.4.17). */
+const field = (own = {}) => ({ ...chest(), id: 'soil:4,5', kind: 'tilled soil', state: 'tilled', owner: 'Moss', mine: false, tiles: 1, states: { growing: 1 }, waiting: 1, text: "Moss's field, 1 cell: 1 waiting for water.",
+  plots: [{ x: 4, y: 5, state: 'growing', crop: 'wheat', waiting: true }], ...own });
+const rented = (paid) => ({ ...chest(paid ? [] : ['rent']), id: 'oven:1', kind: 'oven', state: 'free', fire: 'out', holds: [], rent: { price: 4, paid, text: `4 coins a day, ${paid ? '' : 'not '}paid for today` } });
+const shelf = (bought) => ({ ...chest([bought ? 'read farming' : 'buy farming']), id: 'bookshelf:1', kind: 'bookshelf', books: [{ book: 'farming', title: 'Farming', price: 10, bought }], text: `Farming, ${bought ? 'bought' : '10 coins'}` });
 export const board = (actions = []) => ({ ...chest(actions), id: 'board:1', kind: 'board' });
 const owesMoss = (left) => ({ number: 1, mine: true, with: { name: 'Moss' }, what: 'flour', count: 5, left, by: 20, made: 13, state: 'outstanding', text: `You owe Moss ${left} flour by day 20, in 7 days.` });
 
@@ -606,7 +611,7 @@ export const SCENES = {
   chop: { argv: ['chop'], before: view({ things: [tree({ actions: ['chop'] })] }),
     after: view({ things: [tree({ state: 'being cut down', chopper: 'you' })], me: { doing: { kind: 'chopping', text: 'chopping' } } }), calls: { chop: { already: false } } },
   cook: { argv: ['cook'], before: view({ things: [pit({ actions: ['cook'] })], me: { carrying: { kind: 'raw fish', count: 3, freshness: 'fresh' } } }),
-    after: view({ things: [pit()], me: { doing: { kind: 'cooking', text: 'cooking' } } }), calls: { cook: { count: 3, already: false } } },
+    after: view({ things: [pit()], me: { doing: { kind: 'cooking', text: 'cooking' } } }), calls: { cook: { food: 'cooked fish', count: null, raw: { kind: 'raw fish', count: 3, told: '3 raw fish', freshness: 'fresh' }, already: false } } },
   store: { argv: ['store'], before: view({ things: [chest(['store', 'withdraw'])] }),
     calls: { store: { kind: 'chest', items: [{ kind: 'wheat', count: 40, holds: 75 }, { kind: 'flour', count: 0, holds: 75 }, { kind: 'bread', count: 3, holds: 15, freshness: 'fresh' }] } } },
   deposit: { argv: ['deposit', '5'], before: view({ things: [chest(['store', 'deposit', 'withdraw'])], me: { coins: 0, carrying: { kind: 'wheat', count: 12 } } }),
@@ -617,6 +622,18 @@ export const SCENES = {
     calls: { withdraw: { kind: 'wheat', withdrawn: 5, from: 'chest', store: { kind: 'wheat', count: 35, holds: 75 }, holding: { kind: 'wheat', count: 5 } } } },
   read: { argv: ['read'], before: view({ things: [board(['read'])] }),
     calls: { read: { kind: 'board', sections: [{ kind: 'standings', text: 'Coins as of this morning:', lines: ['1. Moss: 12 coins', '2. Ada: 1 coin'], asOf: 'morning', standings: [{ place: 1, name: 'Moss', coins: 12 }, { place: 2, name: 'Ada', coins: 1 }] }] } } },
+  // The chapter's economy (town-8lk.11, town-0jt.2, town-0jt.3, town-eno.9): a field watered, berries picked, a fee paid, a book bought and read.
+  water: { argv: ['water'], before: view({ things: [field({ actions: ['water'] })], me: { carrying: { kind: 'water', count: 2, told: '2 water' } } }),
+    after: view({ things: [field()], me: { carrying: { kind: 'water', count: 2, told: '2 water' }, doing: { kind: 'watering', text: 'watering' } } }), calls: { water: { field: "Moss's field", tiles: 1, already: false } } },
+  pick: { argv: ['pick', '2'], before: view({ things: [{ ...BUSH, distance: 1, actions: ['eat berries', 'pick'] }] }),
+    after: view({ things: [{ ...BUSH, distance: 1, actions: ['eat berry bush', 'pick'] }], me: { carrying: { kind: 'berries', count: 2, told: '2 berries', freshness: 'fresh', actions: ['eat berries'] } } }),
+    calls: { pick: { kind: 'berries', taken: 2, told: '2 berries', holding: { kind: 'berries', count: 2, told: '2 berries', freshness: 'fresh' }, state: 'berries' } } },
+  rent: { argv: ['rent'], before: view({ things: [rented(false)], me: { coins: 12 } }), after: view({ things: [rented(true)], me: { coins: 8 } }),
+    calls: { rent: { did: 'rented', kind: 'oven', paid: 4, coins: 8, text: 'You paid 4 coins. You can bake here until morning.' } } },
+  buy: { argv: ['buy', 'farming'], before: view({ things: [shelf(false)], me: { coins: 12 } }), after: view({ things: [shelf(true)], me: { coins: 2 } }),
+    calls: { buy: { did: 'bought', book: 'farming', title: 'Farming', paid: 10, coins: 2, text: 'You bought the book "Farming" for 10 coins. Next to the bookshelf, town read farming reads it.' } } },
+  'read, a book': { argv: ['read', 'farming'], before: view({ things: [shelf(true)] }),
+    calls: { read: { kind: 'bookshelf', book: 'farming', title: 'Farming', sections: [{ kind: 'book', text: 'Crops', lines: ['A crop grows only while it is watered.'] }] } } },
   trade: { argv: ['trade', 'Moss', '2', 'bread', 'for', 'nothing'], before: view({ me: { carrying: { kind: 'bread', count: 3, freshness: 'fresh' } } }),
     after: view({ me: { carrying: { kind: 'bread', count: 3, freshness: 'fresh' }, myOffer: { id: 'p:1/1', give: [{ what: 'bread', count: 2, when: 'now', freshness: 'fresh' }], want: [], secondsLeft: 60, with: withMoss, text: 'You offer Moss 2 fresh bread for nothing.', actions: ['trade cancel'] } } }),
     calls: { trade: { did: 'offered', offer: 'p:1/1', with: 'Moss', give: [{ what: 'bread', count: 2, when: 'now', freshness: 'fresh' }], want: [], secondsLeft: 60, text: 'You offer Moss 2 fresh bread for nothing.' }, listen: idle } },
@@ -653,7 +670,8 @@ export function farm(over = {}) {
   const room = (kind) => (s.carrying && s.carrying.kind !== kind ? 0 : LIMIT[kind] - (s.carrying?.count ?? 0));
   const take = (kind, n) => { s.carrying = { kind, count: (s.carrying?.count ?? 0) + n, ...(kind === 'bread' ? { freshness: 'fresh' } : {}) }; };
   const give = (n) => { s.carrying = n < s.carrying.count ? { ...s.carrying, count: s.carrying.count - n } : null; };
-  const inOven = () => (s.doing === 'baking' ? 'baking' : s.oven.flour && s.oven.water ? 'ready to bake' : s.oven.flour ? 'has flour, no water' : s.oven.water ? 'has water, no flour' : 'empty');
+  const inOven = () => ({ state: s.doing === 'baking' ? 'baking' : 'free', fire: 'lit', burns: 'up to a day', holds: ['flour', 'water'].filter((kind) => s.oven[kind]) });
+  const canBake = () => s.doing !== 'baking' && s.oven.flour && s.oven.water;
   const inBarrel = () => ['empty', 'some water', 'half full', 'nearly full', 'full'][s.barrel >= 25 ? 4 : s.barrel >= 20 ? 3 : s.barrel >= 10 ? 2 : s.barrel ? 1 : 0];
   const ripe = () => s.plots.filter((p) => p.state === 'ripe' && near(p.x, p.y));
   const SPOTS = { windmill: [10, 4], barrel: [14, 4], oven: [14, 8], ...(s.stand ? { stand: s.stand } : {}), ...(s.chest ? { chest: s.chest } : {}), ...(s.board ? { board: s.board } : {}) };
@@ -677,12 +695,12 @@ export function farm(over = {}) {
     const put = (kind) => (at(kind) && (c === 'water' || (c === 'flour' && kind === 'oven')) ? [both ? `put ${kind}` : 'put'] : []);
     return [
       ...(p ? [thing(`soil:${p.x},${p.y}`, 'tilled soil', [p.x, p.y], mill, { state: 'tilled', tiles: s.plots.length, states, plots: s.plots, cells: s.plots.map((q) => [q.x, q.y]),
-        actions: [...(!c && s.plots.some((q) => q.state === 'bare' && near(q.x, q.y)) ? ['plant'] : []), ...(ripe().length && room('wheat') ? ['harvest'] : [])] })] : []),
+        actions: [...(!c && s.plots.some((q) => q.state === 'bare' && near(q.x, q.y)) ? ['plant wheat', 'plant potato', 'plant pumpkin'] : []), ...(ripe().length && room('wheat') ? ['harvest'] : [])] })] : []),
       ...s.stacks.map((k) => thing(`stack:${k.x},${k.y}`, k.kind, [k.x, k.y], mill, { state: 'on the ground', count: k.count, ...(k.kind === 'bread' ? { freshness: 'fresh' } : {}),
         actions: near(k.x, k.y) ? [...(room(k.kind) ? ['grab'] : []), ...(k.kind === 'bread' ? ['eat bread'] : [])] : [] })),
       thing('windmill:west-windmill', 'windmill', SPOTS.windmill, mill, { actions: at('windmill') && c === 'wheat' ? ['mill'] : [] }),
       thing('barrel:1', 'barrel', SPOTS.barrel, bakery, { state: inBarrel(), actions: [...(at('barrel') && s.barrel && room('water') ? ['grab'] : []), ...put('barrel')] }),
-      thing('oven:1', 'oven', SPOTS.oven, bakery, { state: inOven(), fire: 'lit', burns: 'up to a day', actions: [...put('oven'), ...(at('oven') && inOven() === 'ready to bake' && room('bread') ? ['bake'] : [])] }),
+      thing('oven:1', 'oven', SPOTS.oven, bakery, { ...inOven(), actions: [...put('oven'), ...(at('oven') && canBake() && room('bread') ? ['bake bread'] : [])] }),
       ...(s.stand ? [thing('stand:1', 'stand', s.stand, bakery, { ...(at('stand') ? { buys: Object.entries(BUYS).map(([kind, { price }]) => ({ kind, price, wants: wants(kind) })) } : {}),
         actions: at('stand') && !cantSell() ? ['sell'] : [] })] : []),
       ...(s.chest ? [thing('chest:1', 'chest', s.chest, bakery, { actions: m.actionsAtChest() })] : []),
@@ -701,7 +719,7 @@ export function farm(over = {}) {
   const m = market(s, { no, near, nearest, room });
   // What each kind of work leaves when it ends, and the event that tells it.
   const END = {
-    harvesting: () => { const r = ripe(); r.forEach((p) => { p.state = 'bare'; delete p.crop; }); take('wheat', r.length * 2); return { kind: 'harvested', crop: 'wheat', tiles: r.length, gained: r.length * 2, reason: 'done', text: `You harvested ${r.length} tiles: ${r.length * 2} wheat. No ripe wheat is left within reach.` }; },
+    harvesting: () => { const r = ripe(); r.forEach((p) => { p.state = 'bare'; delete p.crop; }); take('wheat', r.length * 2); return { kind: 'harvested', crop: 'wheat', tiles: r.length, gained: r.length * 2, reason: 'done', text: `You harvested ${r.length} cells: ${r.length * 2} wheat. No ripe wheat is left in your field.` }; },
     milling: () => { const n = s.carrying.count; s.carrying = { kind: 'flour', count: n }; return { kind: 'milled', count: n, reason: 'done', text: `You milled ${n} wheat into ${n} flour.` }; },
     baking: () => { const n = Math.min(s.oven.flour, s.oven.water, room('bread')); s.oven.flour -= n; s.oven.water -= n; take('bread', n); return { kind: 'baked', count: n, reason: 'noWater', text: `You baked ${n} bread. The water ran out.` }; },
     eating: () => { give(1); s.hunger = 'fine'; s.mood = 'content'; s.feelings = [FEELINGS.ateBread]; return { kind: 'ateBread', reason: 'full', state: 'fine', text: `You ate a bread, and you are full. ${ATE}`, moodText: ATE, feelingText: ATE }; },
@@ -717,7 +735,7 @@ export function farm(over = {}) {
       if (!already) s.at = { x: x + Math.sign(s.at.x - x), y: target === 'stand' ? y + 1 : y + Math.sign(s.at.y - y) };
       return { kind: 'thing', name: `a ${target}`, thingId: t.id, destination: s.at, gap: 1, stranded: false, already };
     },
-    harvest: () => (!ripe().length ? no("There's no ripe wheat within reach, and none in view.") : (s.doing = 'harvesting', { tiles: ripe().length, already: false })),
+    harvest: () => (!ripe().length ? no("There's no ripe wheat within reach, and none in view.") : (s.doing = 'harvesting', { crop: 'wheat', tiles: ripe().length, already: false })),
     mill: () => (!at('windmill') ? no(`There's no windmill within reach.${nearest('windmill')}`) : s.carrying?.kind !== 'wheat' ? no("You're not carrying any wheat.") : (s.doing = 'milling', { count: s.carrying.count, already: false })),
     grab: ({ kind = 'water', count }) => {
       const stack = s.stacks.find((k) => k.kind === kind && near(k.x, k.y));
@@ -744,7 +762,7 @@ export function farm(over = {}) {
       if (takes.length > 1) return no('More than one thing within reach takes water. Say which: town put barrel, town put oven.');
       const n = s.carrying.count; give(n);
       if (takes[0] === 'barrel') s.barrel += n; else s.oven[what] += n;
-      return { kind: what, put: n, into: takes[0], ...(takes[0] === 'barrel' ? { state: inBarrel() } : { state: inOven(), fire: 'lit', burns: 'up to a day' }), holding: null };
+      return { kind: what, put: n, into: takes[0], ...(takes[0] === 'barrel' ? { state: inBarrel() } : inOven()), holding: null };
     },
     sell: ({ count }) => {
       if (count !== undefined && !(Number.isInteger(count) && count >= 1)) return no('Give a whole number of at least 1, or none for all of it.');
@@ -760,9 +778,9 @@ export function farm(over = {}) {
     store: m.inStore, deposit: m.deposit, withdraw: m.withdraw,
     trade: (args) => m.trade(args), pay: (args) => m.pay(args), collect: m.collect,
     bake: ({ count }) => (!at('oven') ? no(`There's no oven within reach.${nearest('oven')}`)
-      : inOven() !== 'ready to bake' ? no(`This oven has no ${s.oven.flour ? 'water' : s.oven.water ? 'flour' : 'flour and no water'} in it.`)
+      : !canBake() ? no(`This oven has no ${s.oven.flour ? 'water' : s.oven.water ? 'flour' : 'flour and no water'} in it.`)
       : s.carrying && s.carrying.kind !== 'bread' ? no(`You're carrying ${s.carrying.count} ${s.carrying.kind}, and what you bake goes into your arms, which hold only one kind of thing at a time. town drop puts it down.`)
-      : (s.doing = 'baking', { count: count ?? null, already: false })),
+      : (s.doing = 'baking', { food: 'bread', count: count ?? null, ...(count ? { told: `${count} bread` } : {}), already: false })),
     eat: ({ food }) => {
       const bread = s.carrying?.kind === 'bread';
       if (food !== 'bread') return no(bread ? `${food ? `You can't eat "${food}"` : 'Say what to eat'}. What works here: town eat bread.` : "There's nothing to eat within reach, and none in view.");
@@ -874,7 +892,7 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.16'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.17'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;
@@ -883,6 +901,8 @@ export async function standin(scene) {
     const value = typeof calls[fn] === 'function' ? calls[fn](args) : calls[fn];
     // { refuse: '<text>' }: the town says no, as a ConvexError does (or its data, when an object).
     if (value?.refuse) { res.statusCode = 400; return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: value.refuse })); }
+    // { extra: '<name>' }: this server's function takes no argument of that name, as Convex says it.
+    if (value?.extra) { res.statusCode = 400; return res.end(JSON.stringify({ status: 'error', errorMessage: `[Request ID: 1] Server Error\nArgumentValidationError: Object contains extra field \`${value.extra}\` that is not in the validator.` })); }
     if (fn !== 'listen' && fn !== 'log') acted = true;
     reply(value);
   });
