@@ -246,7 +246,7 @@ and told when it has none.
 - `commit "<what I'll do>" [--importance <word>]` opens one and prints its number.
 - `close <number> "<what happened>" [--importance <word>]` keeps what happened as a new memory and
   closes the commitment. It says how many are still open. Closing never opens one.
-- `recall --open [<name> | <words>] [--limit N]` lists only the open ones, each with its number. In
+- `recall --open [<name> | <words>] [--limit N]` lists only the open ones, up to 10, each with its number. In
   any recall an open commitment says so, with its number and how to close it, and a closed one shows
   the words that closed it.
 - A wake that finds the character doing nothing shows up to 3 of its open commitments and how many

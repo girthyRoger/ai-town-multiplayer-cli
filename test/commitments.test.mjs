@@ -70,8 +70,8 @@ test('a commit or close that is not understood exits 2 and sends nothing; a serv
 
 test('town recall --open lists the open ones by number; any recall marks an open one and a closed one', async () => {
   const r = await play(commitments({ open: FOUR }),
-    ['recall', '--open'],
-    ['recall', '--open', 'draughts', '--limit', '5'],
+    ['recall', '--open', '--limit', '3'],
+    ['recall', '--open', 'draughts'],
     ['recall', '--open', 'the', 'oven'],
     ['close', '1', 'Rosa and I mended it.'],
     ['recall', '--limit', '10']);
@@ -96,7 +96,8 @@ test('town recall --open lists the open ones by number; any recall marks an open
     '',
   ]);
   // Only --open asks for the open ones, and it is a flag of town recall alone.
-  assert.deepEqual(sent(r.seen, 'recall').map((a) => [a.open, a.query, a.limit]), [[true, undefined, undefined], [true, 'draughts', 5], [true, 'the oven', undefined], [undefined, undefined, 10]]);
+  // Up to 10 of them unless told otherwise, so that all a wake did not show are listed.
+  assert.deepEqual(sent(r.seen, 'recall').map((a) => [a.open, a.query, a.limit]), [[true, undefined, 3], [true, 'draughts', 10], [true, 'the oven', 10], [undefined, undefined, 10]]);
   const none = await play(commitments(), ['recall', '--open'], ['commit', 'Leave', 'the', 'door', '--open']);
   assert.equal(none[0].out, 'You have no open commitments.\n');
   assert.match(none[1].out, /^Open commitment 1: "Leave the door --open"\./);

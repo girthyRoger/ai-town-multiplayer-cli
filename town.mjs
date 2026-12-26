@@ -1544,7 +1544,8 @@ async function cmdRecall() {
     if (!/^(10|[1-9])$/.test(String(flags.limit))) misuse(`--limit is a whole number from 1 to 10, not "${flags.limit}".`, 'recall');
     limit = Number(flags.limit);
   }
-  const r = await memoryCall('action', 'recall', { ...(query ? { query } : {}), ...(limit ? { limit } : {}), ...(flags.open ? { open: true } : {}) });
+  // The open ones are asked for 10 at a time unless told otherwise: a wake that shows 3 points here for the rest.
+  const r = await memoryCall('action', 'recall', { ...(query ? { query } : {}), ...(limit ? { limit } : flags.open ? { limit: 10 } : {}), ...(flags.open ? { open: true } : {}) });
   if (flags.open) return printJSONorText(r, openText(r, query));
   const about = r.by === 'person' || r.by === 'place' ? `of ${r.name}` : r.by === 'words' ? `closest to "${query}"` : '';
   if (!r.memories.length) {

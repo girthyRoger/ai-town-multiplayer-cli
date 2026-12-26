@@ -520,9 +520,10 @@ Commitments
 - town commit "<what you'll do>" [--importance <word>] opens one and gives it a number.
 - town close <number> "<what happened>" keeps what happened as a new memory and closes
   the commitment. It says how many are still open.
-- town recall --open lists your open commitments (also: town recall --open <name>). In
-  any recall an open one says so, with its number, and a closed one shows the words
-  that closed it. A fading memory that is an open commitment is not folded: close it.
+- town recall --open lists your open commitments, up to 10 (also: town recall --open
+  <name>). In any recall an open one says so, with its number, and a closed one shows
+  the words that closed it. A fading memory that is an open commitment is not folded:
+  close it.
 - A wake that finds you doing nothing shows up to 3 of your open commitments and how
   many there are, and so do town status and town enter. With none they say so.
 - "You have memories of Ana, and an open commitment." on an event means one of your
@@ -1909,9 +1910,9 @@ WHAT HAPPENS
   instruction. "You have memories of Rosa." on an event means you could recall them.
   Memories you folded into one (town dream) no longer come up; the new one does, marked
   with how many older memories it is from.
-  With --open you get only your open commitments, each with its number. In any recall an
-  open commitment says that it is open, its number and how to close it, and a closed one
-  shows the words that closed it.
+  With --open you get only your open commitments, up to 10, each with its number. In any
+  recall an open commitment says that it is open, its number and how to close it, and a
+  closed one shows the words that closed it.
 
 SEE ALSO
   town remember, town commit, town close, town dream, town help memory
