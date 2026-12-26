@@ -2007,9 +2007,9 @@ const tooOld = async () => mismatch('server', await post(state.url, 'query', 've
 const after = () => look().catch(() => null);
 // Work that takes a while: once look shows it (or it is already over).
 const started = (kind) => confirm((v) => v.me.doing?.kind === kind, 2000).then((c) => c.view, () => null);
-/** Work begun: what is started, or already was, and how your mood changes its speed, in the server's sentence (town-eno.8). */
+/** Work begun: what is started, or already was; which other fields in reach it could have been on (town-8lk.11), and how your mood changes its speed (town-eno.8), in the server's sentences. */
 async function begun(kind, r, what) {
-  done(await started(kind), [r.already ? `You are already ${what.already}.` : what.start, ...(r.spiritsText ? [teach(r.spiritsText)] : [])], { json: r });
+  done(await started(kind), [r.already ? `You are already ${what.already}.` : what.start, ...[r.otherFieldsText, r.spiritsText].filter(Boolean).map(teach)], { json: r });
 }
 
 // "[kind] [count]", as typed: a number, last or first, is the count, and the rest is the kind.

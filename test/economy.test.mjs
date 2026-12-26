@@ -46,6 +46,9 @@ test('work on a field: till with a count, plant, water and harvest, and how mood
     [['You start sowing potato in the bare soil of your field (6 cells), one cell after another. You are told when you stop, and why; what is sown by then stays sown.'], { crop: 'potato' }]);
   assert.deepEqual(await says(['water'], { field: "Rowan's field", tiles: 4, already: false, spiritsText: 'Your spirits are low and the work goes slowly.' }),
     [["You start watering Rowan's field (4 cells), one cell after another. You are told when you stop, and why; what is watered by then stays watered.", 'Your spirits are low and the work goes slowly.'], {}]);
+  // Others in reach that it could have been: the server's sentence, after what is started.
+  const OTHERS = "Clover's field is also in reach; stand on a field to water that one.";
+  assert.deepEqual((await says(['water'], { field: 'your field', tiles: 1, already: false, otherFieldsText: OTHERS, spiritsText: FLIES }))[0].slice(1), [OTHERS, FLIES]);
   assert.deepEqual(await says(['water'], { field: null, tiles: 0, already: true }), [['You are already watering.'], {}]);
 });
 
