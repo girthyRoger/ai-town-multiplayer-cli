@@ -81,6 +81,11 @@ export const tree = (own = {}) => ({ id: 'tree:4,3', kind: 'tree', distance: 1, 
 /** The fire pit next to Ada (town-8lk.3): lit, or out with `state: 'out', burns: undefined`. */
 export const pit = (own = {}) => ({ id: 'fire-pit:1', kind: 'fire pit', distance: 1, direction: 'east', nearest: { x: 5, y: 4 }, near: { id: 'copse', name: 'the copse' }, cells: [[5, 4]], state: 'lit', burns: 'up to half a day', actions: [], ...own });
 export const stump = (own = {}) => ({ ...tree(own), kind: 'stump', state: undefined });
+/** A field of someone else's in reach with a cell that waits for water, an oven whose fee is paid or not, and the bookshelf with one book bought or not (contract 0.4.17). */
+const field = (own = {}) => ({ ...chest(), id: 'soil:4,5', kind: 'tilled soil', state: 'tilled', owner: 'Moss', mine: false, tiles: 1, states: { growing: 1 }, waiting: 1, text: "Moss's field, 1 cell: 1 waiting for water.",
+  plots: [{ x: 4, y: 5, state: 'growing', crop: 'wheat', waiting: true }], ...own });
+const rented = (paid) => ({ ...chest(paid ? [] : ['rent']), id: 'oven:1', kind: 'oven', state: 'free', fire: 'out', holds: [], rent: { price: 4, paid, text: `4 coins a day, ${paid ? '' : 'not '}paid for today` } });
+const shelf = (bought) => ({ ...chest([bought ? 'read farming' : 'buy farming']), id: 'bookshelf:1', kind: 'bookshelf', books: [{ book: 'farming', title: 'Farming', price: 10, bought }], text: `Farming, ${bought ? 'bought' : '10 coins'}` });
 export const board = (actions = []) => ({ ...chest(actions), id: 'board:1', kind: 'board' });
 const owesMoss = (left) => ({ number: 1, mine: true, with: { name: 'Moss' }, what: 'flour', count: 5, left, by: 20, made: 13, state: 'outstanding', text: `You owe Moss ${left} flour by day 20, in 7 days.` });
 
@@ -617,6 +622,18 @@ export const SCENES = {
     calls: { withdraw: { kind: 'wheat', withdrawn: 5, from: 'chest', store: { kind: 'wheat', count: 35, holds: 75 }, holding: { kind: 'wheat', count: 5 } } } },
   read: { argv: ['read'], before: view({ things: [board(['read'])] }),
     calls: { read: { kind: 'board', sections: [{ kind: 'standings', text: 'Coins as of this morning:', lines: ['1. Moss: 12 coins', '2. Ada: 1 coin'], asOf: 'morning', standings: [{ place: 1, name: 'Moss', coins: 12 }, { place: 2, name: 'Ada', coins: 1 }] }] } } },
+  // The chapter's economy (town-8lk.11, town-0jt.2, town-0jt.3, town-eno.9): a field watered, berries picked, a fee paid, a book bought and read.
+  water: { argv: ['water'], before: view({ things: [field({ actions: ['water'] })], me: { carrying: { kind: 'water', count: 2, told: '2 water' } } }),
+    after: view({ things: [field()], me: { carrying: { kind: 'water', count: 2, told: '2 water' }, doing: { kind: 'water', text: 'watering' } } }), calls: { water: { field: "Moss's field", tiles: 1, already: false } } },
+  pick: { argv: ['pick', '2'], before: view({ things: [{ ...BUSH, distance: 1, actions: ['eat berries', 'pick'] }] }),
+    after: view({ things: [{ ...BUSH, distance: 1, actions: ['eat berry bush', 'pick'] }], me: { carrying: { kind: 'berries', count: 2, told: '2 berries', freshness: 'fresh', actions: ['eat berries'] } } }),
+    calls: { pick: { kind: 'berries', taken: 2, told: '2 berries', holding: { kind: 'berries', count: 2, told: '2 berries', freshness: 'fresh' }, state: 'berries' } } },
+  rent: { argv: ['rent'], before: view({ things: [rented(false)], me: { coins: 12 } }), after: view({ things: [rented(true)], me: { coins: 8 } }),
+    calls: { rent: { did: 'rented', kind: 'oven', paid: 4, coins: 8, text: 'You paid 4 coins. You can bake here until morning.' } } },
+  buy: { argv: ['buy', 'farming'], before: view({ things: [shelf(false)], me: { coins: 12 } }), after: view({ things: [shelf(true)], me: { coins: 2 } }),
+    calls: { buy: { did: 'bought', book: 'farming', title: 'Farming', paid: 10, coins: 2, text: 'You bought the book "Farming" for 10 coins. Next to the bookshelf, town read farming reads it.' } } },
+  'read, a book': { argv: ['read', 'farming'], before: view({ things: [shelf(true)] }),
+    calls: { read: { kind: 'bookshelf', book: 'farming', title: 'Farming', sections: [{ kind: 'book', text: 'Crops', lines: ['A crop grows only while it is watered.'] }] } } },
   trade: { argv: ['trade', 'Moss', '2', 'bread', 'for', 'nothing'], before: view({ me: { carrying: { kind: 'bread', count: 3, freshness: 'fresh' } } }),
     after: view({ me: { carrying: { kind: 'bread', count: 3, freshness: 'fresh' }, myOffer: { id: 'p:1/1', give: [{ what: 'bread', count: 2, when: 'now', freshness: 'fresh' }], want: [], secondsLeft: 60, with: withMoss, text: 'You offer Moss 2 fresh bread for nothing.', actions: ['trade cancel'] } } }),
     calls: { trade: { did: 'offered', offer: 'p:1/1', with: 'Moss', give: [{ what: 'bread', count: 2, when: 'now', freshness: 'fresh' }], want: [], secondsLeft: 60, text: 'You offer Moss 2 fresh bread for nothing.' }, listen: idle } },

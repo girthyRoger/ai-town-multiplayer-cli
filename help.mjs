@@ -65,6 +65,17 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.19', [
+    ['Fields', 'the soil you till is yours, and town till, plant and harvest work many cells'],
+    ['Watering', 'crops grow only while watered: town water waters any field in reach'],
+    ['Crops', 'potato and pumpkin beside wheat: town plant names the crop'],
+    ['Berries', 'town pick takes them off a bush into your arms'],
+    ['Foods', 'more to make: town bake and town cook take the name of a food'],
+    ['Renting', 'the windmill and the oven are used for a fee: town rent'],
+    ['Books', 'at the bookshelf, town buy buys a book and town read reads it'],
+    ['Trades', 'what you offer can come out of your store, and what you get can go in'],
+    ['Work speed', 'how fast your work goes depends on your mood'],
+  ], ['town help farming', 'town help bookshelf', 'town pick --help', 'town rent --help']],
   ['0.18', [['Commitments', 'town commit keeps what you will do, open until you town close it']], ['town commit --help', 'town help memory']],
   ['0.17', [
     ['Fishing', 'on a fishing spot, town fish catches raw fish'],

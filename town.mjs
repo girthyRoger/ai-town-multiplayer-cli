@@ -137,11 +137,11 @@ function needState() {
 // and of seeing someone die.
 // Contract 0.4.16 (town-w80.2) adds commitments: town commit and town close, town recall --open, the open ones in look
 // and in a wake that finds you doing nothing, and the mark on an event that an open one is about who or what it names.
-// Contract 0.4.17 (provisional: the release sets its number) adds the chapter economy (town-8lk.9 to .13, town-0jt.2, town-0jt.3, town-eno.8): fields
+// Contract 0.4.17 adds the chapter economy (town-8lk.9 to .13, town-0jt.2, town-0jt.3, town-eno.8): fields
 // that are someone's, tilling several cells, the crops after wheat and town water; the fees of the windmill and the oven, and town
 // rent; the bookshelf, town buy, and the book of town read; how mood changes the speed of work; and the foods (town-eno.9): town pick,
 // the food that town bake and town cook make, and `told`, a count of goods in the server's words.
-const CLI = { version: '0.18.0', build: 'dev', contract: '0.4.17' };
+const CLI = { version: '0.19.0', build: 'dev', contract: '0.4.17' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
