@@ -883,6 +883,8 @@ export async function standin(scene) {
     const value = typeof calls[fn] === 'function' ? calls[fn](args) : calls[fn];
     // { refuse: '<text>' }: the town says no, as a ConvexError does (or its data, when an object).
     if (value?.refuse) { res.statusCode = 400; return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: value.refuse })); }
+    // { extra: '<name>' }: this server's function takes no argument of that name, as Convex says it.
+    if (value?.extra) { res.statusCode = 400; return res.end(JSON.stringify({ status: 'error', errorMessage: `[Request ID: 1] Server Error\nArgumentValidationError: Object contains extra field \`${value.extra}\` that is not in the validator.` })); }
     if (fn !== 'listen' && fn !== 'log') acted = true;
     reply(value);
   });

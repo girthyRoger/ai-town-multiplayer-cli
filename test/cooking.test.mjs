@@ -53,7 +53,7 @@ test('town put puts wood into a fire pit or an oven, and says that it is lit and
   assert.deepEqual([both.code, both.err], [1, 'error: More than one thing in reach takes wood. Say which: town put fire pit, town put oven.\nhint: town put fire pit\n      town put oven\n']);
 });
 
-test('town cook starts to cook, says what will be told, and sends the reason; it takes no other word (town-8lk.4 criterion 9)', async () => {
+test('town cook starts to cook, says what will be told, and sends the reason; another food goes by its name (town-8lk.4 criterion 9)', async () => {
   const r = await once(SCENES.cook, ['cook', '--because', 'supper']);
   assert.equal(r.out.split('\n')[0], 'You start cooking 3 raw fish, one after another, into your arms. You are told when you stop, and why; what is cooked by then is yours, and the rest is still raw.');
   assert.deepEqual([sent(r, 'cook'), r.seen.find((c) => c.fn === 'cook').args.contract], [[{ because: 'supper' }], '0.4.16']);
@@ -61,9 +61,7 @@ test('town cook starts to cook, says what will be told, and sends the reason; it
   assert.ok(next(r).includes('town wait') && next(r).includes('town stop'), r.out);
   for (const words of [['fish'], ['raw', 'fish'], ['all', 'the', 'fish']]) assert.equal((await once(SCENES.cook, ['cook', ...words])).code, 0, words.join(' '));
   assert.equal((await once({ ...SCENES.cook, calls: { cook: { count: 3, already: true } } }, ['cook'])).out.split('\n')[0], 'You are already cooking.');
-  const odd = await once(SCENES.cook, ['cook', 'bread']);
-  assert.deepEqual([odd.code, sent(odd, 'cook')], [2, []]);
-  assert.match(odd.err, /^error: town cook takes no "bread": it cooks all the raw fish you carry\.\n/);
+  assert.deepEqual(sent(await once(SCENES.cook, ['cook', 'all', 'the', 'fish']), 'cook'), [{ food: 'fish' }]);
 });
 
 test('each refusal is shown with its reason and exits 1, with the walk or the command it names (town-8lk.4 criterion 9, town-8lk.6 criterion 13)', async () => {
@@ -113,7 +111,7 @@ test('help: town cook, the fire in put and bake, a line each in How to play, and
   const flat = (text) => text.replace(/\s+/g, ' ');
   const [page, put, bake] = ['cook', 'put', 'bake'].map((c) => flat(commandText(c)));
   for (const rule of ['cooked one after another, into your arms', 'What is cooked by then is yours, and the rest is raw as before', 'it is a whole meal', 'It keeps longer in a room than out in the town.', 'An oven cooks no fish, and a fire pit bakes no bread.', 'Any number of people cook at one fire pit at a time.']) assert.ok(page.includes(rule), rule);
-  for (const rule of ['A fire pit takes wood.', 'Either is lit while there is wood in it, and out when there is none', 'one piece at a time', 'Anyone can put wood in, and anyone can use the fire.']) assert.ok(put.includes(rule), rule);
+  for (const rule of ['A fire pit takes wood, and what is cooked in it.', 'Either is lit while there is wood in it, and out when there is none', 'one piece at a time', 'Anyone can put wood in, and anyone can use the fire.']) assert.ok(put.includes(rule), rule);
   for (const rule of ['An oven is lit while there is wood in it.', 'Wood is only what it burns', 'the fire goes out']) assert.ok(bake.includes(rule), rule);
   // How much wood goes in and how long it lasts are for a player to see.
   assert.doesNotMatch(put.replace(/town put oven 5/g, ''), /\d/);

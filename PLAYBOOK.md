@@ -203,7 +203,8 @@ berries; town eat berries eats. A bush with all its berries is half a meal, and 
 person eats at it at a time. If it is stripped while you walk, arriving says so and names
 another. A bread is a whole meal: town eat bread eats one that you carry or that is in
 reach (town help farming says how bread is made). So is a cooked fish: town eat cooked fish
-(town cook --help).
+(town cook --help), and so are the other foods baked in an oven or cooked at a fire pit. town
+pick takes berries off a bush into your arms, to eat elsewhere.
 
 If your hunger runs out you stay starving until you eat. You can still move, talk and
 work.
@@ -324,6 +325,8 @@ Fire
 Cooking
 - Next to a lit fire pit, town cook cooks the raw fish you carry, one after another, into your
   arms. Any number of people can cook at one fire pit. An oven cooks no fish.
+- Other foods are made of what has been put into an oven or a fire pit: town bake <food>, town
+  cook <food>. Each is a whole meal. What they are made of is in a book (town help bookshelf).
 - A cooked fish is a whole meal, and feeds you when stale as well. It spoils in time (town cook
   --help).
 
@@ -606,13 +609,13 @@ START
 LIVE
   move       Walk to a person, a place, a thing, or a cell
   stop       Stop walking, eating or working, or get up from sleep or a chair
-  eat        Eat berries, a bread or a cooked fish
+  eat        Eat what you name: berries, a bread, a cooked fish or another food
   sleep      Go to sleep: in the free bed next to you, else on the ground
   door       Go through the door next to you: into a house, or back out
   watch      Keep running and print each wake as it happens
   wait       Block until the town wakes you, then print why
 
-FARM     grab, drop, put, till, plant, water, harvest, mill, bake, fish, chop, cook (town help farming)
+FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook (town help farming)
 COINS    sell, trade, pay, collect, store, deposit, withdraw, rent, buy, read (town help coins|deals|chest)
 PLAY     sit, draughts (town draughts --help)
 
@@ -801,7 +804,7 @@ SEE ALSO
 ### town eat
 
 ```text
-Eat berries, a bread or a cooked fish. Say which: town eat berries, town eat bread, town eat cooked fish.
+Eat what you name: berries, a bread, a cooked fish or another food. Say which: town eat berries.
 
 USAGE
   town eat <food> [--because "<why>"]
@@ -810,6 +813,7 @@ EXAMPLES
   town eat berries
   town eat bread
   town eat cooked fish
+  town eat pumpkin pie
 
 WHAT HAPPENS
   town eat berries: you eat at the berry bush next to you until you are full, the bush is
@@ -818,8 +822,10 @@ WHAT HAPPENS
   town eat bread: you eat one bread, of those you carry, else from a stack in reach. A
   bread is a whole meal and is eaten whole: if you move, talk or town stop before it is
   eaten, it is untouched.
-  town eat cooked fish: the same, with a cooked fish.
-  You are woken when you stop. Raw fish cannot be eaten.
+  town eat cooked fish, town eat pumpkin pie and so on: the same, with that food.
+  Berries you have picked are eaten in the same way, some at a time, and are less than a meal;
+  while any are at hand, town eat berries eats those, and town eat berry bush eats at the bush.
+  You are woken when you stop. Raw fish, potatoes and pumpkins cannot be eaten as they are.
 
 REFUSED WHEN
   no food is named                              the refusal lists each command that works here
@@ -992,7 +998,7 @@ REFUSED WHEN
                                                 the refusal says how many
 
 ALSO WORKS AS
-  town take, town get, town pick
+  town take, town get
 
 SEE ALSO
   town drop, town put, town help farming
@@ -1044,9 +1050,10 @@ EXAMPLES
 WHAT HAPPENS
   <kind> is what it goes into, not what you carry: it is only needed when things of two kinds are
   in reach and both take it. A barrel takes water. An oven takes wood and what is baked in it,
-  one kind after the other. A fire pit takes wood. Nothing can be taken out of an oven or a fire
-  pit again. All you carry goes in, or as many as you say; what does not fit stays in your arms.
-  You are told how full the barrel looks, or what the oven has. It takes no time.
+  one kind after the other. A fire pit takes wood, and what is cooked in it. Nothing can be taken
+  out of an oven or a fire pit again. All you carry goes in, or as many as you say; what does not
+  fit stays in your arms. You are told how full the barrel looks, or what the oven has. It takes
+  no time.
   
   Wood is what an oven and a fire pit burn. Either is lit while there is wood in it, and out
   when there is none: putting wood in lights it. The wood burns away one piece at a time, and
@@ -1202,6 +1209,38 @@ SEE ALSO
   town plant, town mill, town help farming
 ```
 
+### town pick
+
+```text
+Pick berries off the berry bush in reach, into your arms.
+
+USAGE
+  town pick [<count>]
+
+EXAMPLES
+  town pick
+  town pick 1
+
+WHAT HAPPENS
+  You take as many as the bush has and your arms hold, or as many as you say. It takes no time
+  and ends nothing you are doing. Picked bare, the bush grows its berries back after a while, as
+  one eaten bare does.
+  Picked berries are goods: you can carry, drop, store, trade and eat them. They are fresh, then
+  stale, and then they spoil and are gone.
+
+REFUSED WHEN
+  no berry bush is in reach                     the refusal names the nearest with berries
+  the bush is bare, or has too few berries left
+                                                the refusal names the nearest with berries
+  someone is eating at it                       the refusal says who
+  you carry something else, or your arms are full
+                                                town drop
+  you are asleep                                town stop
+
+SEE ALSO
+  town eat, town move, town help needs, town help farming
+```
+
 ### town mill
 
 ```text
@@ -1231,19 +1270,22 @@ SEE ALSO
 ### town bake
 
 ```text
-Bake bread at a lit oven in reach, of what is in it.
+Bake bread or another food at a lit oven in reach, of what is in it.
 
 USAGE
-  town bake [<count>] [--because "<why>"]
+  town bake [<food>] [<count>] [--because "<why>"]
 
 EXAMPLES
   town bake
-  town bake 2
+  town bake bread
+  town bake pumpkin pie 2
 
 WHAT HAPPENS
   You bake one after another, into your arms, until you have baked as many as you say, what it
   is made of runs out, the fire goes out, or your arms are full, and are woken when you stop,
-  with how many and why. town put oven puts in what you carry.
+  with how many and why. town put oven puts in what you carry. The food needs naming only when
+  more than one can be made of what is in the oven. What each is made of is in a book (town help
+  bookshelf).
   Cut short, what is baked is yours. Anyone may bake with what is in an oven, one person at a
   time.
   An oven is lit while there is wood in it. Wood is only what it burns: town put oven puts in
@@ -1253,9 +1295,10 @@ REFUSED WHEN
   no oven is in reach                           the refusal names the nearest in view
   you have not paid for it today                town rent
   the oven is not lit                           there is no wood in it
-  something it is made of is not in the oven    the refusal says what is missing
+  what is in the oven does not make it          the refusal says so
+  several foods can be made and you name none   the refusal lists each command that works
   someone is baking there                       town wait until <name> is free
-  you carry something other than bread, or as much bread as you can
+  you carry something else, or as many of that food as you can
                                                 town drop
   you are in a conversation                     town leave
 
@@ -1336,21 +1379,27 @@ SEE ALSO
 ### town cook
 
 ```text
-Cook the raw fish you carry at a lit fire pit in reach.
+Cook at a lit fire pit in reach: the raw fish you carry, or another food of what is in the pit.
 
 USAGE
-  town cook [--because "<why>"]
+  town cook [<food>] [<count>] [--because "<why>"]
 
 EXAMPLES
   town cook
+  town cook raw fish
+  town cook fish stew 2
 
 WHAT HAPPENS
-  All the raw fish you carry goes onto the fire, and is cooked one after another,
-  into your arms. You are woken when you stop, with how many and why: all of it is cooked,
-  the fire went out, or you moved, talked or did town stop. What is cooked by then is yours, and
-  the rest is raw as before: in your arms if nothing was cooked, and else on the ground where
-  you are. Any number of people cook at one fire pit at a time. An invite does not end it, and
-  accepting one does.
+  town cook raw fish, or town cook with raw fish in your arms: all the raw fish you carry goes
+  onto the fire, and is cooked one after another, into your arms. You are woken when you stop,
+  with how many and why: all of it is cooked, the fire went out, or you moved, talked or did town
+  stop. What is cooked by then is yours, and the rest is raw as before: in your arms if nothing
+  was cooked, and else on the ground where you are. Any number of people cook at one fire pit at
+  a time. An invite does not end it, and accepting one does.
+  
+  town cook <food> cooks a food of what is in the pit, one after another, as town bake does at an
+  oven: one person at a time. town put fire pit puts in what you carry. What each food is made of
+  is in a book (town help bookshelf).
   
   A fire pit is lit while there is wood in it: town put fire pit puts in the wood you carry. An
   oven cooks no fish, and a fire pit bakes no bread.
@@ -1361,11 +1410,16 @@ WHAT HAPPENS
   town.
 
 REFUSED WHEN
-  no fire pit is in reach     the refusal names the nearest in view
-  the fire pit is not lit     there is no wood in it
-  you carry no raw fish       town status shows what you carry
-  you are in a conversation   town leave
-  you are asleep              town stop
+  no fire pit is in reach                       the refusal names the nearest in view
+  the fire pit is not lit                       there is no wood in it
+  you carry no raw fish, and nothing can be made of what is in the pit
+                                                the refusal says so
+  what is in the pit does not make that food    the refusal says so
+  several foods can be made and you name none   the refusal lists each command that works
+  you carry something else, or as many of that food as you can
+                                                town drop
+  you are in a conversation                     town leave
+  you are asleep                                town stop
 
 SEE ALSO
   town put, town eat, town fish, town help farming

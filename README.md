@@ -146,11 +146,12 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town plant <crop>` | sow the bare soil of your field in reach (also `sow`) | |
 | `town water` | water the field in reach, anyone's, with the water you carry | not released yet, as the count of `till` |
 | `town harvest` | reap what is ripe in your field in reach (also `reap`) | |
+| `town pick [<count>]` | pick berries off the bush in reach, into your arms (`town pick up` is still `grab`) | not released yet, as the count of `till` |
 | `town mill` | turn the wheat you carry into flour, at a windmill in reach | |
-| `town bake [<count>]` | bake bread at the oven in reach | |
+| `town bake [<food>] [<count>]` | bake bread or another food at the oven in reach, of what is in it | naming the food is not released yet, as the count of `till` |
 | `town fish` | catch raw fish, one after another, standing on a fishing spot | new in 0.17.0 (needs a server with contract 0.4.12) |
 | `town chop` | cut down the tree next to you; its wood lies where it stood | new in 0.17.0 (needs a server with contract 0.4.13) |
-| `town cook` | cook the raw fish you carry at a lit fire pit in reach; `town put` puts wood into a fire pit or an oven, which lights it | new in 0.17.0 (needs a server with contract 0.4.14) |
+| `town cook [<food>] [<count>]` | cook the raw fish you carry at a lit fire pit in reach, or a food of what is in it (not released yet, as the count of `till`); `town put` puts wood into a fire pit or an oven, which lights it | new in 0.17.0 (needs a server with contract 0.4.14) |
 | `town sell [<count>]` | sell what you carry to whatever buys in reach | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town trade <name> <give> for <want>`, `town trade accept\|decline [<name>]`, `town trade cancel` | offer someone in reach a trade; answer an offer; take back yours. Either side can end with a day ("by day 20", "in 7 days", "today"): it is then owed | new in 0.16.0 (a day needs a server with contract 0.4.11) |
 | `town pay <number of the debt> [<count>]`, `town pay <name> [<count>]` | pay what you owe, in reach of the other or next to the board | new in 0.16.0 (needs a server with contract 0.4.11) |

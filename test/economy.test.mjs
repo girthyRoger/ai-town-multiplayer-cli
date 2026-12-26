@@ -5,15 +5,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { standin, run, view, idle, chest } from '../tools/standin.mjs';
+import { standin, run, view, idle, chest, pit } from '../tools/standin.mjs';
 import { GROUPS, commandText, playbookText, topicText } from '../help.mjs';
 
 const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town.mjs');
 const once = async (scene, argv) => { const s = await standin(scene); const r = await run(town, s.home, argv); s.close(); return { ...r, seen: s.seen }; };
+// What look shows you doing once it has begun.
+const DOING = { till: 'tilling', plant: 'planting', water: 'watering', bake: 'baking', cook: 'cooking' };
 /** What a command that worked says before the You line, and what it sent. */
 async function says(argv, reply, scene = {}) {
   const fn = scene.fn ?? argv[0];
-  const r = await once({ before: view(), ...scene, calls: { [fn]: reply, listen: idle, ...scene.calls } }, argv);
+  const after = DOING[fn] && { after: view({ me: { doing: { kind: DOING[fn], text: DOING[fn] } } }) };
+  const r = await once({ before: view(), ...after, ...scene, calls: { [fn]: reply, listen: idle, ...scene.calls } }, argv);
   assert.equal(r.code, 0, r.err);
   const { token, contract, ...sent } = r.seen.find((c) => c.fn === fn).args;
   return [r.out.split('\nYou: ')[0].split('\n'), sent];
@@ -91,17 +94,50 @@ test('watering ending is told in the server\'s sentence, and getting up says how
   assert.deepEqual((await says(['stop'], { spiritsText: FLIES }, { before: view({ me: { asleep: true } }), after: view() }))[0], ['You get up.', FLIES]);
 });
 
+test('the foods: pick berries, bake and cook by name, and eat what was made (town-eno.9)', async () => {
+  const picked = { kind: 'berries', taken: 2, holding: { kind: 'berries', count: 5, freshness: 'fresh' }, state: 'bare' };
+  assert.deepEqual(await says(['pick', '2'], picked), [['You picked 2 berries. The bush is bare now. You carry 5 berries (fresh).'], { count: 2 }]);
+  assert.deepEqual(await says(['pick', 'berries'], { ...picked, state: 'berries' }), [['You picked 2 berries. The bush still has berries. You carry 5 berries (fresh).'], {}]);
+  // Any other kind of thing is grabbed, as before.
+  for (const argv of [['pick', 'up', 'wheat'], ['pick', 'wheat']]) assert.deepEqual((await says(argv, { kind: 'wheat', taken: 3, left: 0 }, { fn: 'grab' })), [['You took 3 wheat; none is left there.'], { kind: 'wheat' }]);
+  assert.deepEqual(await says(['bake', 'pumpkin', 'pie', '2'], { food: 'pumpkin pie', count: 2, already: false, spiritsText: FLIES }),
+    [['You start baking 2 pumpkin pie, one after another, into your arms. You are told when you stop, and why; what is baked by then is yours.', FLIES], { food: 'pumpkin pie', count: 2 }]);
+  assert.deepEqual(await says(['cook', 'fish', 'stew'], { food: 'fish stew', count: null, already: false }),
+    [['You start cooking fish stew, one after another, into your arms. You are told when you stop, and why; what is cooked by then is yours.'], { food: 'fish stew' }]);
+  assert.match((await says(['cook', 'raw', 'fish'], { food: 'cooked fish', count: 3, already: false }))[0][0], /^You start cooking 3 raw fish, .* the rest is still raw\.$/);
+  assert.deepEqual(await says(['eat', 'fish', 'tacos'], { kind: 'fish tacos', already: false }, { after: view({ me: { eating: { kind: 'fish tacos' } } }) }),
+    [['You start eating some fish tacos. You are told when they are eaten; if you move, talk or stop before that, they are untouched.'], { food: 'fish tacos' }]);
+  assert.deepEqual((await refused(['bake'], 'Say what to bake. What can be made here now: town bake bread, town bake pumpkin pie.')).slice(1), ['town bake bread', 'town bake pumpkin pie']);
+  assert.deepEqual((await says(['trade', 'Rosa', 'pumpkin', 'pie', '2', 'for', '10', 'coins'], { did: 'offered', offer: 'p:1/1', with: 'Rosa', text: 'You offer Rosa 2 fresh pumpkin pie for 10 coins.' }))[1],
+    { what: 'offer', name: 'Rosa', give: [{ what: 'pumpkin pie', count: 2 }], want: [{ what: 'coins', count: 10 }] });
+});
+
+test('what an oven and a fire pit hold, a bush with picked berries at hand, and the foods made there', async () => {
+  const bush = thing('berry bush', { state: 'berries', actions: ['eat berry bush', 'pick'] });
+  const things = [thing('oven', { state: 'has flour and water', fire: 'lit', burns: 'up to a day', holds: ['flour', 'water', 'pumpkin'], actions: ['bake bread', 'bake pumpkin pie'] }),
+    pit({ holds: ['pumpkin'], actions: ['put fire pit', 'cook raw fish', 'cook pumpkin soup'] }), bush];
+  const r = await once({ before: view({ things, me: { carrying: { kind: 'berries', count: 2, freshness: 'fresh', actions: ['eat berries'] } } }) }, ['status']);
+  assert.equal(row(r, 'oven')[1], 'has flour and water; lit, burns for up to a day; holds pumpkin (town bake bread, town bake pumpkin pie)');
+  assert.equal(row(r, 'fire pit')[1], 'lit, burns for up to half a day; holds pumpkin (town put fire pit, town cook raw fish, town cook pumpkin soup)');
+  assert.equal(row(r, 'berry bush')[1], 'has berries (town eat berry bush, town pick)');
+  for (const command of ['town bake pumpkin pie', 'town cook raw fish', 'town eat berry bush', 'town pick', 'town eat berries']) assert.ok(next(r).includes(command), command);
+  assert.deepEqual((await says(['put', 'fire', 'pit'], { kind: 'pumpkin', put: 1, into: 'fire pit', state: 'out', holds: ['pumpkin', 'water'], holding: null }))[0], ['You put 1 pumpkin into the fire pit. The fire pit now has pumpkin, water. It is not lit.']);
+});
+
 test('a server at this contract from before the addition is a mismatch that says so', async () => {
-  const r = await once({ before: view() }, ['water']);
-  assert.equal(r.code, 3);
-  assert.match(r.err, /^error: This town's server does not have this yet, though it serves the player contract this CLI needs \(0\.4\.16\)\. The host needs to update the server/);
+  // It has no town:water; and its bake takes no food.
+  for (const [argv, calls] of [[['water'], {}], [['bake', 'pumpkin', 'pie'], { bake: { extra: 'food' } }]]) {
+    const r = await once({ before: view(), calls }, argv);
+    assert.equal(r.code, 3);
+    assert.match(r.err, /^error: This town's server does not have this yet, though it serves the player contract this CLI needs \(0\.4\.16\)\. The host needs to update the server/);
+  }
 });
 
 test('help: the new commands and the bookshelf, and nothing the books are bought for', async () => {
   const taught = GROUPS.flatMap(([, names]) => names);
-  for (const name of ['water', 'rent', 'buy']) assert.ok(taught.includes(name) && playbookText().includes(`### town ${name}\n`), name);
+  for (const name of ['water', 'pick', 'rent', 'buy']) assert.ok(taught.includes(name) && playbookText().includes(`### town ${name}\n`), name);
   for (const word of ['book', 'books', 'bookshelf']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topicText('bookshelf'));
-  const pages = [...['farming', 'coins', 'chest', 'bookshelf'].map(topicText), ...['plant', 'water', 'harvest', 'mill', 'bake', 'cook', 'fish', 'rent', 'buy', 'read', 'put'].map(commandText)].join('\n');
+  const pages = [...['farming', 'coins', 'chest', 'bookshelf'].map(topicText), ...['plant', 'water', 'harvest', 'pick', 'mill', 'bake', 'cook', 'fish', 'rent', 'buy', 'read', 'put'].map(commandText)].join('\n');
   // No recipe, price, or time that a crop or a food takes.
   assert.doesNotMatch(pages, /\bone (?:wheat|flour|water)\b|\d+ (?:coins?|town days?|minutes?)|a minute each/i);
 });

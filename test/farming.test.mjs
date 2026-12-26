@@ -130,7 +130,7 @@ test('a refusal is in the CLI\'s words, with a command that works for each way o
 
   // Not understood: nothing is sent, and the hint is what was meant.
   const s = await standin({ before: view() });
-  for (const [argv, hint] of [[['drop', 'wheat', '5'], 'town drop 5'], [['put', '2', 'flour', 'in', 'the', 'oven'], 'town put oven 2'], [['mill', '5'], 'town mill'], [['harvest', 'soil'], 'town harvest'], [['bake', 'cake'], 'town bake'],
+  for (const [argv, hint] of [[['drop', 'wheat', '5'], 'town drop 5'], [['put', '2', 'flour', 'in', 'the', 'oven'], 'town put oven 2'], [['mill', '5'], 'town mill'], [['harvest', 'soil'], 'town harvest'],
     [['farm', 'help'], 'town help farming']]) {
     const r = await run(town, s.home, argv);
     assert.equal(r.code, 2, argv.join(' '));
@@ -311,7 +311,7 @@ test('help teaches the way from soil to bread, as rules: no numbers that cannot 
   const at = chain.map((c) => topic.indexOf(`\n  ${c} `));
   assert.ok(at.every((i) => i > 0), chain.filter((c, i) => at[i] < 0).join(', '));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
-  assert.match(indexText(), /grab, drop, put, till, plant, water, harvest, mill, bake, fish, chop, cook \(town help farming\)/);
+  assert.match(indexText(), /grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook \(town help farming\)/);
   for (const word of ['farm', 'wheat', 'bread', 'oven']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topic);
   const pages = [topic, ...['grab', 'drop', 'put', 'till', 'plant', 'harvest', 'mill', 'bake', 'eat'].map(commandText)].join('\n');
   // No times, yields, meter points or what a barrel or an oven holds.
