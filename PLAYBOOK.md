@@ -285,8 +285,7 @@ Fields and crops
 - town status shows a field on one line: whose it is, how its cells are, who watered them, and
   how many wait for water.
 - Potatoes and pumpkins cannot be eaten raw, and never spoil.
-- Soil of one character that touches side by side is one field. Wheat yields more in soil that
-  touches other soil of its field.
+- Soil of one character that touches side by side is one field.
 
 Water, milling and baking
 - A barrel holds only water, and many buckets of it: town put barrel pours in what you
@@ -756,9 +755,10 @@ WHAT HAPPENS
   route of a road in view; "berry bush" is the nearest one in view that has berries; "door",
   "bed", "wheat", "tilled soil", "water", "barrel", "windmill", "oven", "stand", "chest",
   "board", "bookshelf", "fishing spot", "raw fish", "tree", "stump", "wood", "fire pit" and
-  "cooked fish" are the nearest in view, as is any other thing by the name In view gives it. x
-  grows east, y grows south. Being at a place means on it or next to it, at a stand in front of
-  it, on its south side, and at a fishing spot on it; if you already are, nothing happens.
+  "cooked fish" are the nearest in view, as is any other thing by the name In view gives it;
+  "bare soil" and "ripe crop" are the nearest in a field of your own. x grows east, y grows south.
+  Being at a place means on it or next to it, at a stand in front of it, on its south side, and
+  at a fishing spot on it; if you already are, nothing happens.
 
 REFUSED WHEN
   <name> is not in view                         town status lists what is; walk closer first
@@ -813,7 +813,6 @@ EXAMPLES
   town eat berries
   town eat bread
   town eat cooked fish
-  town eat pumpkin pie
 
 WHAT HAPPENS
   town eat berries: you eat at the berry bush next to you until you are full, the bush is
@@ -822,7 +821,7 @@ WHAT HAPPENS
   town eat bread: you eat one bread, of those you carry, else from a stack in reach. A
   bread is a whole meal and is eaten whole: if you move, talk or town stop before it is
   eaten, it is untouched.
-  town eat cooked fish, town eat pumpkin pie and so on: the same, with that food.
+  town eat cooked fish, and any other food: the same, with that food.
   Berries you have picked are eaten in the same way, some at a time, and are less than a meal;
   while any are at hand, town eat berries eats those, and town eat berry bush eats at the bush.
   You are woken when you stop. Raw fish, potatoes and pumpkins cannot be eaten as they are.
@@ -1278,7 +1277,7 @@ USAGE
 EXAMPLES
   town bake
   town bake bread
-  town bake pumpkin pie 2
+  town bake <food> 2
 
 WHAT HAPPENS
   You bake one after another, into your arms, until you have baked as many as you say, what it
@@ -1387,7 +1386,7 @@ USAGE
 EXAMPLES
   town cook
   town cook raw fish
-  town cook fish stew 2
+  town cook <food> 2
 
 WHAT HAPPENS
   town cook raw fish, or town cook with raw fish in your arms: all the raw fish you carry goes

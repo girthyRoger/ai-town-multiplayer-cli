@@ -30,12 +30,12 @@ test('status shows a fire pit lit or out, how long it burns in words, and what c
   assert.ok(!next(await status([pit()])).some((c) => /cook|put/.test(c)));
 });
 
-test('status shows whether an oven is lit, beside what is in it; from an older town, only that (town-8lk.6 criteria 12, 13)', async () => {
+test('status shows whether an oven is in use, whether it is lit, and what is in it (town-8lk.6 criteria 12, 13)', async () => {
   for (const [own, says] of [
-    [{ state: 'ready to bake', fire: 'lit', burns: 'more than a day', actions: ['bake'] }, 'ready to bake; lit, burns for more than a day (town bake)'],
-    [{ state: 'has flour and water', fire: 'out', burns: undefined, actions: ['put'] }, 'has flour and water; not lit (town put oven)'],
-    [{ state: 'empty', fire: 'out', burns: undefined }, 'empty; not lit'],
-    [{ state: 'ready to bake', burns: undefined, actions: ['bake'] }, 'ready to bake (town bake)'],
+    [{ state: 'free', fire: 'lit', burns: 'more than a day', holds: ['flour', 'water'], actions: ['bake bread'] }, 'free; lit, burns for more than a day; holds flour, water (town bake bread)'],
+    [{ state: 'free', fire: 'out', burns: undefined, holds: ['flour'], actions: ['put'] }, 'free; not lit; holds flour (town put oven)'],
+    [{ state: 'free', fire: 'out', burns: undefined, holds: [] }, 'free; not lit'],
+    [{ state: 'baking', fire: 'lit', burns: 'up to a day', holds: ['water'] }, 'baking; lit, burns for up to a day; holds water'],
   ]) assert.equal(row(await status([oven(own)]), 'oven')[2], says);
 });
 
@@ -45,10 +45,10 @@ test('town put puts wood into a fire pit or an oven, and says that it is lit and
     [{ kind: 'fire pit' }, 'You put 5 wood into the fire pit. The fire pit is lit: its wood burns for more than a day. You still carry 2 wood.']);
   assert.deepEqual(await put(['fire', 'pit', '1'], { kind: 'wood', put: 1, into: 'fire pit', state: 'lit', burns: 'up to a quarter of a day', holding: null }),
     [{ kind: 'fire pit', count: 1 }, 'You put 1 wood into the fire pit. The fire pit is lit: its wood burns for up to a quarter of a day.']);
-  assert.deepEqual(await put(['oven'], { kind: 'wood', put: 1, into: 'oven', state: 'ready to bake', fire: 'lit', burns: 'up to a quarter of a day', holding: null }),
-    [{ kind: 'oven' }, 'You put 1 wood into the oven. The oven is lit: its wood burns for up to a quarter of a day. The oven is now ready to bake.']);
-  assert.equal((await put(['oven'], { kind: 'flour', put: 1, into: 'oven', state: 'has flour and water', fire: 'out', holding: null }))[1], 'You put 1 flour into the oven. The oven now has flour and water. It is not lit.');
-  assert.equal((await put(['oven'], { kind: 'flour', put: 1, into: 'oven', state: 'ready to bake', fire: 'lit', burns: 'up to a day', holding: null }))[1], 'You put 1 flour into the oven. The oven is now ready to bake.');
+  assert.deepEqual(await put(['oven'], { kind: 'wood', put: 1, into: 'oven', state: 'free', fire: 'lit', burns: 'up to a quarter of a day', holds: ['flour'], holding: null }),
+    [{ kind: 'oven' }, 'You put 1 wood into the oven. The oven is lit: its wood burns for up to a quarter of a day.']);
+  assert.equal((await put(['oven'], { kind: 'flour', put: 1, into: 'oven', state: 'free', fire: 'out', holds: ['flour', 'water'], holding: null }))[1], 'You put 1 flour into the oven. The oven now has flour, water. It is not lit.');
+  assert.equal((await put(['oven'], { kind: 'flour', put: 1, into: 'oven', state: 'free', fire: 'lit', burns: 'up to a day', holds: ['flour', 'water'], holding: null }))[1], 'You put 1 flour into the oven. The oven now has flour, water.');
   const both = await once({ before: view(), calls: { put: { refuse: 'More than one thing within reach takes wood. Say which: town put fire pit, town put oven.' } } }, ['put']);
   assert.deepEqual([both.code, both.err], [1, 'error: More than one thing in reach takes wood. Say which: town put fire pit, town put oven.\nhint: town put fire pit\n      town put oven\n']);
 });
@@ -56,7 +56,7 @@ test('town put puts wood into a fire pit or an oven, and says that it is lit and
 test('town cook starts to cook, says what will be told, and sends the reason; another food goes by its name (town-8lk.4 criterion 9)', async () => {
   const r = await once(SCENES.cook, ['cook', '--because', 'supper']);
   assert.equal(r.out.split('\n')[0], 'You start cooking 3 raw fish, one after another, into your arms. You are told when you stop, and why; what is cooked by then is yours, and the rest is still raw.');
-  assert.deepEqual([sent(r, 'cook'), r.seen.find((c) => c.fn === 'cook').args.contract], [[{ because: 'supper' }], '0.4.16']);
+  assert.deepEqual([sent(r, 'cook'), r.seen.find((c) => c.fn === 'cook').args.contract], [[{ because: 'supper' }], '0.4.17']);
   assert.match(r.out, /^You: Ada, at \(4, 4\), cooking/m);
   assert.ok(next(r).includes('town wait') && next(r).includes('town stop'), r.out);
   for (const words of [['fish'], ['raw', 'fish'], ['all', 'the', 'fish']]) assert.equal((await once(SCENES.cook, ['cook', ...words])).code, 0, words.join(' '));

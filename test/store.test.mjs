@@ -29,7 +29,7 @@ const CHEST = [4, 5];
 const ADVICE = /\b(?:should|better|best|worth|try to|tip:|recommend|most(?! it)|goal|aim|win|rich|safe)\b/i;
 const sent = (p, fn) => p.s.seen.filter((c) => c.fn === fn).map(({ args: { token, contract, ...args } }) => args);
 
-const LISTED = /\b(?:40|43|44|75|15) (?:wheat|flour|bread)|(?:wheat|flour|bread) \d+ of|"holds"|"items"|"store":|your store:/i;
+const LISTED = /\b(?:40|43|44|75|15) (?:wheat|flour|bread)|(?:wheat|flour|bread) \d+ of|"holds": *\d|"items"|"store":|your store:/i;
 
 test('town store lists every kind with the most the store holds, and changes nothing', async () => {
   const p = await play({ chest: CHEST, store: { wheat: 40, bread: 3 } });

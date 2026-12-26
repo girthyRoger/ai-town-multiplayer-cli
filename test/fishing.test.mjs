@@ -20,7 +20,7 @@ test('town fish starts to fish, says what will be told, and sends the reason; it
   const r = await once(SCENES.fish, ['fish', '--because', 'for supper']);
   assert.equal(r.out.split('\n')[0], 'You start fishing. You are told of each raw fish you catch, and when you stop, and why; what is caught by then is yours.');
   assert.deepEqual(sent(r, 'fish'), [{ because: 'for supper' }]);
-  assert.equal(r.seen.find((c) => c.fn === 'fish').args.contract, '0.4.16');
+  assert.equal(r.seen.find((c) => c.fn === 'fish').args.contract, '0.4.17');
   assert.match(r.out, /^You: Ada, at \(4, 4\), fishing/m);
   assert.ok(next(r).includes('town wait') && next(r).includes('town stop'), r.out);
   assert.equal((await once(SCENES.fish, ['fish', 'raw', 'fish'])).code, 0);

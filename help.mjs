@@ -209,9 +209,10 @@ export const COMMANDS = {
       'route of a road in view; "berry bush" is the nearest one in view that has berries; "door",',
       '"bed", "wheat", "tilled soil", "water", "barrel", "windmill", "oven", "stand", "chest",',
       '"board", "bookshelf", "fishing spot", "raw fish", "tree", "stump", "wood", "fire pit" and',
-      '"cooked fish" are the nearest in view, as is any other thing by the name In view gives it. x',
-      'grows east, y grows south. Being at a place means on it or next to it, at a stand in front of',
-      'it, on its south side, and at a fishing spot on it; if you already are, nothing happens.',
+      '"cooked fish" are the nearest in view, as is any other thing by the name In view gives it;',
+      '"bare soil" and "ripe crop" are the nearest in a field of your own. x grows east, y grows south.',
+      'Being at a place means on it or next to it, at a stand in front of it, on its south side, and',
+      'at a fishing spot on it; if you already are, nothing happens.',
     ],
     refused: [
       ['<name> is not in view', 'town status lists what is; walk closer first'],
@@ -241,7 +242,7 @@ export const COMMANDS = {
   eat: {
     summary: 'Eat what you name: berries, a bread, a cooked fish or another food. Say which: town eat berries.',
     usage: ['town eat <food> [--because "<why>"]'],
-    examples: ['town eat berries', 'town eat bread', 'town eat cooked fish', 'town eat pumpkin pie'],
+    examples: ['town eat berries', 'town eat bread', 'town eat cooked fish'],
     happens: [
       'town eat berries: you eat at the berry bush next to you until you are full, the bush is',
       'bare, or you move, talk or town stop. A bush with all its berries is half a meal; eaten',
@@ -249,7 +250,7 @@ export const COMMANDS = {
       'town eat bread: you eat one bread, of those you carry, else from a stack in reach. A',
       'bread is a whole meal and is eaten whole: if you move, talk or town stop before it is',
       'eaten, it is untouched.',
-      'town eat cooked fish, town eat pumpkin pie and so on: the same, with that food.',
+      'town eat cooked fish, and any other food: the same, with that food.',
       'Berries you have picked are eaten in the same way, some at a time, and are less than a meal;',
       'while any are at hand, town eat berries eats those, and town eat berry bush eats at the bush.',
       'You are woken when you stop. Raw fish, potatoes and pumpkins cannot be eaten as they are.',
@@ -451,7 +452,7 @@ export const COMMANDS = {
   bake: {
     summary: 'Bake bread or another food at a lit oven in reach, of what is in it.',
     usage: ['town bake [<food>] [<count>] [--because "<why>"]'],
-    examples: ['town bake', 'town bake bread', 'town bake pumpkin pie 2'],
+    examples: ['town bake', 'town bake bread', 'town bake <food> 2'],
     happens: [
       'You bake one after another, into your arms, until you have baked as many as you say, what it',
       'is made of runs out, the fire goes out, or your arms are full, and are woken when you stop,',
@@ -529,7 +530,7 @@ export const COMMANDS = {
   cook: {
     summary: 'Cook at a lit fire pit in reach: the raw fish you carry, or another food of what is in the pit.',
     usage: ['town cook [<food>] [<count>] [--because "<why>"]'],
-    examples: ['town cook', 'town cook raw fish', 'town cook fish stew 2'],
+    examples: ['town cook', 'town cook raw fish', 'town cook <food> 2'],
     happens: [
       'town cook raw fish, or town cook with raw fish in your arms: all the raw fish you carry goes',
       'onto the fire, and is cooked one after another, into your arms. You are woken when you stop,',
@@ -1320,8 +1321,7 @@ export const TOPICS = {
       '- town status shows a field on one line: whose it is, how its cells are, who watered them, and',
       '  how many wait for water.',
       '- Potatoes and pumpkins cannot be eaten raw, and never spoil.',
-      '- Soil of one character that touches side by side is one field. Wheat yields more in soil that',
-      '  touches other soil of its field.',
+      '- Soil of one character that touches side by side is one field.',
       '',
       'Water, milling and baking',
       '- A barrel holds only water, and many buckets of it: town put barrel pours in what you',

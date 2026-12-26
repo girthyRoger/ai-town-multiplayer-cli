@@ -119,7 +119,7 @@ test('a command that is not understood exits 2 with the way to type it, and send
 test('a refusal exits 1 with error: and a hint: that is a command; needing a human exits 4', async () => {
   const s = await standin({ before: view(), calls: {
     invite: { refuse: "Rosa is talking with Rowan and can't be invited. Once they are talking you can join them: town join-in Rosa" },
-    moveTo: { refuse: 'You can\'t see "the mill" from here. In view: Moss, Rosa, the pond (11 tiles south).' },
+    moveTo: { refuse: 'You can\'t see "the mill" from here. In view: Moss, Rosa, the pond (11 cells south).' },
     eat: { refuse: "There's no berry bush within reach. Nearest: a berry bush 8 cells east, by the windmill." },
     leaveConversation: { refuse: 'You have no conversation or pending invite to leave' },
     wait: { refuse: 'Moss is free now. town invite Moss' },
