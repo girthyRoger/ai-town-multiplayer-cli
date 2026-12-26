@@ -624,7 +624,7 @@ export const SCENES = {
     calls: { read: { kind: 'board', sections: [{ kind: 'standings', text: 'Coins as of this morning:', lines: ['1. Moss: 12 coins', '2. Ada: 1 coin'], asOf: 'morning', standings: [{ place: 1, name: 'Moss', coins: 12 }, { place: 2, name: 'Ada', coins: 1 }] }] } } },
   // The chapter's economy (town-8lk.11, town-0jt.2, town-0jt.3, town-eno.9): a field watered, berries picked, a fee paid, a book bought and read.
   water: { argv: ['water'], before: view({ things: [field({ actions: ['water'] })], me: { carrying: { kind: 'water', count: 2, told: '2 water' } } }),
-    after: view({ things: [field()], me: { carrying: { kind: 'water', count: 2, told: '2 water' }, doing: { kind: 'water', text: 'watering' } } }), calls: { water: { field: "Moss's field", tiles: 1, already: false } } },
+    after: view({ things: [field()], me: { carrying: { kind: 'water', count: 2, told: '2 water' }, doing: { kind: 'watering', text: 'watering' } } }), calls: { water: { field: "Moss's field", tiles: 1, already: false } } },
   pick: { argv: ['pick', '2'], before: view({ things: [{ ...BUSH, distance: 1, actions: ['eat berries', 'pick'] }] }),
     after: view({ things: [{ ...BUSH, distance: 1, actions: ['eat berry bush', 'pick'] }], me: { carrying: { kind: 'berries', count: 2, told: '2 berries', freshness: 'fresh', actions: ['eat berries'] } } }),
     calls: { pick: { kind: 'berries', taken: 2, told: '2 berries', holding: { kind: 'berries', count: 2, told: '2 berries', freshness: 'fresh' }, state: 'berries' } } },
