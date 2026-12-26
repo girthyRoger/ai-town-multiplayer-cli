@@ -29,7 +29,7 @@ test('status shows weak or dying beside the needs, and nothing while healthy; to
   const { calls } = SCENES.character;
   const own = await once({ before: view(), calls: { character: { ...calls.character, hunger: { state: 'starving' }, health: { state: 'weak' }, energy: { state: 'fine' } } } }, ['character']);
   assert.match(own.out, /\nHunger: starving\nHealth: weak\nEnergy: fine\n/);
-  assert.equal(own.seen.find((c) => c.fn === 'character').args.contract, '0.4.16');
+  assert.equal(own.seen.find((c) => c.fn === 'character').args.contract, '0.4.17');
   // Someone without health (built from a town that sends none): no line for it.
   assert.doesNotMatch((await once(SCENES.character, ['character'])).out, /Health/);
 });

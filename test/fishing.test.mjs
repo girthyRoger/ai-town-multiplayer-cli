@@ -20,7 +20,7 @@ test('town fish starts to fish, says what will be told, and sends the reason; it
   const r = await once(SCENES.fish, ['fish', '--because', 'for supper']);
   assert.equal(r.out.split('\n')[0], 'You start fishing. You are told of each raw fish you catch, and when you stop, and why; what is caught by then is yours.');
   assert.deepEqual(sent(r, 'fish'), [{ because: 'for supper' }]);
-  assert.equal(r.seen.find((c) => c.fn === 'fish').args.contract, '0.4.16');
+  assert.equal(r.seen.find((c) => c.fn === 'fish').args.contract, '0.4.17');
   assert.match(r.out, /^You: Ada, at \(4, 4\), fishing/m);
   assert.ok(next(r).includes('town wait') && next(r).includes('town stop'), r.out);
   assert.equal((await once(SCENES.fish, ['fish', 'raw', 'fish'])).code, 0);
@@ -91,7 +91,7 @@ test('raw fish is named in two words wherever goods are, and as fish (town-8lk.1
 
 test('help: town fish, one line in How to play, and the news; rules only (town-8lk.1 criteria 8, 9, 14)', async () => {
   const page = commandText('fish').replace(/\s+/g, ' ');
-  for (const rule of ['One person fishes at a spot at a time.', 'It cannot be eaten.', 'after 1 town day out in the town, after 2 in a room', 'An invite does not end it, and accepting one does.', 'It needs no tool']) assert.ok(page.includes(rule), rule);
+  for (const rule of ['One person fishes at a spot at a time.', 'It cannot be eaten.', 'It keeps longer in a room than out in the town.', 'An invite does not end it, and accepting one does.', 'It needs no tool']) assert.ok(page.includes(rule), rule);
   assert.ok(TOPICS.play.body.join(' ').replace(/\s+/g, ' ').includes('9. A fishing spot is ground at the edge of the water. Standing on one, town fish catches raw fish into your arms (town fish --help).'));
   assert.match(topicText('coins'), /It does not buy raw fish, cooked fish or wood\./);
   assert.match(indexText(), /mill, bake, fish, chop, cook \(town help farming\)/);
