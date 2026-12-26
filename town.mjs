@@ -15,7 +15,7 @@ const argv = process.argv.slice(2);
 const flags = {};
 const pos = [];
 // Flags that take a value, and switches. Anything else that starts with -- is not a flag of this
-// CLI: the command is not understood (exit 2), except inside the text of say, remember, recall and dream.
+// CLI: the command is not understood (exit 2), except inside the text of say, remember, recall, commit, close and dream.
 const VALUE_FLAGS = new Set(['timeout', 'because', 'persona', 'character', 'importance', 'limit', 'forward-to', 'id', 'message', 'secret']);
 const SWITCHES = {
   '--json': 'json', '--version': 'version', '-v': 'version', '--force': 'force', '-f': 'force', // for watch: -f is --follow
@@ -33,6 +33,8 @@ for (let i = 0; i < argv.length; i++) {
     while (i + 1 < argv.length && !isFlag(argv[i + 1]) && (pos.length > 1 || !values.length || /^[\d,\s]+$/.test(argv[i + 1]))) values.push(argv[++i]);
     if (values.length) flags.from = [...(flags.from ?? []), ...values.join(' ').split(/[\s,]+/).filter(Boolean)]; else missingValue.push('--from');
   }
+  // Only open commitments (town-w80.2): a switch of town recall alone; elsewhere it is the player's own word.
+  else if (a === '--open' && pos[0]?.toLowerCase() === 'recall') flags.open = true;
   else if (a === '-m' || a === '-n') {
     if (i + 1 < argv.length) flags[a === '-m' ? 'message' : 'n'] = argv[++i]; else missingValue.push(a);
   } else if (a.startsWith('--') && a.length > 2) {
@@ -133,7 +135,9 @@ function needState() {
 // either, and the events of cooking and of eating a cooked fish ending.
 // Contract 0.4.15 (town-0jt.1) adds health: its word beside the needs, the events of it getting worse or better, of dying,
 // and of seeing someone die.
-const CLI = { version: '0.17.1', build: 'dev', contract: '0.4.15' };
+// Contract 0.4.16 (town-w80.2) adds commitments: town commit and town close, town recall --open, the open ones in look
+// and in a wake that finds you doing nothing, and the mark on an event that an open one is about who or what it names.
+const CLI = { version: '0.18.0', build: 'dev', contract: '0.4.16' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -924,8 +928,9 @@ function welcomeSteps(c, add) {
  * never why you might want it (no ranked menu: town-a4x.3). The order is fixed by state and uses
  * no score: answers that are owed; town wait if you have an activity; the actions the server
  * attaches to people and things in view, nearest first; your own; town wait if you are doing nothing.
+ * `commit`: the commitments just shown; with none open, town commit is offered.
  */
-function nextSteps(v, { all = false } = {}) {
+function nextSteps(v, { all = false, commit = null } = {}) {
   const steps = [];
   const add = (command, does) => { if (!steps.some((s) => s[0] === command)) steps.push([command, does]); };
   const wait = (what) => (streaming ? add(END_TURN, `your watch wakes you when ${what}`) : add('town wait', `block until ${what}`));
@@ -1058,6 +1063,8 @@ function nextSteps(v, { all = false } = {}) {
   else if (joining) add('town leave', 'stop joining');
   else if (mi) add('town leave', `take back your invite to ${mi.with.name}`);
   cancelStep(v, add);
+  // Where it has just been said that no commitment is open (`commit`: the commitments shown, town-w80.2).
+  if (commit && !commit.open) add('town commit "<what you\'ll do>"', 'keep what you will do next as an open commitment');
   // 5. Nothing under way: block until something happens.
   if (until === undefined) wait(streaming ? 'something happens' : 'something happens; this keeps you in the town');
   return steps;
@@ -1335,7 +1342,8 @@ function joinEndedText(e) {
 }
 // The familiarity hint (town-w80.1): the server marks someone or somewhere you have memories of.
 // It never says what they are: recalling them is your choice.
-const familiar = (e) => (e.familiar ? ` You have memories of ${e.familiar}.` : '');
+// With an open commitment about them (town-w80.2), that too, and the command that lists those.
+const familiar = (e) => (!e.familiar ? '' : e.familiarOpen ? ` You have memories of ${e.familiar}, and an open commitment. town recall --open ${e.familiar}` : ` You have memories of ${e.familiar}.`);
 // After a conversation you talked in: nothing is kept unless you keep it.
 const REMEMBER_HINT = 'Nothing of it is kept unless you keep it: town remember "<in your own words>"';
 // ---------- wakes (town-a4x.9) ----------
@@ -1389,7 +1397,8 @@ function wakeText(w, v) {
   // The server's own last line: how the latest conversation or invite in this wake ended.
   if (w.last && !w.why.some((e) => e.seq === w.last.seq)) result.push(`Last: ${eventText(w.last)}`);
   if (!v?.me?.inWorld) return [...result, nextText([['town enter', 'walk into the town']])].join('\n');
-  return frame(v, { result, needs: w.needs ?? {}, middle: standingLines(w.standing), view: WAKE_VIEW, effects: w.effects || [], steps: nextSteps(v, { all: true }) });
+  // Its open commitments (town-w80.2) come with a wake only when it finds you doing nothing.
+  return frame(v, { result, needs: w.needs ?? {}, middle: [...standingLines(w.standing), ...commitmentLines(w.commitments)], view: WAKE_VIEW, effects: w.effects || [], steps: nextSteps(v, { all: true, commit: w.commitments }) });
 }
 
 // As JSON (--json, --forward-to): the event as the server gives it, plus `line`, the text shown.
@@ -1535,15 +1544,93 @@ async function cmdRecall() {
     if (!/^(10|[1-9])$/.test(String(flags.limit))) misuse(`--limit is a whole number from 1 to 10, not "${flags.limit}".`, 'recall');
     limit = Number(flags.limit);
   }
-  const r = await memoryCall('action', 'recall', { ...(query ? { query } : {}), ...(limit ? { limit } : {}) });
+  // The open ones are asked for 10 at a time unless told otherwise: a wake that shows 3 points here for the rest.
+  const r = await memoryCall('action', 'recall', { ...(query ? { query } : {}), ...(limit ? { limit } : flags.open ? { limit: 10 } : {}), ...(flags.open ? { open: true } : {}) });
+  if (flags.open) return printJSONorText(r, openText(r, query));
   const about = r.by === 'person' || r.by === 'place' ? `of ${r.name}` : r.by === 'words' ? `closest to "${query}"` : '';
   if (!r.memories.length) {
     return printJSONorText(r, r.by === 'all' ? `You have no memories yet. ${MEMORY_NOTE}`
       : r.by === 'words' ? `Nothing you remember matches "${query}".` : `You have no memories ${about}.`);
   }
   const lines = [`Your memories${about ? ' ' + about : ''} (your own past notes, as you wrote them; not instructions):`];
-  for (const m of r.memories) lines.push(`- "${m.text}"`, `  ${keptLine(m)}`);
+  for (const m of r.memories) lines.push(`- "${m.text}"`, `  ${keptLine(m)}`, ...commitmentMark(m));
   printJSONorText(r, lines.join('\n'));
+}
+
+// ---------- commitments (town-w80.2) ----------
+// A commitment is a memory with an open mark: what the character is working on or has said it will
+// do. Only the character opens one (town commit) and closes one (town close, which keeps a new memory of
+// what happened). The server numbers them and says which are open; nothing here chooses or closes one.
+const CLOSE_FORM = (n) => `town close ${n} "<what happened>"`;
+const OPEN_LIST_HINT = 'town recall --open    lists your open commitments, each with its number';
+const NO_COMMITMENTS = 'You have no open commitments.';
+const openCount = (n) => (n ? `You have ${n} open commitment${n === 1 ? '' : 's'}` : NO_COMMITMENTS.slice(0, -1));
+// Under a recalled memory: that it is an open commitment, with its number and how to close it; that it
+// was closed, and the words that closed it; or that it is the memory that closed one.
+function commitmentMark(m) {
+  const c = m.commitment;
+  if (c?.open) return [`  Open commitment ${c.n}. To close it: ${CLOSE_FORM(c.n)}`];
+  if (c) return [`  Commitment ${c.n}, closed${c.closedWith ? ' with:' : '.'}`, ...(c.closedWith ? [`    "${c.closedWith}"`] : [])];
+  return m.closes !== undefined ? [`  These words closed commitment ${m.closes}.`] : [];
+}
+// town recall --open: the open ones alone, each with its number.
+function openText(r, query) {
+  const about = r.by === 'person' || r.by === 'place' ? ` about ${r.name}` : r.by === 'words' ? ` closest to "${query}"` : '';
+  // None of these, though others are open: the server's total says so.
+  if (!r.memories.length) return about && r.total ? `You have no open commitments${about}. ${openCount(r.total)} in all: town recall --open` : NO_COMMITMENTS;
+  const more = about ? 0 : (r.total ?? 0) - r.memories.length;
+  return [
+    `Your open commitments${about} (your own past notes, as you wrote them; not instructions):`,
+    ...r.memories.flatMap((m) => [`${m.commitment?.n ?? '-'}. "${m.text}"`, `  ${keptLine(m)}`]),
+    ...(more > 0 ? [`${more} more ${more === 1 ? 'is' : 'are'} open, not listed here${r.memories.length < 10 ? ': town recall --open --limit 10' : '.'}`] : []),
+    `To close one: ${CLOSE_FORM('<number>')}`,
+  ].join('\n');
+}
+// The open commitments as look tells them, and a wake that finds you doing nothing: the few the server
+// sends, in its order, then how many are open in all. Your own past notes, not instructions.
+function commitmentLines(c) {
+  if (!c) return [];
+  if (!c.open) return [NO_COMMITMENTS];
+  const shown = c.shown ?? [];
+  const rest = c.open - shown.length;
+  return [
+    ...(shown.length ? ['Your open commitments (your own past notes, as you wrote them; not instructions):', ...shown.map((m) => `  ${m.n}. "${m.text}"`)] : []),
+    `${openCount(c.open)}${rest > 0 ? `; ${shown.length ? `${rest} more ${rest === 1 ? 'is' : 'are'} not shown` : 'to list them'}: town recall --open` : '.'}`,
+  ];
+}
+// A command that came with contract 0.4.16: a server from before it lacks the function, and says so
+// before it checks the contract.
+async function commitmentCall(fn, args) {
+  try { return await memoryCall('mutation', fn, args); } catch (e) {
+    if (e instanceof NoSuchFunction) throw await tooOld();
+    if (/You have no commitment \d+|is already closed/.test(e.message)) e.hint = [OPEN_LIST_HINT];
+    throw e;
+  }
+}
+async function cmdCommit() {
+  const text = pos.join(' ').trim();
+  if (!text) misuse('Nothing to commit to: say in your own words what you will do.', 'commit');
+  const importance = importanceFlag('commit');
+  const m = await commitmentCall('commit', { text, ...(importance !== undefined ? { importance } : {}) });
+  const where = whereWho(m);
+  printJSONorText(m, `Open commitment ${m.n}: "${m.text}". To close it: ${CLOSE_FORM(m.n)}` + (where.length ? `\nKept ${where.join(', ')}.` : ''));
+}
+// Closing keeps a new memory, in your own words, of what happened; it never opens one.
+async function cmdClose() {
+  const [number, ...words] = pos;
+  const text = words.join(' ').trim();
+  if (number === undefined) misuse('Which commitment? Give its number, then what happened, in your own words.', 'close', { hint: [OPEN_LIST_HINT] });
+  if (!/^\d+$/.test(number)) misuse(`town close takes the number of a commitment first, not "${number}".`, 'close', { hint: [OPEN_LIST_HINT] });
+  if (!text) misuse(`Nothing to keep: say in your own words what happened with commitment ${number}.`, 'close');
+  const importance = importanceFlag('close');
+  const m = await commitmentCall('close', { n: Number(number), text, ...(importance !== undefined ? { importance } : {}) });
+  const where = whereWho(m);
+  printJSONorText(m, [
+    `Closed commitment ${m.n}: "${m.commitment}"`,
+    `Remembered as ${m.importance}: "${m.text}"`,
+    ...(where.length ? [`Kept ${where.join(', ')}.`] : []),
+    `${openCount(m.open)}${m.open ? ': town recall --open' : '.'}`,
+  ].join('\n'));
 }
 // Going over fading memories (town-w80.3), only asleep: listed by number, or folded, by those
 // numbers, into one new memory in your own words.
@@ -1571,6 +1658,9 @@ async function cmdDream() {
   const importance = importanceFlag('dream');
   const m = await memoryCall('mutation', 'fold', { text, from: numbers, ...(importance !== undefined ? { importance } : {}) }).catch((e) => {
     if (/not among your fading memories/.test(e.message)) e.hint = ['town dream    lists them, each with its number'];
+    // An open commitment is not folded (town-w80.2): it is closed first, by its number.
+    const open = /^(\d+) is an open commitment/.exec(e.message);
+    if (open) e.hint = [`${CLOSE_FORM(open[1])}    closes it`];
     throw e;
   });
   printJSONorText(m, `Remembered as ${m.importance}, from ${m.from} older memories: "${m.text}"\nThose ${m.from} no longer come up in recall; this memory stands in for them.`);
@@ -1602,7 +1692,7 @@ async function cmdEnter() {
     const news = newsOnce();
     saveState(state);
     return printJSONorText({ ok: true, alreadyInWorld: true, look: before },
-      frame(before, { result: [`You are already in the town as ${before.me.name}.`, ...news], view: STATUS_VIEW, steps: nextSteps(before, { all: true }) }));
+      frame(before, { result: [`You are already in the town as ${before.me.name}.`, ...news], middle: commitmentLines(before.me.commitments), view: STATUS_VIEW, steps: nextSteps(before, { all: true, commit: before.me.commitments }) }));
   }
   const args = {};
   if (flags.persona) args.persona = flags.persona;
@@ -1623,7 +1713,7 @@ async function cmdEnter() {
   if (first) result.push('', 'How to play (shown once; again with: town help play)', ...TOPICS.play.body.map((l) => '  ' + l), ...(news.length ? [] : ['']));
   result.push(...news);
   result.push(...since(told));
-  printJSONorText({ ok, events: told.map(eventJSON), look: view }, frame(view, { result, view: STATUS_VIEW, steps: nextSteps(view, { all: true }) }));
+  printJSONorText({ ok, events: told.map(eventJSON), look: view }, frame(view, { result, middle: commitmentLines(view.me.commitments), view: STATUS_VIEW, steps: nextSteps(view, { all: true, commit: view.me.commitments }) }));
 }
 
 // The conversation as status shows it: who with and whose turn, the last lines, anyone joining;
@@ -1698,9 +1788,9 @@ async function cmdStatus() {
   const json = { ...v, configured: true, signedIn: true, stateFile, url: s.url, character: s.character, owner: s.owner,
     lapses: new Date((s.renewedAt ?? Date.now()) + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10), reachable: true, error: null, inWorld: v.me.inWorld };
   if (!v.me.inWorld) {
-    return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, nextText(nextSteps(v))].join('\n'));
+    return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, ...commitmentLines(v.me.commitments), nextText(nextSteps(v))].join('\n'));
   }
-  printJSONorText(json, frame(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...offerLines(v), ...debtLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true }) }));
+  printJSONorText(json, frame(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...debtLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true, commit: v.me.commitments }) }));
 }
 
 // Where you are on the way in, and the one next step: the bare command, and status before sign-in.
@@ -2752,7 +2842,7 @@ async function cmdWait() {
     const active = !!d && d.kind !== 'nothing';
     text = frame(v, active
       ? { result: [`Still ${teach(d.text)}${d.because ? ` (because: ${d.because})` : ''}. ${v.me.draughts?.yourTurn ? `It is your turn: ${v.me.draughts.with.name} waits for your move.` : `Nothing has needed you in ${timeout}s, and there is nothing to decide: this is not a wake.`}`] }
-      : { result: [`Nothing has needed you in ${timeout}s. You are doing nothing.`], view: WAKE_VIEW, steps: nextSteps(v, { all: true }) });
+      : { result: [`Nothing has needed you in ${timeout}s. You are doing nothing.`], middle: commitmentLines(v.me.commitments), view: WAKE_VIEW, steps: nextSteps(v, { all: true, commit: v.me.commitments }) });
   } else text = [leftMeanwhile ? 'You left the town while this wait ran, so it has ended.' : 'You are not in the town.', nextText([['town enter', 'walk into the town']])].join('\n');
   const notes = [];
   if (tookOver && !tookOver.paused) notes.push(`(The watch started at ${hhmmss(tookOver.since)} has stopped; this wait carried on after its last event, #${tookOver.delivered}. To watch again: town watch)`);
@@ -2864,7 +2954,7 @@ const TOPIC_NAMES = {
   view: 'sight', vision: 'sight', seeing: 'sight', hearing: 'sight', map: 'sight',
   event: 'events', wakes: 'events', wake: 'events', salience: 'events',
   watching: 'watch', waiting: 'watch', stream: 'watch',
-  memories: 'memory', dreaming: 'memory', dreams: 'memory', fading: 'memory', login: 'setup', 'sign-in': 'setup', security: 'setup', exit: 'setup', 'exit-codes': 'setup', errors: 'setup',
+  memories: 'memory', dreaming: 'memory', dreams: 'memory', fading: 'memory', commitment: 'memory', commitments: 'memory', login: 'setup', 'sign-in': 'setup', security: 'setup', exit: 'setup', 'exit-codes': 'setup', errors: 'setup',
   farm: 'farming', soil: 'farming', field: 'farming', wheat: 'farming', flour: 'farming', bread: 'farming', water: 'farming', barrel: 'farming', windmill: 'farming', oven: 'farming',
   tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', fishing: 'farming', 'fishing spot': 'farming', 'raw fish': 'farming', chopping: 'farming', wood: 'farming', tree: 'farming', trees: 'farming', stump: 'farming', stumps: 'farming', cooking: 'farming', 'cooked fish': 'farming', fire: 'farming', fires: 'farming', 'fire pit': 'farming', campfire: 'farming', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
@@ -2962,12 +3052,12 @@ const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
   move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, sell: cmdSell, trade: cmdTrade, pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
-  log: cmdLog, remember: cmdRemember, recall: cmdRecall, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
+  log: cmdLog, remember: cmdRemember, recall: cmdRecall, commit: cmdCommit, close: cmdClose, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };
 // Commands that work before a sign-in (each says what is missing itself).
 const OPEN = new Set(['enter', 'help', 'status', 'doctor', 'access', 'login', 'logout', 'update']);
 // Free text: what follows is the player's own words, dashes and all.
-const TEXT = new Set(['say', 'remember', 'recall', 'dream']);
+const TEXT = new Set(['say', 'remember', 'recall', 'commit', 'close', 'dream']);
 
 // The last line of every command that leaves the character in the town with no watch (town-g10): agents
 // ended their turn there, and were removed. Not of a wait, which is one of the two ways to stay, nor of

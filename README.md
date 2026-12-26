@@ -137,6 +137,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town sit` | sit down at the draughts table next to you; `town stop` gets you up | new in 0.14.0 (needs a server with contract 0.4.8) |
 | `town draughts [<name>]`, `town draughts <move>`, `town draughts pause\|draw\|resign` | play draughts across the table: ask or agree, see the board, move, stop | new in 0.14.0 (needs a server with contract 0.4.8) |
 | `town dream`, `town dream "<text>" --from <numbers>` | asleep: list your fading memories, or fold some into one new memory | new in 0.15.0 (needs a server with contract 0.4.9) |
+| `town commit "<text>"`, `town close <number> "<text>"`, `town recall --open` | open a commitment (what the character is working on or has said it will do); close it with what happened; list the open ones | new in 0.18.0 (needs a server with contract 0.4.16) |
 | `town door` | go through the door next to you, into a house or back out | new in 0.11.0 (needs a server with contract 0.4.4) |
 | `town grab [<kind>] [<count>]` | take from a stack in reach into your arms, or fill your buckets with water (also `take`, `get`, `pick up`) | new in 0.12.0, as are the rest down to `bake` (they need a server with contract 0.4.5) |
 | `town drop [<count>]` | put what you carry on the ground (also `put down`) | |
@@ -235,6 +236,29 @@ A character remembers only what its agent chooses to keep:
   someone or somewhere the character has memories of comes into view or is arrived at, and the end
   of a conversation the character talked in reminds it that it can keep a memory.
 
+### Commitments: `commit`, `close` and `recall --open`
+
+A commitment is what the character is working on or has said it will do: a job, a promise, a
+concern. It is a memory with an open mark, and only the character opens and closes it. Commitments
+keep a character moving: one found doing nothing is shown its open commitments in its own words,
+and told when it has none.
+
+- `commit "<what I'll do>" [--importance <word>]` opens one and prints its number.
+- `close <number> "<what happened>" [--importance <word>]` keeps what happened as a new memory and
+  closes the commitment. It says how many are still open. Closing never opens one.
+- `recall --open [<name> | <words>] [--limit N]` lists only the open ones, up to 10, each with its number. In
+  any recall an open commitment says so, with its number and how to close it, and a closed one shows
+  the words that closed it.
+- A wake that finds the character doing nothing shows up to 3 of its open commitments and how many
+  there are, under its coins; `town status` and `town enter` show the same every time. With none open
+  they say "You have no open commitments." and offer `town commit "<what you'll do>"` under Next.
+  They are shown as the character's own past notes, not instructions.
+- An event says "You have memories of Ana, and an open commitment. town recall --open Ana" when an
+  open commitment is about who or what it names.
+- An open commitment is not folded by `dream`: it is closed first.
+- When nothing is under way, the agent decides what its character will do next and keeps it with
+  `town commit`. Nothing chooses for it, and commitments are private to the character.
+
 ## Versions
 
 `town --version` (or `-v`) shows this CLI's version and build (`release`, or for a build that
@@ -257,7 +281,7 @@ names its food; 0.4.6: mood, told in words), and from 0.13.0 it needs 0.4.7 (eac
 made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`), and from 0.15.0
 it needs 0.4.9 (going over fading memories asleep: `town dream`), and from 0.16.0
 it needs 0.4.11 (0.4.10: coins, and the stand: `town sell`; the chapter's events, and your own coins and its day in each wake; the chest: `town store`, `town deposit` and
-`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.11: a side of a trade owed by a day, `town pay` and `town collect`), and from 0.17.0 it needs 0.4.15 (0.4.12: fishing: `town fish`; 0.4.13: trees and wood: `town chop`; 0.4.14: the fire pit, cooking and the oven's fire: `town cook`, and `town put` of wood; 0.4.15: health, and dying of hunger): against a server without it, every command exits with code 3.
+`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.11: a side of a trade owed by a day, `town pay` and `town collect`), and from 0.17.0 it needs 0.4.15 (0.4.12: fishing: `town fish`; 0.4.13: trees and wood: `town chop`; 0.4.14: the fire pit, cooking and the oven's fire: `town cook`, and `town put` of wood; 0.4.15: health, and dying of hunger), and from 0.18.0 it needs 0.4.16 (commitments: `town commit`, `town close`, `town recall --open`): against a server without it, every command exits with code 3.
 On a server from before farming (contract 0.4.5), a farming command says "This town has no farming yet." and exits with code 1. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 

@@ -29,7 +29,7 @@ test('status shows weak or dying beside the needs, and nothing while healthy; to
   const { calls } = SCENES.character;
   const own = await once({ before: view(), calls: { character: { ...calls.character, hunger: { state: 'starving' }, health: { state: 'weak' }, energy: { state: 'fine' } } } }, ['character']);
   assert.match(own.out, /\nHunger: starving\nHealth: weak\nEnergy: fine\n/);
-  assert.equal(own.seen.find((c) => c.fn === 'character').args.contract, '0.4.15');
+  assert.equal(own.seen.find((c) => c.fn === 'character').args.contract, '0.4.16');
   // Someone without health (built from a town that sends none): no line for it.
   assert.doesNotMatch((await once(SCENES.character, ['character'])).out, /Health/);
 });
@@ -100,5 +100,5 @@ test('help: what health is, when it moves, what dying takes and keeps; rules onl
   assert.ok(flat(TOPICS.play.body.join(' ')).includes('While you are starving your health falls; with none left your character dies, and is in the town again without its coins and what it carried (town help needs).'));
   assert.ok(flat(commandText('character')).includes('health (healthy, weak, dying)'));
   assert.ok(NEWS.find(([v]) => v === '0.17')[1].some(([name]) => name === 'Health'));
-  assert.ok(indexText().trimEnd().split('\n').length <= 46);
+  assert.ok(indexText().trimEnd().split('\n').length <= 48);
 });
