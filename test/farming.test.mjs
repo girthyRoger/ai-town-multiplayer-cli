@@ -87,7 +87,7 @@ test('till, plant, harvest, mill, bake and eat bread start an activity, as eatin
     ['You start sowing wheat in the bare soil of your field (6 cells), one cell after another. You are told when you stop, and why; what is sown by then stays sown.', { crop: 'wheat' }]);
   assert.deepEqual((await start(['plant'], 'planting', { crop: 'wheat', tiles: 1, already: true })), ['You are already planting.', {}]);
   assert.deepEqual(await start(['harvest'], 'harvesting', { tiles: 1, already: false }),
-    ['You start reaping what is ripe in your field (1 cell) into your arms, one cell after another. You are told when you stop, and why; what is reaped by then is yours.', {}]);
+    ['You start reaping what is ripe in your field (1 cell) into your arms. You are told when you stop, and why; what is reaped by then is yours.', {}]);
   assert.deepEqual(await start(['mill'], 'milling', { count: 12, already: false }),
     ['You start milling 12 wheat. You are told when it is done; if you move, talk or stop before that, it is still wheat.', {}]);
   assert.deepEqual(await start(['bake', '2'], 'baking', { count: 2, already: false }),

@@ -108,6 +108,7 @@ test('the foods: pick berries, bake and cook by name, and eat what was made (tow
   for (const argv of [['pick', 'up', 'wheat'], ['pick', 'wheat']]) assert.deepEqual((await says(argv, { kind: 'wheat', taken: 3, left: 0 }, { fn: 'grab' })), [['You took 3 wheat; none is left there.'], { kind: 'wheat' }]);
   assert.deepEqual(await says(['bake', 'pumpkin', 'pie', '2'], { food: 'pumpkin pie', count: 2, told: '2 pumpkin pies', already: false, spiritsText: FLIES }),
     [['You start baking 2 pumpkin pies, one after another, into your arms. You are told when you stop, and why; what is baked by then is yours.', FLIES], { food: 'pumpkin pie', count: 2 }]);
+  assert.match((await says(['bake', 'pie', '1'], { food: 'pumpkin pie', count: 1, told: '1 pumpkin pie', already: false }))[0][0], /^You start baking 1 pumpkin pie into your arms\. /);
   assert.deepEqual(await says(['cook', 'fish', 'stew'], { food: 'fish stew', count: null, already: false }),
     [['You start cooking fish stew, one after another, into your arms. You are told when you stop, and why; what is cooked by then is yours.'], { food: 'fish stew' }]);
   assert.match((await says(['cook', 'raw', 'fish'], { food: 'cooked fish', count: null, raw: { kind: 'raw fish', count: 3, told: '3 raw fish', freshness: 'fresh' }, already: false }))[0][0], /^You start cooking 3 raw fish, .* the rest is still raw\.$/);

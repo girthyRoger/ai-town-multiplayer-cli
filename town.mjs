@@ -597,6 +597,8 @@ const xy = (p) => (p ? `(${Math.round(p.x)}, ${Math.round(p.y)})` : '(?)');
 const samePos = (a, b) => !!a && !!b && Math.round(a.x) === Math.round(b.x) && Math.round(a.y) === Math.round(b.y);
 const trunc = (s, n) => { s = (s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const cells = (n) => `${n} cell${n === 1 ? '' : 's'}`;
+/** That several are done in turn; of one, nothing. */
+const inTurn = (n, what = '', then = '') => (n === 1 ? '' : `, one ${what}after another${then}`);
 const coins = (n) => `${n} coin${n === 1 ? '' : 's'}`;
 // Distance and 8-way direction as the server reports them for things in view.
 function where(p) {
@@ -2240,14 +2242,14 @@ async function cmdTill() {
 async function cmdPlant() {
   const crop = pos.join(' ').trim();
   const r = await farm('plant', { ...(crop ? { crop } : {}), ...because() });
-  await begun('planting', r, { already: 'planting', start: `You start sowing ${r.crop} in the bare soil of your field (${cells(r.tiles)}), one cell after another. You are told when you stop, and why; what is sown by then stays sown.` });
+  await begun('planting', r, { already: 'planting', start: `You start sowing ${r.crop} in the bare soil of your field (${cells(r.tiles)})${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is sown by then stays sown.` });
 }
 
 // Anyone's field in reach, with the water you carry (town-8lk.11): the reply says whose.
 async function cmdWater() {
   if (pos.length && !/^((the|my|this) )?(field|crops?|soil)$/i.test(pos.join(' '))) misuse(`town water takes no "${pos.join(' ')}": it waters the field in reach.`, 'water', { hint: ['town water'] });
   const r = await coinsCall(() => mutate('water', because()));
-  await begun('watering', r, { already: 'watering', start: `You start watering ${r.field ?? 'the field'} (${cells(r.tiles)}), one cell after another. You are told when you stop, and why; what is watered by then stays watered.` });
+  await begun('watering', r, { already: 'watering', start: `You start watering ${r.field ?? 'the field'} (${cells(r.tiles)})${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is watered by then stays watered.` });
 }
 
 // harvest and mill take nothing but the word wheat, which they always have.
@@ -2257,7 +2259,7 @@ function onlyWheat(command, does) {
 async function cmdHarvest() {
   onlyWheat('harvest', 'it reaps what is ripe in your field');
   const r = await farm('harvest', because());
-  await begun('harvesting', r, { already: 'harvesting', start: `You start reaping ${r.crop ? `the ripe ${r.crop}` : 'what is ripe'} in your field (${cells(r.tiles)}) into your arms, one cell after another. You are told when you stop, and why; what is reaped by then is yours.` });
+  await begun('harvesting', r, { already: 'harvesting', start: `You start reaping ${r.crop ? `the ripe ${r.crop}` : 'what is ripe'} in your field (${cells(r.tiles)}) into your arms${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is reaped by then is yours.` });
 }
 
 async function cmdMill() {
@@ -2272,7 +2274,7 @@ const foodMade = (r, food = r.food) => (r.count ? goods({ ...r, kind: food }) : 
 const foodArgs = ({ kind, count }) => ({ ...(kind ? { food: kind } : {}), ...(count === undefined ? {} : { count }), ...because() });
 async function cmdBake() {
   const r = await farm('bake', foodArgs(kindAndCount()));
-  await begun('baking', r, { already: 'baking', start: `You start baking ${foodMade(r, r.food ?? 'bread')}, one after another, into your arms. You are told when you stop, and why; what is baked by then is yours.` });
+  await begun('baking', r, { already: 'baking', start: `You start baking ${foodMade(r, r.food ?? 'bread')}${inTurn(r.count, '', ',')} into your arms. You are told when you stop, and why; what is baked by then is yours.` });
 }
 
 // Fish where you stand (town-8lk.1), at a fishing spot. It takes nothing but the word fish, which it means anyway.
@@ -2293,7 +2295,7 @@ async function cmdChop() {
 async function cmdCook() {
   const { kind, count } = kindAndCount();
   const r = await coinsCall(() => mutate('cook', foodArgs({ kind: kind?.replace(/^((all|the|my) )+/i, ''), count })));
-  await begun('cooking', r, { already: 'cooking', start: `You start cooking ${r.raw ? goods(r.raw) : foodMade(r, r.food ?? 'raw fish')}, one after another, into your arms. You are told when you stop, and why; what is cooked by then is yours${r.raw ? ', and the rest is still raw' : ''}.` });
+  await begun('cooking', r, { already: 'cooking', start: `You start cooking ${r.raw ? goods(r.raw) : foodMade(r, r.food ?? 'raw fish')}${inTurn((r.raw ?? r).count, '', ',')} into your arms. You are told when you stop, and why; what is cooked by then is yours${r.raw ? ', and the rest is still raw' : ''}.` });
 }
 
 // Eat what is named (town-ryd.6): berries at the bush in reach (town-3xm.2), or goods that are food
