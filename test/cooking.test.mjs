@@ -112,7 +112,7 @@ test('cooked fish is eaten, and named wherever goods are (town-8lk.4 criteria 10
 test('help: town cook, the fire in put and bake, a line each in How to play, and the news; rules only (town-8lk.3, .4, .6)', async () => {
   const flat = (text) => text.replace(/\s+/g, ' ');
   const [page, put, bake] = ['cook', 'put', 'bake'].map((c) => flat(commandText(c)));
-  for (const rule of ['one after another, a minute each', 'What is cooked by then is yours, and the rest is raw as before', 'it is a whole meal', 'after 1 town day out in the town, after 4 in a room', 'An oven cooks no fish, and a fire pit bakes no bread.', 'Any number of people cook at one fire pit at a time.']) assert.ok(page.includes(rule), rule);
+  for (const rule of ['cooked one after another, into your arms', 'What is cooked by then is yours, and the rest is raw as before', 'it is a whole meal', 'It keeps longer in a room than out in the town.', 'An oven cooks no fish, and a fire pit bakes no bread.', 'Any number of people cook at one fire pit at a time.']) assert.ok(page.includes(rule), rule);
   for (const rule of ['A fire pit takes wood.', 'Either is lit while there is wood in it, and out when there is none', 'one piece at a time', 'Anyone can put wood in, and anyone can use the fire.']) assert.ok(put.includes(rule), rule);
   for (const rule of ['An oven is lit while there is wood in it.', 'Wood is only what it burns', 'the fire goes out']) assert.ok(bake.includes(rule), rule);
   // How much wood goes in and how long it lasts are for a player to see.

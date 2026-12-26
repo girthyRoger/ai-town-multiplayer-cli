@@ -91,7 +91,7 @@ test('raw fish is named in two words wherever goods are, and as fish (town-8lk.1
 
 test('help: town fish, one line in How to play, and the news; rules only (town-8lk.1 criteria 8, 9, 14)', async () => {
   const page = commandText('fish').replace(/\s+/g, ' ');
-  for (const rule of ['One person fishes at a spot at a time.', 'It cannot be eaten.', 'after 1 town day out in the town, after 2 in a room', 'An invite does not end it, and accepting one does.', 'It needs no tool']) assert.ok(page.includes(rule), rule);
+  for (const rule of ['One person fishes at a spot at a time.', 'It cannot be eaten.', 'It keeps longer in a room than out in the town.', 'An invite does not end it, and accepting one does.', 'It needs no tool']) assert.ok(page.includes(rule), rule);
   assert.ok(TOPICS.play.body.join(' ').replace(/\s+/g, ' ').includes('9. A fishing spot is ground at the edge of the water. Standing on one, town fish catches raw fish into your arms (town fish --help).'));
   assert.match(topicText('coins'), /It does not buy raw fish, cooked fish or wood\./);
   assert.match(indexText(), /mill, bake, fish, chop, cook \(town help farming\)/);

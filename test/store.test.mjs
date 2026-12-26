@@ -167,7 +167,7 @@ test('town move chest walks to it, and is refused when none is in view', async (
 
 test("help: the chest's rules are the chest's; the commands say only that they work on a store in reach", async () => {
   const flat = topicText('chest').replace(/\s+/g, ' ');
-  for (const rule of ['Your store in the chest holds up to 75 wheat, 75 flour, 15 bread, 15 raw fish, 15 cooked fish and 45 wood. It holds no water.', 'Bread keeps in it as it does in a room', 'Nobody else can see into it, put into it or take from it', 'What is in your store is told only by town store']) assert.ok(flat.includes(rule), rule);
+  for (const rule of ['town store lists what is in your store and the most it holds of each kind. It holds no water.', 'Bread keeps in it as it does in a room', 'Nobody else can see into it, put into it or take from it', 'What is in your store is told only by town store']) assert.ok(flat.includes(rule), rule);
   assert.doesNotMatch(flat, /town (?:put|grab)\b/);
   assert.equal((await once({ before: view() }, ['help', 'chest'])).out.trimEnd(), topicText('chest'));
   for (const name of ['store', 'deposit', 'withdraw']) {

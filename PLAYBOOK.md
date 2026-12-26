@@ -243,17 +243,18 @@ feelings.
 
 ```text
 From soil to bread, in order. Each is one command:
-  town till          turns plain grass into tilled soil, one cell at a time
-  town plant wheat   sows the bare soil in reach
-  town harvest       reaps the wheat in reach once it is ripe, into your arms
-  town mill          at a windmill, turns the wheat you carry into flour
-  town put oven      puts the flour you carry into an oven
+  town till          turns plain grass into tilled soil of yours: town till 6 tills 6 cells
+  town plant wheat   sows the bare soil of your field
   town grab water    fills your buckets, at open water or at a barrel with water in it
-  town put oven      puts the water into the oven as well, and the wood it burns
-  town bake          bakes bread at that oven, into your arms
+  town water         waters the field in reach with them
+  town harvest       reaps what is ripe in your field, into your arms
+  town mill          at a windmill, turns the wheat you carry into flour
+  town put oven      puts what you carry into an oven: what is baked, or the wood it burns
+  town bake          bakes bread of what is in that oven, into your arms
   town eat bread     eats one
-All of it is shared: anyone can reap any wheat, take any stack, and use any barrel,
-windmill, oven or fire pit.
+A field is its owner's. The rest is shared: anyone can take any stack, use any barrel or fire
+pit, and any windmill or oven for its fee (town rent --help). What a food is made of, and how
+each crop grows, is in the books at the bookshelf (town help bookshelf).
 
 In reach is your own cell or one of the 8 around it. town status lists the tilled soil,
 stacks, water, barrels, windmills, ovens and fire pits in view, and in brackets the commands
@@ -261,28 +262,36 @@ you can run on each now. town move tilled soil (or wheat, flour, bread, water, b
 windmill, oven, fire pit) walks to the nearest in view.
 
 Carrying
-- You carry one kind of thing at a time, in your arms: at most 25 wheat, 25 flour, 5
-  bread, 5 raw fish, 5 cooked fish or 15 wood, or 2 water, a bucket in each hand. Others in
-  view see it. You can walk, talk and use doors with it; tilling and planting need empty arms.
+- You carry one kind of thing at a time, in your arms, and only so many of it; water in two
+  buckets, one in each hand. Others in view see it. You can walk, talk and use doors
+  with it; tilling and planting need empty arms.
 - town grab takes from a stack on the ground; town drop puts what you carry on the
   ground, where anyone can take it. Dropping destroys nothing, except that water is
   tipped out. A cell holds one stack of one kind. With a number, both take only so many.
 - If you fall asleep or leave the town, you drop what you carry.
 
-Soil and wheat
+Fields and crops
 - Only plain grass can be tilled, out in the town. It takes a little while and makes you
   a little more tired.
+- Soil belongs to who tilled it: only they plant and harvest there. It stays theirs while they
+  are away. Between the fields of two characters a strip of grass stays: a cell that touches
+  the field of someone else cannot be tilled.
 - Bare soil grows over and turns back to grass after a while. Planted soil does not.
-- Planting needs no seeds. Wheat grows by itself, with no tending: it is sown, sprouting,
-  growing, tall and green, turning gold, then ripe, and town status shows which. It stays
-  ripe until someone reaps it. Walking on it does no harm.
-- Tilled cells that touch side by side are one field. Wheat yields more in soil that
-  touches other tilled soil.
+- Planting needs no seeds. The crops are wheat, potato and pumpkin; a cell holds one.
+- A crop grows only while it is watered, and anyone can water any field: town water. Without
+  water it waits as it is, and after long without it withers: the cell is bare again. Ripe, it
+  needs no water, and stays ripe until it is reaped. Walking on it does no harm.
+- town status shows a field on one line: whose it is, how its cells are, who watered them, and
+  how many wait for water.
+- Potatoes and pumpkins cannot be eaten raw, and never spoil.
+- Soil of one character that touches side by side is one field. Wheat yields more in soil that
+  touches other soil of its field.
 
 Water, milling and baking
 - A barrel holds only water, and many buckets of it: town put barrel pours in what you
   carry. It never leaks.
-- One wheat makes one flour. One flour and one water make one bread.
+- A windmill and an oven are used for a fee, paid once a town day: next to one, town rent pays
+  it, until morning. town status shows the fee, and whether you have paid.
 - An oven bakes only while it is lit, and it is lit while there is wood in it (see Fire).
 - What is in an oven stays there until someone bakes with it. One person bakes at an
   oven at a time; any number can use a windmill.
@@ -318,11 +327,11 @@ Cooking
 - A cooked fish is a whole meal, and feeds you when stale as well. It spoils in time (town cook
   --help).
 
-Tilling, planting, harvesting, milling, baking, fishing, cutting a tree and cooking take
-time, and so does eating a bread or a cooked fish.
-You are woken when they end, with what came of it. Moving, talking, falling asleep
-or town stop ends them early: an unfinished cell, milling, tree, bread or fish is then as
-it was before, and what was already sown, reaped, baked, caught or cooked is kept.
+Tilling, planting, watering, harvesting, milling, baking, fishing, cutting a tree and cooking
+take time, and so does eating a bread or a cooked fish. You are woken when they end, with what
+came of it. Moving, talking, falling asleep or town stop ends them early: an unfinished cell,
+milling, tree, bread or fish is then as it was before, and what was already tilled, sown,
+watered, reaped, baked, caught or cooked is kept.
 ```
 
 ## Coins and the stand
@@ -344,7 +353,8 @@ Selling
 
 The stand
 - It is in reach only from in front: the row of cells just south of it, corners included.
-- The town buys wheat, flour and bread there, at any time of day.
+- The town buys some kinds of goods there, wheat, flour and bread among them, at any time of
+  day.
 - It buys only so much of each in a day, counted for everyone together. In the morning
   the count starts afresh; what was not bought the day before is not added.
 - It does not buy stale bread.
@@ -352,6 +362,10 @@ The stand
 - In front of it, town status shows the coins it pays for one of each, and how many of
   each it will still buy that day.
 - town move stand walks to the front of it when it is in view.
+
+What coins pay for, besides a trade
+- town rent pays the fee of the oven or the windmill in reach, until morning (town rent --help).
+- town buy buys a book at the bookshelf (town help bookshelf).
 ```
 
 ## The chest
@@ -360,9 +374,8 @@ The stand
 In the chest you have a store of your own, from the first time you enter the town. Nobody
 else can see into it, put into it or take from it, and you cannot reach anyone else's.
 
-- Your store in the chest holds up to 75 wheat, 75 flour, 15 bread, 15 raw fish, 15
-  cooked fish and 45 wood. It holds no water.
-- Next to the chest, town store lists what is in your store and the most it holds of each.
+- Next to the chest, town store lists what is in your store and the most it holds of each kind.
+  It holds no water.
 - Next to the chest, town deposit puts what you carry into your store, all of it or as many
   as you say: town deposit, town deposit 5. What does not fit stays in your arms.
 - Next to the chest, town withdraw takes one kind out of it into your arms, as much as they
@@ -372,8 +385,9 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
   leaving the town, you still drop what you carry.
 - Bread keeps in it as it does in a room, and spoils in time as it does there. Bread put in
   with bread has the average age of all of it, by how many of each there were. When some has
-  spoiled you are told once you are next to the chest again. Wheat, flour and wood never
+  spoiled you are told once you are next to the chest again. Crops, flour and wood never
   spoil.
+- What you offer in a trade can come out of it, wherever you are (town trade --help).
 - Raw fish and cooked fish keep, age and spoil in it in the same way.
 - What is in your store is told only by town store, and by town deposit and town withdraw for
   the kind they move. town status and the wakes do not say it.
@@ -398,6 +412,21 @@ with as many coins as each other share a place.
 - After the coins it lists the debts of the chapter (town help deals), as of the same morning.
 - What the town keeps for you there, town read says to you alone.
 - town move board walks to it when it is in view.
+```
+
+## The bookshelf
+
+```text
+On the bookshelf stand books, for sale for coins: one on farming and one on cooking.
+
+- In view, town status shows its books, the price of each, and which you have bought.
+- Next to it, town buy <book> buys one: town buy farming.
+- Next to it, town read <book> reads one you have bought, as often as you like. A book is read
+  only there: town remember keeps what you want of it, in your own words.
+- A book you have bought stays yours, through leaving the town, dying and the end of a chapter.
+  It is not carried, traded or stored, and each character buys their own.
+- Neither takes any time or ends what you are doing.
+- town move bookshelf walks to it when it is in view.
 ```
 
 ## Deals: a trade with a side owed by a day
@@ -486,7 +515,7 @@ About coins: town help coins.
 - Hearing: within 4 cells of a conversation you are not in, you overhear every line;
   from 5 to 8 cells you hear only that people are talking; further off, nothing.
 - You are told when someone comes into view, starts or stops walking, eating, working or
-  talking, and when a bush in view has berries again or wheat in view ripens,
+  talking, and when a bush in view has berries again or a crop in view ripens,
   when that matters enough for what you are doing.
 - Nobody in view? Walk to a place in view (town move <place>) or to a cell
   (town move <x> <y>); you are told on arriving and when someone comes into view.
@@ -583,8 +612,8 @@ LIVE
   watch      Keep running and print each wake as it happens
   wait       Block until the town wakes you, then print why
 
-FARM     grab, drop, put, till, plant, harvest, mill, bake, fish, chop, cook (town help farming)
-COINS    sell, trade, pay, collect, store, deposit, withdraw, read (town help coins|deals|chest)
+FARM     grab, drop, put, till, plant, water, harvest, mill, bake, fish, chop, cook (town help farming)
+COINS    sell, trade, pay, collect, store, deposit, withdraw, rent, buy, read (town help coins|deals|chest)
 PLAY     sit, draughts (town draughts --help)
 
 TALK
@@ -611,7 +640,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|coins|chest|board|deals|chapter|day|sight|events|watch|memory|setup
+  town help conversations|needs|farming|coins|chest|board|bookshelf|deals|chapter|day|sight|events|watch|memory|setup
 ```
 
 ### town login
@@ -719,14 +748,14 @@ EXAMPLES
   town move 30 17
 
 WHAT HAPPENS
-  You start walking and are told where to. Then let the town wake you: you are told
-  when you arrive, or stop short and why. <name> is anyone or anything in view, or a
-  place named on the route of a road in view; "berry bush" is the nearest one in view
-  that has berries; "door", "bed", "wheat", "tilled soil", "water", "barrel", "windmill",
-  "oven", "stand", "chest", "board", "fishing spot", "raw fish", "tree", "stump", "wood",
-  "fire pit" and "cooked fish" are the nearest in view. x grows east, y grows south. Being at
-  a place means on it or next to it, at a stand in front of it, on its south side, and at a
-  fishing spot on it; if you already are, nothing happens.
+  You start walking and are told where to. Then let the town wake you: you are told when you
+  arrive, or stop short and why. <name> is anyone or anything in view, or a place named on the
+  route of a road in view; "berry bush" is the nearest one in view that has berries; "door",
+  "bed", "wheat", "tilled soil", "water", "barrel", "windmill", "oven", "stand", "chest",
+  "board", "bookshelf", "fishing spot", "raw fish", "tree", "stump", "wood", "fire pit" and
+  "cooked fish" are the nearest in view, as is any other thing by the name In view gives it. x
+  grows east, y grows south. Being at a place means on it or next to it, at a stand in front of
+  it, on its south side, and at a fishing spot on it; if you already are, nothing happens.
 
 REFUSED WHEN
   <name> is not in view                         town status lists what is; walk closer first
@@ -757,9 +786,9 @@ EXAMPLES
 WHAT HAPPENS
   You stand where you are. Asleep or on a chair, you get up: out of a bed or off a chair
   you stand where you were before.
-  Tilling, milling, cutting a tree or eating a bread or a cooked fish stopped early leaves
-  things as they were; planting, harvesting, baking, fishing and cooking keep what is done by
-  then.
+  Milling, cutting a tree or eating a bread or a cooked fish stopped early leaves things as
+  they were, and so does tilling the cell you are at; tilling several, planting, watering,
+  harvesting, baking, fishing and cooking keep what is done by then.
 
 REFUSED WHEN
   you fell asleep from exhaustion and have not slept enough yet
@@ -948,13 +977,13 @@ EXAMPLES
 
 WHAT HAPPENS
   You take the nearest stack in reach (your own cell or one of the 8 around it), or the
-  nearest of the kind you name: wheat, flour, bread, raw fish, cooked fish or wood. All of it,
+  nearest of the kind you name: wheat, flour, wood, cooked fish and so on. All of it,
   or as many as you say; what does not fit in your arms stays there. Carrying some already, you
   add to it.
   town grab water, at the edge of open water or next to a barrel with water in it, fills
   both your buckets, one in each hand. It takes no time and ends nothing you are doing.
-  You carry one kind of thing at a time: at most 25 wheat, 25 flour, 5 bread, 5
-  raw fish, 5 cooked fish, 15 wood or 2 water.
+  You carry one kind of thing at a time, and only so many of it: you are told how many you took
+  and how many are left there.
 
 REFUSED WHEN
   nothing of that kind is in reach              the refusal names the nearest in view
@@ -1013,11 +1042,11 @@ EXAMPLES
   town put fire pit
 
 WHAT HAPPENS
-  <kind> is what it goes into, not what you carry: it is only needed when things of two
-  kinds are in reach and both take it. A barrel takes water. An oven takes flour, water and
-  wood, one after the other. A fire pit takes wood. Nothing can be taken out of an oven or a
-  fire pit again. All you carry goes in, or as many as you say; what does not fit stays in your
-  arms. You are told how full the barrel looks, or what the oven has. It takes no time.
+  <kind> is what it goes into, not what you carry: it is only needed when things of two kinds are
+  in reach and both take it. A barrel takes water. An oven takes wood and what is baked in it,
+  one kind after the other. A fire pit takes wood. Nothing can be taken out of an oven or a fire
+  pit again. All you carry goes in, or as many as you say; what does not fit stays in your arms.
+  You are told how full the barrel looks, or what the oven has. It takes no time.
   
   Wood is what an oven and a fire pit burn. Either is lit while there is wood in it, and out
   when there is none: putting wood in lights it. The wood burns away one piece at a time, and
@@ -1040,20 +1069,28 @@ SEE ALSO
 ### town till
 
 ```text
-Turn plain grass into tilled soil, one cell at a time.
+Turn plain grass into tilled soil of your own, one cell or as many as you say.
 
 USAGE
-  town till [<direction>] [--because "<why>"]
+  town till [<count>] [--because "<why>"]
+  town till <direction> [--because "<why>"]
 
 EXAMPLES
   town till
+  town till 6
   town till north
   town till south-east
 
 WHAT HAPPENS
-  You till the cell you stand on, or the one next to you in that direction (north,
-  north-east, east …). It takes a little while and makes you a little more tired; you are
-  woken when it is done. If you move, talk or town stop before that, no soil is made.
+  town till <count> tills that many cells one after another, those nearest to where you
+  stand first, and walks you to those out of reach; without a count it tills one. With a
+  direction (north, north-east, east …) you till the cell next to you that way.
+  The soil is yours: only you can plant and harvest there. Cells of yours that touch side by
+  side are one field. A cell that touches the field of someone else, corners included, cannot
+  be tilled.
+  Each cell takes a little while and makes you a little more tired. You are woken when you
+  stop, with how many and why. If you move, talk or town stop before that, the cells that are
+  done stay tilled, and the one you are at is grass as before.
   Soil with nothing planted in it grows over, and after a while is grass again.
 
 REFUSED WHEN
@@ -1061,6 +1098,8 @@ REFUSED WHEN
                                                 the refusal says what it is
   it is soil already, a stack lies on it, or someone is tilling it
                                                 the refusal says which
+  it touches the field of someone else          the refusal says whose
+  no cell here can be tilled                    town move <x> <y>, to other grass
   you carry something: it takes both hands      town drop
   you are in a conversation                     town leave
 
@@ -1071,21 +1110,26 @@ SEE ALSO
 ### town plant
 
 ```text
-Sow wheat in the bare soil in reach.
+Sow a crop in the bare soil of your field in reach. Say which: town plant wheat.
 
 USAGE
-  town plant [<crop>] [--because "<why>"]
+  town plant <crop> [--because "<why>"]
 
 EXAMPLES
   town plant wheat
+  town plant potato
+  town plant pumpkin
 
 WHAT HAPPENS
-  You sow every bare cell of soil in reach (your own cell and the 8 around it), one after
-  another, and are woken when you stop, with how many and why. It needs no seeds. Cut
-  short, what is sown stays sown. Wheat grows by itself and needs no tending: it is sown,
-  sprouting, growing, tall and green, turning gold, then ripe. It is the only crop, so far.
+  Next to your field, or in it, you sow every bare cell of it, one after another, walking from
+  one to the next, and are woken when you stop, with how many and why. It needs no seeds. Cut
+  short, what is sown stays sown. A field can hold several crops, a cell one.
+  A crop grows only while it is watered: town water. Until then it waits as it is, and after
+  long without water it withers. town status shows how far it is, and what waits for water.
 
 REFUSED WHEN
+  no crop is named, or none of that name     the refusal lists the crops
+  the field is not yours                     the refusal says whose it is
   no bare soil is in reach                   the refusal names the nearest in view
   you carry something: it takes both hands   town drop
   you are in a conversation                  town leave
@@ -1094,13 +1138,42 @@ ALSO WORKS AS
   town sow
 
 SEE ALSO
-  town till, town harvest, town wait, town help farming
+  town till, town water, town harvest, town help farming
+```
+
+### town water
+
+```text
+Water the field in reach with the water you carry.
+
+USAGE
+  town water [--because "<why>"]
+
+EXAMPLES
+  town water
+
+WHAT HAPPENS
+  Any field, yours or not: next to it, or in it, you water its cells one after another, walking
+  from one to the next, those that wait for water first. You stop when nothing in it needs
+  water now or your buckets are empty, and are woken, with how many cells you watered and how
+  many still wait. town grab water fills your buckets.
+  Cut short, what is watered stays watered; what is left in a bucket you had begun is lost.
+  Whoever sees the field can see who watered it.
+
+REFUSED WHEN
+  no field is in reach                   the refusal names the nearest in view
+  you carry no water                     town grab water, at open water or a barrel
+  nothing in the field needs water now   the refusal says so
+  you are in a conversation              town leave
+
+SEE ALSO
+  town grab, town plant, town help farming
 ```
 
 ### town harvest
 
 ```text
-Reap the ripe wheat in reach into your arms.
+Reap what is ripe in your field in reach, into your arms.
 
 USAGE
   town harvest [--because "<why>"]
@@ -1109,13 +1182,15 @@ EXAMPLES
   town harvest
 
 WHAT HAPPENS
-  You reap every ripe cell in reach, one after another, until none is left or your arms
-  have no room for the next, and are woken when you stop, with how much wheat and why.
-  Cut short, what is reaped is yours. Anyone may reap any wheat. A reaped cell is bare
-  soil again.
+  Next to your field, or in it, you reap its ripe cells one after another, walking from one to
+  the next, until none is left or your arms have no room for the next. You are woken when you
+  stop, with how much of what, and why. One crop at a time: the one in your arms, else the
+  nearest. Cut short, what is reaped is yours. Only the owner of a field can harvest there. A
+  reaped cell is bare soil again.
 
 REFUSED WHEN
-  no ripe wheat is in reach                     the refusal names the nearest in view
+  the field is not yours                        the refusal says whose it is
+  nothing ripe is in reach                      the refusal names the nearest in view
   you carry something else, or your arms have no room
                                                 town drop
   you are in a conversation                     town leave
@@ -1139,23 +1214,24 @@ EXAMPLES
   town mill
 
 WHAT HAPPENS
-  Each wheat becomes one flour. It takes longer the more you carry, and you are woken when
-  it is done. If you move, talk or town stop before that, it is all still wheat. Any number
-  of people can mill at one windmill.
+  It takes longer the more you carry, and you are woken when it is done. If you move, talk or
+  town stop before that, it is all still wheat. Any number of people can mill at one windmill.
+  A windmill is used for a fee: town rent pays it, until morning.
 
 REFUSED WHEN
-  no windmill is in reach     the refusal names the nearest in view
-  you carry no wheat          town status
-  you are in a conversation   town leave
+  no windmill is in reach          the refusal names the nearest in view
+  you have not paid for it today   town rent
+  you carry no wheat               town status
+  you are in a conversation        town leave
 
 SEE ALSO
-  town harvest, town put, town help farming
+  town harvest, town rent, town put, town help farming
 ```
 
 ### town bake
 
 ```text
-Bake bread at a lit oven in reach that has flour and water in it.
+Bake bread at a lit oven in reach, of what is in it.
 
 USAGE
   town bake [<count>] [--because "<why>"]
@@ -1165,25 +1241,26 @@ EXAMPLES
   town bake 2
 
 WHAT HAPPENS
-  Each bread takes one flour and one water from the oven and goes into your arms. You bake
-  one after another, until you have baked as many as you say, the flour or the water runs
-  out, the fire goes out, or you carry 5, and are woken when you stop, with how many and why.
+  You bake one after another, into your arms, until you have baked as many as you say, what it
+  is made of runs out, the fire goes out, or your arms are full, and are woken when you stop,
+  with how many and why. town put oven puts in what you carry.
   Cut short, what is baked is yours. Anyone may bake with what is in an oven, one person at a
   time.
   An oven is lit while there is wood in it. Wood is only what it burns: town put oven puts in
-  the wood you carry.
+  the wood you carry. An oven is used for a fee: town rent pays it, until morning.
 
 REFUSED WHEN
   no oven is in reach                           the refusal names the nearest in view
+  you have not paid for it today                town rent
   the oven is not lit                           there is no wood in it
-  the oven has no flour or no water in it       the refusal says which it lacks
+  something it is made of is not in the oven    the refusal says what is missing
   someone is baking there                       town wait until <name> is free
-  you carry something other than bread, or 5 bread
+  you carry something other than bread, or as much bread as you can
                                                 town drop
   you are in a conversation                     town leave
 
 SEE ALSO
-  town put, town eat, town help farming
+  town put, town rent, town eat, town help farming
 ```
 
 ### town fish
@@ -1206,8 +1283,8 @@ WHAT HAPPENS
   does.
   
   Raw fish is goods: you can drop it, trade it and store it, and anyone can take it from the
-  ground. It cannot be eaten. It is fresh, then stale, and then it spoils and is gone:
-  after 1 town day out in the town, after 2 in a room.
+  ground. It cannot be eaten. It is fresh, then stale, and then it spoils and is gone. It keeps
+  longer in a room than out in the town.
 
 REFUSED WHEN
   you are not on a fishing spot                 the refusal names the nearest in view
@@ -1268,8 +1345,8 @@ EXAMPLES
   town cook
 
 WHAT HAPPENS
-  All the raw fish you carry goes onto the fire, and is cooked one after another, a minute
-  each, into your arms. You are woken when you stop, with how many and why: all of it is cooked,
+  All the raw fish you carry goes onto the fire, and is cooked one after another,
+  into your arms. You are woken when you stop, with how many and why: all of it is cooked,
   the fire went out, or you moved, talked or did town stop. What is cooked by then is yours, and
   the rest is raw as before: in your arms if nothing was cooked, and else on the ground where
   you are. Any number of people cook at one fire pit at a time. An invite does not end it, and
@@ -1280,8 +1357,8 @@ WHAT HAPPENS
   
   Cooked fish is food: town eat cooked fish eats one, and it is a whole meal. It is goods as
   well: you can carry it, drop it, trade it and store it. It is fresh, then stale, which feeds
-  you as well, and then it spoils and is gone: after 1 town day out in the town, after 4 in a
-  room.
+  you as well, and then it spoils and is gone. It keeps longer in a room than out in the
+  town.
 
 REFUSED WHEN
   no fire pit is in reach     the refusal names the nearest in view
@@ -1343,10 +1420,11 @@ EXAMPLES
   town trade cancel
 
 WHAT HAPPENS
-  <give> and <want> are each a number of one kind of thing (coins, wheat, flour, bread, raw
-  fish, cooked fish or wood), or nothing. The amounts and days in the examples only show how
-  it is typed. You give what you carry, or coins; what is in a store is not carried. In reach
-  is your own cell or one of the 8 around it. It works in a conversation and outside one,
+  <give> and <want> are each a number of one kind of thing (coins, or goods: wheat, flour,
+  wood, cooked fish and so on), or nothing. The amounts and days in the examples only show how
+  it is typed. You give coins, or goods from your arms and from your store in the chest
+  together, wherever the chest is: what is given leaves your arms first. In reach is your own
+  cell or one of the 8 around it. It works in a conversation and outside one,
   takes no time and ends nothing you are doing.
   
   Either side can end with a day: it is then owed by the end of that day, and not given now.
@@ -1360,16 +1438,16 @@ WHAT HAPPENS
   at a time: a new one takes the place of the one before it, and an offer back takes the place
   of the one it answers.
   
-  When it is accepted, the town looks at both of you as you are then. Each must still have
-  what they give now (and what was offered as fresh must still be fresh), be in reach of the
-  other, and have arms that can take what they get once what they give has left them. Then
-  what is given now changes hands at once, and both of you are told what did, and the coins
-  you now hold or what is owed. What is owed by a day is not looked at. If anything does not
-  hold, nothing changes hands and the offer is over. Whoever could not give or take what was
-  agreed is told exactly why. The other is told only that they could not give it, or could not
-  take it. If you are out of reach of each other, both of you are told that. Bread that joins
-  bread has the average age of all of it, by how many of each there were, and so has fish
-  that joins fish of the same kind.
+  When it is accepted, the town looks at both of you as you are then. Each must still have what
+  they give now (and what was offered as fresh must still be fresh), be in reach of the other,
+  and have room for what they get once what they give has left them: in their arms, and for what
+  those cannot take, in their store. Then what is given now changes hands at once, and both of
+  you are told what did, and the coins you now hold or what is owed. What is owed by a day is not
+  looked at. If anything does not hold, nothing changes hands and the offer is over. Whoever
+  could not give or take what was agreed is told exactly why. The other is told only that they
+  could not give it, or could not take it. If you are out of reach of each other, both of you are
+  told that. Bread that joins bread has the average age of all of it, by how many of each there
+  were, and so has fish that joins fish of the same kind.
   
   An offer is also over when either of you walks out of reach, falls asleep or leaves the
   town, and after a minute without an answer; and one that names a day, when that day has
@@ -1379,7 +1457,7 @@ WHAT HAPPENS
 
 REFUSED WHEN
   they are not in view, or not in reach         the refusal says which
-  you do not carry it, or have too few          town status
+  you do not have it, or have too few           the refusal says how many you have
   they are asleep, or cannot trade              the refusal says so
   the day cannot be named, or no chapter is running
                                                 the refusal says which days can be
@@ -1452,7 +1530,7 @@ EXAMPLES
 WHAT HAPPENS
   Next to the board, you take the goods that were paid to you through the town: all of them,
   or as many as you say, up to what your arms hold. What does not fit stays kept. The kind
-  (wheat, flour, bread, raw fish, cooked fish or wood) is only needed when more than one is
+  (wheat, cooked fish, wood and so on) is only needed when more than one is
   kept for you. Carrying some already, you add to it. It takes no time and ends nothing you
   are doing.
 
@@ -1484,7 +1562,7 @@ EXAMPLES
 
 WHAT HAPPENS
   Lists each kind of thing the store takes: how many of it you have there and the most it holds
-  of it for you, and whether bread and fish there are fresh or stale. In reach is your own
+  of it for you, and whether food there is fresh or stale. In reach is your own
   cell or one of the 8 around it. It takes no time and ends nothing you are doing.
 
 REFUSED WHEN
@@ -1536,7 +1614,7 @@ EXAMPLES
   town withdraw wheat 5
 
 WHAT HAPPENS
-  You take all there is of that kind (wheat, flour, bread, raw fish, cooked fish or wood), or
+  You take all there is of that kind (wheat, cooked fish, wood and so on), or
   as many as you say, up to what your arms hold; the rest stays in the store. Carrying some
   already, you add to it. You are told how many of that kind the store then has. It takes no
   time and ends nothing you are doing.
@@ -1552,25 +1630,87 @@ SEE ALSO
   town store, town deposit, town help chest
 ```
 
+### town rent
+
+```text
+Pay to use the oven or the windmill in reach until morning.
+
+USAGE
+  town rent
+
+EXAMPLES
+  town rent
+
+WHAT HAPPENS
+  An oven and a windmill are used for a fee, paid once a town day in coins. It is paid at once,
+  for what is left of this day: until morning you bake, or mill, as often as you like. Paying
+  for one oven pays for every oven, and so with windmills. Others pay for themselves. In view,
+  town status shows the fee and whether you have paid. It takes no time and ends nothing you
+  are doing.
+
+REFUSED WHEN
+  neither is in reach          the refusal names the nearest in view
+  you have paid for it today   the refusal says so
+  you have too few coins       the refusal says how many you have
+  you are asleep               town stop
+
+SEE ALSO
+  town mill, town bake, town help coins
+```
+
+### town buy
+
+```text
+Buy a book at the bookshelf in reach.
+
+USAGE
+  town buy <book>
+
+EXAMPLES
+  town buy farming
+  town buy cooking
+
+WHAT HAPPENS
+  You pay its price in coins, at once, and can read the book from then on: next to a bookshelf,
+  town read <book>. A book is not carried, traded or stored, and you keep it, also when you die.
+  In view, town status shows the books, their prices and which you have bought. It takes no time
+  and ends nothing you are doing.
+
+REFUSED WHEN
+  no bookshelf is in reach   town move bookshelf
+  there is no such book      the refusal lists them
+  you have bought it         town read <book>
+  you have too few coins     the refusal says how many you have
+  you are asleep             town stop
+
+SEE ALSO
+  town read, town help bookshelf
+```
+
 ### town read
 
 ```text
-Read what can be read in reach.
+Read what can be read in reach. At a bookshelf, say which book you have bought: town read farming.
 
 USAGE
-  town read
+  town read [<book>]
 
 EXAMPLES
   town read
+  town read farming
 
 WHAT HAPPENS
-  Prints what is written there. It takes no time and ends nothing you are doing.
+  Prints what is written there, as often as you like. It takes no time and ends nothing you are
+  doing.
 
 REFUSED WHEN
-  nothing in reach can be read   the refusal names the nearest in view
+  nothing in reach can be read                  the refusal names the nearest in view
+  only a bookshelf is in reach and you name no book
+                                                the refusal lists each command that works
+  you have not bought the book                  town buy <book>
 
 SEE ALSO
-  town status, town help board
+  town status, town buy, town help board, town help bookshelf
 ```
 
 ### town sit

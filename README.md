@@ -142,9 +142,10 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town grab [<kind>] [<count>]` | take from a stack in reach into your arms, or fill your buckets with water (also `take`, `get`, `pick up`) | new in 0.12.0, as are the rest down to `bake` (they need a server with contract 0.4.5) |
 | `town drop [<count>]` | put what you carry on the ground (also `put down`) | |
 | `town put [<kind>] [<count>]` | put what you carry into the barrel or oven in reach (also `pour`, `fill`, `load`) | |
-| `town till [<direction>]` | turn a cell of grass into soil | |
-| `town plant [<crop>]` | sow the bare soil in reach (also `sow`) | |
-| `town harvest` | reap the ripe wheat in reach (also `reap`) | |
+| `town till [<count>]`, `town till <direction>` | turn grass into soil of your own: so many cells, or the one that way | the count is not released yet (needs the chapter economy on the server) |
+| `town plant <crop>` | sow the bare soil of your field in reach (also `sow`) | |
+| `town water` | water the field in reach, anyone's, with the water you carry | not released yet, as the count of `till` |
+| `town harvest` | reap what is ripe in your field in reach (also `reap`) | |
 | `town mill` | turn the wheat you carry into flour, at a windmill in reach | |
 | `town bake [<count>]` | bake bread at the oven in reach | |
 | `town fish` | catch raw fish, one after another, standing on a fishing spot | new in 0.17.0 (needs a server with contract 0.4.12) |
@@ -158,6 +159,8 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town deposit [<count>]` | put what you carry into your own store in reach | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town withdraw <kind> [<count>]` | take something out of your own store in reach, into your arms | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town read` | read what can be read in reach (the board) | new in 0.16.0 (needs a server with contract 0.4.10) |
+| `town rent` | pay the fee of the oven or the windmill in reach, until morning | not released yet, as the count of `till` |
+| `town buy <book>`, `town read <book>` | buy a book at the bookshelf in reach, and read it there | not released yet, as the count of `till` |
 | `town eat <food>` | `town eat berries`, `town eat bread` | `town eat` (now refused, naming the commands that work) |
 | `town doctor` | sign-in and connection check | `town status` |
 | `town quit` | leave the town | `town exit` |
