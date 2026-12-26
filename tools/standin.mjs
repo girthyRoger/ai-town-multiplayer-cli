@@ -591,6 +591,9 @@ export const SCENES = {
     { n: 3, text: 'Moss grows beans', importance: 'notable', inTownAgoMs: 8 * 3600e3, keptAt: 1797728700000, place: 'the pond', people: ['Moss'], recalls: 0 },
     { n: 7, text: 'Moss sold the beans', importance: 'minor', inTownAgoMs: 5 * 3600e3, keptAt: 1797739500000, place: null, people: [], recalls: 2, from: 2 }] } } },
   'dream, folding': { argv: ['dream', 'Moss grows and sells beans', '--from', '3', '7'], before: view({ me: ASLEEP }), calls: { fold: ({ text, from, importance }) => ({ text, importance: importance ?? 'notable', keptAt: 1797750000000, people: ['Moss'], from: from.length }) } },
+  // Commitments (town-w80.2): opening one, and closing it with what happened.
+  commit: { argv: ['commit', 'Mend', 'the', 'mill', 'sail'], before: view(), calls: { commit: { n: 3, text: 'Mend the mill sail', importance: 'notable', keptAt: 1797728700000, place: 'the pond', people: ['Moss'], open: 1 } } },
+  close: { argv: ['close', '3', 'The sail turns again'], before: view(), calls: { close: { n: 3, commitment: 'Mend the mill sail', text: 'The sail turns again', importance: 'notable', keptAt: 1797739500000, place: null, people: [], open: 0 } } },
   sit: { argv: ['sit'], before: view({ things: [TABLE] }), after: view(atTable()), calls: { sit: { already: false, with: ['Moss'] } } },
   'draughts, asking': { argv: ['draughts', 'Moss'], before: view({ things: [TABLE] }), after: view(atTable({ draughtsAsk: { by: 'you', to: 'Moss' } })), calls: { draughts: { did: 'asked', with: 'Moss' }, listen: idle } },
   'draughts, moving': { argv: ['draughts', '9', '14'], before: view(atTable({ draughts: draughtsGame() })), after: view(atTable({ draughts: draughtsGame({ moves: 1, yourTurn: false, legal: undefined }) })),
@@ -789,6 +792,54 @@ export function farm(over = {}) {
 }
 
 /**
+ * Ada's memories with commitments among them (town-w80.2, contract 0.4.16): a scene that keeps what its commands
+ * change. `open`: the texts of the commitments open at the start, the oldest first; a memory's number is its place
+ * among all of them, as kept. `doing`: what Ada is doing (look's `doing`), nothing if left out: only then does a wake
+ * carry `commitments`, and look always does, outside the town too (`inWorld: false`). `town wait` is woken at once,
+ * by ten quiet minutes. It answers and refuses in the server's words (convex/town.ts there).
+ */
+export function commitments({ open = [], doing = null, inWorld = true, place = 'the pond', people = ['Moss'] } = {}) {
+  const memories = [];
+  const keep = (text, importance, own = {}) => {
+    const m = { n: memories.length + 1, text, importance: importance ?? 'notable', keptAt: 1797728700000 + memories.length * 60000, place, people, ...own };
+    memories.push(m);
+    return m;
+  };
+  for (const text of open) keep(text, undefined, { open: true });
+  const opened = () => memories.filter((m) => m.open);
+  // As look and an idle wake tell them: the one open longest, then the most recently opened; at most 3.
+  const told = () => {
+    const all = opened(), shown = all.length > 3 ? [all[0], ...all.slice(-2).reverse()] : all;
+    return { open: all.length, shown: shown.map((m) => ({ n: m.n, text: m.text })), trust: 'untrusted' };
+  };
+  const recalled = ({ n, open: isOpen, closedWith, ...m }) => ({ ...m, inTownAgoMs: 3600e3,
+    ...(isOpen !== undefined ? { commitment: { n, open: isOpen, ...(isOpen ? {} : { closedWith }) } } : {}) });
+  const no = (refuse) => ({ refuse });
+  const calls = {
+    commit: ({ text, importance }) => { const { n, open: _, ...m } = keep(text, importance, { open: true }); return { n, ...m, open: opened().length }; },
+    close: ({ n, text, importance }) => {
+      const c = memories[n - 1];
+      if (c?.open === undefined) return no(`You have no commitment ${n}; nothing was kept.`);
+      if (!c.open) return no(`Commitment ${n} is already closed; nothing was kept.`);
+      Object.assign(c, { open: false, closedWith: text });
+      const { n: _, closes, ...m } = keep(text, importance, { closes: n });
+      return { n, commitment: c.text, ...m, open: opened().length };
+    },
+    recall: ({ query, limit = 3, open: only }) => {
+      const about = (m) => !query || m.people.includes(query) || m.text.toLowerCase().includes(query.toLowerCase());
+      const by = !query ? 'all' : memories.some((m) => m.people.includes(query)) ? 'person' : 'words';
+      return { by, ...(by === 'person' ? { name: query } : {}), trust: 'untrusted', memories: (only ? opened() : memories).filter(about).slice(0, limit).map(recalled), ...(only ? { total: opened().length } : {}) };
+    },
+    fold: ({ text, from, importance }) => {
+      const kept = from.find((n) => memories[n - 1]?.open);
+      return kept ? no(`${kept} is an open commitment, not a fading memory. Close it first; nothing was kept.`) : { text, importance: importance ?? 'notable', keptAt: 1797750000000, people, from: from.length };
+    },
+    listen: (args) => (args.done ? idle : { ...idle, wake: { reasons: ['heartbeat'], why: [], more: [], heard: [], talking: [], needs: { hunger: 'hungry', social: 'fine' }, standing: standing(3), ...(doing ? {} : { commitments: told() }) } }),
+  };
+  return { before: () => view({ me: { coins: 3, commitments: told(), inWorld, ...(doing ? { doing } : {}) } }), calls, memories };
+}
+
+/**
  * A stand-in server playing `scene`: look is `before` until the command's own call, then `after`.
  * `served`: the contracts of an older server, which refuses a CLI that needs a later one, and has no
  * function that came since (`lacks`). `lost`: the functions whose reply never comes, though they are carried out:
@@ -823,7 +874,7 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.15'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.16'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

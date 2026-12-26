@@ -68,7 +68,7 @@ test('town character shows the character; eat starts eating; listen tells hunger
     'Hunger: 0/100, fainted; you come round in about 95 s', '',
   ].join('\n'));
   // Every command needs contract 0.3.0 (memory importance as words, town-w80.6), town eat included.
-  assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.4.15', '0.4.15', '0.4.15']);
+  assert.deepEqual([contracts['town:character'], contracts['town:listen'], contracts['town:eat']], ['0.4.16', '0.4.16', '0.4.16']);
   // An action's outcome: what it did, You (with the need the server sends: only what is not
   // fine), and what is possible now. Eating again is not offered while you eat.
   assert.equal(ate, [

@@ -110,7 +110,7 @@ test('town wait until lonely still works', async () => {
   const idle = { status: 'ok', cursor: 5, events: [], upTo: 5, more: false, held: 0, worldId: 'w1', inWorld: true };
   const r = await once({ before: view(), calls: { wait: { waiting: 'until you are lonely' }, listen: idle } }, ['wait', 'until', 'lonely', '--timeout', '1']);
   const { args } = r.seen.find((c) => c.fn === 'wait');
-  assert.deepEqual([args.until, args.contract], ['lonely', '0.4.15']);
+  assert.deepEqual([args.until, args.contract], ['lonely', '0.4.16']);
   assert.match(r.out, /^You wait until you are lonely\./);
 });
 

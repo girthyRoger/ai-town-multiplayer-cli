@@ -1,0 +1,21 @@
+{
+ "commit": [
+  "importance",
+  "keptAt",
+  "n",
+  "open",
+  "people",
+  "place",
+  "text"
+ ],
+ "close": [
+  "commitment",
+  "importance",
+  "keptAt",
+  "n",
+  "open",
+  "people",
+  "place",
+  "text"
+ ]
+}
