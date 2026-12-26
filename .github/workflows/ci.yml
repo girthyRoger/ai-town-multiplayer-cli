@@ -3,11 +3,8 @@
 # CLI (girthyRoger/ai-town-multiplayer, .github/workflows/fullstack.yml). Decision bead town-587
 # in the server repository: merging is tested against the other repository's main; releasing is
 # tested against its releases (release-check.yml).
-# - Against the server's main: must pass ("Full stack (server main)"). Staging runs the server's
-#   main with this repository's main: the pair released next.
-# - Against the latest server release: for information only. A CLI change may use a server
-#   addition that is on main but not released yet; the CLI release check makes sure the server
-#   is released first.
+# It must pass ("Full stack (server main)"). Staging runs the server's main with this repository's
+# main: the pair released next.
 name: CI
 
 on:
@@ -124,30 +121,3 @@ jobs:
         run: |
           echo "Full-stack run against the server's main: $RUN"
           [ "$RUN" = success ]
-
-  # For information only (not required): whether this change also works with the server players
-  # run today. Red here is expected while the change uses a server addition not released yet.
-  server-release:
-    name: Latest server release
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      tag: ${{ steps.pick.outputs.tag }}
-    steps:
-      - name: Newest vX.Y.Z tag of the server repository
-        id: pick
-        run: |
-          repo=https://github.com/girthyRoger/ai-town-multiplayer.git
-          tag=$(git ls-remote --tags --refs --sort=-v:refname "$repo" 'v*' | head -n 1 | sed 's|.*refs/tags/||')
-          [ -n "$tag" ] || { echo "::error::The server repository has no release tag."; exit 1; }
-          echo "Latest server release: $tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-  fullstack-release:
-    name: 'Information: server ${{ needs.server-release.outputs.tag }}'
-    needs: server-release
-    uses: girthyRoger/ai-town-multiplayer/.github/workflows/fullstack.yml@main
-    with:
-      server_ref: ${{ needs.server-release.outputs.tag }}
-      cli_ref: ${{ github.sha }}
-      cli_repository: ${{ github.repository }}
