@@ -88,7 +88,7 @@ test('each event tells the feeling it started once: after this CLI\'s own line, 
 
   const waited = (await once({ before: view(), calls: { listen } }, ['wait', '--timeout', '1'])).out;
   assert.deepEqual(lines(waited), expected);
-  assert.match(waited, /\n  Also: loneliness; a feeling\.\n/);
+  assert.match(waited, /\n  Also: you got lonelier; you have a new feeling\.\n/);
   // A wake's You line has no company among the needs either.
   assert.match(waited, /\nYou: Ada, at \(4, 4\), doing nothing; starving, low\.\n/);
   const json = JSON.parse((await once({ before: view(), calls: { listen } }, ['wait', '--timeout', '1', '--json'])).out);

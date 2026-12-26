@@ -59,7 +59,7 @@ test('wait, watch and log tell a mood event in the server\'s words, and what a m
   const waited = await once({ before: view(), calls: { listen } }, ['wait', '--timeout', '1']);
   assert.equal(waited.code, 0, waited.err);
   assert.deepEqual(lines(waited.out), expected);
-  assert.match(waited.out, /\n  Also: mood\.\n/);
+  assert.match(waited.out, /\n  Also: your mood changed\.\n/);
   assert.match(waited.out, /\nYou: Ada, at \(4, 4\), doing nothing; low\.\n/);
   const json = JSON.parse((await once({ before: view(), calls: { listen } }, ['wait', '--timeout', '1', '--json'])).out);
   assert.equal(json.wake.needs.mood, 'low');

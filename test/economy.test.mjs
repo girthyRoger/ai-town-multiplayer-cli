@@ -87,6 +87,8 @@ test('a refusal names the command that gets on from there', async () => {
   assert.deepEqual((await refused(['read', 'farming'], 'You haven\'t bought the book "Farming": town buy farming, 10 coins.')).slice(1), ['town buy farming']);
   assert.deepEqual(await refused(['water'], "There's no field within reach. Nearest: a field 5 cells south, by the mill."),
     ["There's no field in reach. Nearest: a field 5 cells south, by the mill.", 'town move field    walks to it']);
+  assert.deepEqual(await refused(['water'], "There's no field within reach. Your field is 5 cells south, by the mill."),
+    ["There's no field in reach. Your field is 5 cells south, by the mill.", 'town move field    walks to it']);
   // The cells of your own fields have names to walk to.
   assert.deepEqual((await refused(['harvest'], "There's no ripe crop within reach. Nearest: a ripe crop 5 cells east.")).slice(1), ['town move ripe crop    walks to it']);
   assert.deepEqual((await refused(['plant', 'wheat'], "There's no bare soil within reach. Nearest: bare soil 2 cells east, by the copse.")).slice(1), ['town move bare soil    walks to it']);

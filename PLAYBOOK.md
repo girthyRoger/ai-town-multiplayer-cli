@@ -283,7 +283,7 @@ Fields and crops
   water it waits as it is, and after long without it withers: the cell is bare again. Ripe, it
   needs no water, and stays ripe until it is reaped. Walking on it does no harm.
 - town status shows a field on one line: whose it is, how its cells are, who watered them, and
-  how many wait for water.
+  how many wait for water. Watered cells running low still grow, and can be watered now too.
 - Potatoes and pumpkins cannot be eaten raw, and never spoil.
 - Soil of one character that touches side by side is one field.
 

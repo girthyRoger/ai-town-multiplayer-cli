@@ -141,7 +141,7 @@ function needState() {
 // that are someone's, tilling several cells, the crops after wheat and town water; the fees of the windmill and the oven, and town
 // rent; the bookshelf, town buy, and the book of town read; how mood changes the speed of work; and the foods (town-eno.9): town pick,
 // the food that town bake and town cook make, and `told`, a count of goods in the server's words.
-const CLI = { version: '0.19.0', build: 'dev', contract: '0.4.17' };
+const CLI = { version: '0.19.1', build: 'dev', contract: '0.4.17' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -684,7 +684,7 @@ function endingSummary(e) {
   const w = e.with.name;
   const what = e.reached === 'invited' ? (e.role === 'inviter' ? `your invite to ${w}` : `${w}'s invite`) : `a conversation with ${everyoneIn(e)}`;
   const who = e.by === 'you' ? 'you' : e.byName ?? w;
-  const why = { declined: `declined by ${who}`, withdrawn: 'taken back', timedOut: 'timed out', left: `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, asleep: `${who} fell asleep`, died: `${who} died`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
+  const why = { declined: `declined by ${who}`, withdrawn: 'taken back', timedOut: 'timed out', left: e.reached === 'invited' ? `${who} went through a door` : `${who} left`, removed: `${who} left the town`, fainted: `${who} fainted`, asleep: `${who} fell asleep`, died: `${who} died`, inConversation: `closed: ${e.by === 'you' ? 'you were' : `${w} was`} in a conversation` }[e.reason];
   return `${what}, ${e.numMessages} message${e.numMessages === 1 ? '' : 's'}${why ? `, ${why}` : ''}`;
 }
 // Everyone else who was in an ended conversation (town-hld.8), from a server that says; else the
@@ -1037,7 +1037,9 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     // And the walk to the nearest one, of a kind that is not in reach.
     // Nothing is done at a stump.
     const far = farm.find((t) => t.kind !== 'stump' && !farm.some((x) => x.kind === t.kind && inReach(x)));
-    if (far && !me.moving) add(`town move ${far.kind}`, `walk there, ${where(far)}`);
+    // To a field of your own before a nearer one of someone else's, as the server walks you.
+    const goal = (far?.kind === 'tilled soil' && farm.find((t) => t.kind === far.kind && t.mine)) || far;
+    if (goal && !me.moving) add(`town move ${goal.kind}`, `walk there, ${where(goal)}`);
     // Not the bush you are already walking to.
     const bush = (v.things || []).find((t) => t.kind === 'berry bush' && t.actions?.some((a) => a.startsWith('eat ')) && !t.eatenBy && !(me.moving && state.lastMoveTarget?.thingId === t.id));
     if (bush && nextTo(bush)) for (const [command, does] of commandsAt(bush)) add(command, does);
@@ -1190,6 +1192,8 @@ function endingText(e) {
     // After their leave was reported: what was left of it closed (time up, or an invite to you).
     case 'left':
       if (e.afterLeave) return `The conversation with ${w} is over.`;
+      // Before an answer: one of the two went through a door (server 0.18.1).
+      if (e.reached === 'invited') return `${w} went through a door, so ${e.role === 'inviter' ? `your invite to ${w}` : `${w}'s invite to you`} was closed.`;
       return e.reached === 'talking' ? `${w} left the conversation.` : `${w} changed their mind and left.`;
     case 'removed': return `${w} left the town.`;
     // A pending invite closed because one of the two went into a conversation.
@@ -1384,19 +1388,34 @@ const REASON_TEXT = {
   salient: 'something worth your attention',
   backlog: 'a lot has happened',
 };
+// What a wake counts by kind, past the events it names: after the names of those it is about.
 const MORE_TEXT = {
   inView: 'came into view', outOfView: 'went out of view', activityChanged: 'changed what they were doing',
   thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
-  hunger: 'hunger', health: 'health', died: 'you died', deathSeen: 'died', social: 'loneliness', energy: 'tiredness', mood: 'mood', feeling: 'a feeling', timeOfDay: 'the time of day changed', door: 'went through a door',
+  memberLeft: 'left the conversation', accepted: 'accepted your invite', talking: 'began to talk with you', quiet: "hasn't said anything yet", joining: 'is joining your conversation', joined: 'joined your conversation',
+  joinEnded: 'was joining a conversation, and that is over', ended: 'had an invite or a conversation with you that is over', seen: 'came into view', notThere: 'is not in view where you went',
+  deathSeen: 'died', door: 'went through a door', draughtsNews: 'started or ended a game of draughts',
+  tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed',
+};
+// And news of your own, about nobody else: a sentence without a name.
+const OWN_MORE_TEXT = {
+  hunger: 'your hunger got worse', health: 'your health changed', died: 'you died', social: 'you got lonelier', energy: 'you got more tired', mood: 'your mood changed', feeling: 'you have a new feeling', timeOfDay: 'the time of day changed',
+  arrived: 'you arrived', stopped: 'you stopped walking', stoppedEating: 'you stopped eating', waitEnded: 'your wait ended', fellAsleep: 'you fell asleep', wokeUp: 'you woke up', fainted: 'you fainted', woke: 'you came round',
+  removed: 'you were taken out of the town', admitted: 'you joined a conversation',
   tilled: 'your tilling ended', planted: 'your planting ended', watered: 'your watering ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
-  ateBread: 'you stopped eating', draughts: 'your game of draughts went on', draughtsNews: 'started or ended a game of draughts', spoiled: 'what you carried spoiled',
+  ateBread: 'you stopped eating', draughts: 'your game of draughts went on', spoiled: 'what you carried spoiled',
   caught: 'you caught a raw fish', fished: 'your fishing ended', chopped: 'your tree cutting ended', treeGrew: 'a tree grew back where you were',
   cooked: 'your cooking ended', ateCookedFish: 'you stopped eating', ateFood: 'you stopped eating',
   chapter: 'news of the chapter', storeSpoiled: 'something in your store spoiled',
-  tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over',
-  debt: 'had a debt with you that changed', keptSpoiled: 'something kept for you spoiled',
+  keptSpoiled: 'something kept for you spoiled',
   notDone: 'a command of yours was not done after all',
 };
+// Servers before 0.18.1 count news of your own as "others" too, with no name: there is nobody to count then.
+function moreText({ kind, names, others }) {
+  const text = MORE_TEXT[kind];
+  if (!text) return OWN_MORE_TEXT[kind] ?? 'something else happened';
+  return `${names.length ? listOf([...names, ...(others ? [`${others} other${others === 1 ? '' : 's'}`] : [])]) : 'someone'} ${text}`;
+}
 // The wake's events are the delivered ones (by number), so notes added to those show too.
 function wakeOf(r) {
   const bySeq = new Map(r.events.map((e) => [e.seq, e]));
@@ -1410,13 +1429,7 @@ function wakeText(w, v) {
   else if (w.reasons.length === 1 && w.reasons[0] === 'start') result.push(`[${hhmmss(Date.now())}] How things stand:`);
   else result.push(`[${hhmmss(Date.now())}] Woken: ${listOf(w.reasons.filter((x) => x !== 'heartbeat').map((x) => REASON_TEXT[x] || x))}.`);
   for (const e of w.why) result.push('  ' + eventLine(e));
-  if (w.more?.length) {
-    const more = w.more.map((m) => {
-      const who = [...m.names, ...(m.others ? [`${m.others} other${m.others === 1 ? '' : 's'}`] : [])];
-      return `${who.length ? listOf(who) + ' ' : ''}${MORE_TEXT[m.kind] || m.kind}`;
-    });
-    result.push(`  Also: ${more.join('; ')}.`);
-  }
+  if (w.more?.length) result.push(`  Also: ${[...new Set(w.more.map(moreText))].join('; ')}.`);
   if (w.heard?.length || w.talking?.length) {
     result.push('Heard:');
     for (const h of w.heard || []) result.push('  ' + (h.moreLines ? `(and ${h.moreLines} more line${h.moreLines === 1 ? '' : 's'} from ${h.speaker})` : eventText(h)));
@@ -1980,10 +1993,10 @@ async function cmdStop() {
 // Everything here is the server's to decide; the CLI sends the words, and lays out the answer.
 
 // Where a refusal points, as the command that walks there ("Nearest: a stack of 12 wheat 3 cells
-// north" is town move wheat), then the commands it names. "Bare soil" and "a ripe crop" are your own, and are walked to by name too.
+// north" is town move wheat; "Your field is 6 cells east" is town move field), then the commands it names. "Bare soil" and "a ripe crop" are your own, and are walked to by name too.
 function pointed(e) {
   if (!(e instanceof Fail) || e instanceof SignedOut || e.hint) return e;
-  const named = /Nearest: (?:an? |the )?(?:stack of \d+ )?([a-z ]+?) (?:\d+ cells?|right here)/.exec(e.message)?.[1];
+  const named = /(?:Nearest: (?:an? |the )?(?:stack of \d+ )?|\. Your (?=field is))([a-z ]+?) (?:is )?(?:\d+ cells?|right here)/.exec(e.message)?.[1];
   const to = /windmill$/.test(named ?? '') ? 'windmill' : named;
   if (to) e.hint = [`town move ${to}    walks to it`, ...hintsIn(e.message)];
   else if (/in a conversation\. Leave it first/.test(e.message)) e.hint = ['town leave'];
@@ -2324,6 +2337,9 @@ async function cmdEat() {
 async function cmdSleep() {
   const r = await mutate('sleep', because());
   const view = await confirm((v) => !!v.me.asleep, 3000).then((c) => c.view, () => null);
+  // The reply is given before the town has laid you down, so where you do sleep is said by how things stand after.
+  const on = view?.me.sleepingOn;
+  if (on && on !== r.on) Object.assign(r, { on, where: on === 'bed' ? 'in a bed' : 'on the ground' });
   done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when you become starving, weak or dying; town stop gets you up sooner.`, droppedLine(r),
     r.fading ? `You have ${r.fading} fading memories to go over while you sleep: town dream` : ''].filter(Boolean), { json: r });
 }
