@@ -77,6 +77,10 @@ test('town sleep says where; town stop gets a sleeper up; a sleeper is offered o
     '  town character   how you are',
     '',
   ].join('\n'));
+  // Answered as if on the ground, a step from the bed: what is said is where you do sleep.
+  const late = await once({ before: room(), after: asleep('bed', 'asleep in a bed'), calls: { sleep: { on: 'ground', where: 'on the ground', already: false } } }, ['sleep']);
+  assert.match(late.out, /^You go to sleep in a bed\. [^]*, asleep in a bed; tired\.\n/);
+
   const ground = await once({ before: view(), after: view({ me: { asleep: true, sleepingOn: 'ground', canGetUp: false, doing: { kind: 'asleep', text: 'asleep on the ground' } } }), calls: { sleep: { on: 'ground', where: 'on the ground', already: false } } }, ['sleep', '--because', 'worn out']);
   assert.match(ground.out, /^You go to sleep on the ground\./);
   assert.deepEqual(ground.seen.find((c) => c.fn === 'sleep').args.because, 'worn out');

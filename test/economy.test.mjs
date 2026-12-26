@@ -54,14 +54,14 @@ test('work on a field: till with a count, plant, water and harvest, and how mood
 
 test('what a field, a windmill, an oven and the bookshelf show, and the commands that work on them', async () => {
   const field = thing('tilled soil', { distance: 1, direction: 'north', owner: 'Rowan', mine: false, tiles: 12, states: { growing: 12 }, waiting: 4, actions: ['water'], plots: [],
-    text: "Rowan's field, 12 cells: 8 growing, watered by Clover; 4 waiting for water." });
+    text: "Rowan's field, 12 cells: 8 growing, watered by Clover; 4 waiting for water. 3 of the watered cells are running low." });
   const books = [{ book: 'farming', title: 'Farming', price: 10, bought: true }, { book: 'cooking', title: 'Cooking', price: 10, bought: false }];
   const things = [field,
     thing('oven', { state: 'free', fire: 'out', holds: [], rent: { price: 4, paid: false, text: '4 coins a day, not paid for today' }, actions: ['rent'] }),
     thing('windmill', { rent: { price: 2, paid: true, text: '2 coins a day, paid for today' }, actions: ['mill'] }),
     thing('bookshelf', { books, text: 'Farming, bought; Cooking, 10 coins', actions: ['read farming', 'buy cooking'] })];
   const r = await once({ before: view({ things }) }, ['status']);
-  assert.deepEqual(row(r, 'tilled soil'), ['1 cell north, by the mill', "Rowan's field, 12 cells: 8 growing, watered by Clover; 4 waiting for water (town water)"]);
+  assert.deepEqual(row(r, 'tilled soil'), ['1 cell north, by the mill', "Rowan's field, 12 cells: 8 growing, watered by Clover; 4 waiting for water. 3 of the watered cells are running low (town water)"]);
   assert.deepEqual(row(r, 'oven'), ['1 cell south, by the mill', 'free; not lit; 4 coins a day, not paid for today (town rent)']);
   assert.deepEqual(row(r, 'windmill'), ['1 cell south, the mill', '2 coins a day, paid for today (town mill)']);
   assert.deepEqual(row(r, 'bookshelf'), ['1 cell south, by the mill', 'Farming, bought; Cooking, 10 coins (town read farming, town buy cooking)']);
@@ -87,6 +87,8 @@ test('a refusal names the command that gets on from there', async () => {
   assert.deepEqual((await refused(['read', 'farming'], 'You haven\'t bought the book "Farming": town buy farming, 10 coins.')).slice(1), ['town buy farming']);
   assert.deepEqual(await refused(['water'], "There's no field within reach. Nearest: a field 5 cells south, by the mill."),
     ["There's no field in reach. Nearest: a field 5 cells south, by the mill.", 'town move field    walks to it']);
+  assert.deepEqual(await refused(['water'], "There's no field within reach. Your field is 5 cells south, by the mill."),
+    ["There's no field in reach. Your field is 5 cells south, by the mill.", 'town move field    walks to it']);
   // The cells of your own fields have names to walk to.
   assert.deepEqual((await refused(['harvest'], "There's no ripe crop within reach. Nearest: a ripe crop 5 cells east.")).slice(1), ['town move ripe crop    walks to it']);
   assert.deepEqual((await refused(['plant', 'wheat'], "There's no bare soil within reach. Nearest: bare soil 2 cells east, by the copse.")).slice(1), ['town move bare soil    walks to it']);

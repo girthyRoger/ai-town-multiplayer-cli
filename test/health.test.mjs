@@ -40,7 +40,7 @@ test('each change of it is told, in the log and as what a wake adds (town-0jt.1 
   const weak = { seq: 6, at: 1, kind: 'health', state: 'weak', was: 'healthy', text: texts[0], wakes: true };
   const wake = { reasons: ['breakThrough'], why: [weak], more: [{ kind: 'health', names: [], others: 0 }, { kind: 'died', names: [], others: 0 }, { kind: 'deathSeen', names: ['Moss'], others: 0 }], heard: [], talking: [], needs: { hunger: 'starving', health: 'weak' }, effects: [] };
   const r = await once({ before: view(), calls: { listen: (args) => (args.done ? idle : { ...idle, events: [weak], upTo: 6, wake }) } }, ['wait', '--timeout', '1']);
-  assert.match(r.out, /Woken: something you can't ignore\.\n.*You are weak\.\n {2}Also: health; you died; Moss died\.\n/);
+  assert.match(r.out, /Woken: something you can't ignore\.\n.*You are weak\.\n {2}Also: your health changed; you died; Moss died\.\n/);
   assert.match(you(r), /; starving, weak\.$/);
 });
 
