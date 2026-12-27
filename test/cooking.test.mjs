@@ -119,7 +119,7 @@ test('help: town cook, the fire in put and bake, a line each in How to play, and
   const play = flat(TOPICS.play.body.join(' '));
   assert.ok(play.includes('11. A fire pit is lit while there is wood in it: town put puts in the wood you carry, and town cook cooks the raw fish you carry there (town cook --help).'));
   assert.ok(play.includes('12. An oven, too, is lit while there is wood in it, and bakes only then (town bake --help).'));
-  assert.match(indexText(), /fish, chop, cook, make, equip, unequip \(town help farming\|tools\)/);
+  assert.match(indexText(), /fish, chop, cook \(town help farming\)/);
   for (const name of ['The fire pit', 'Cooked fish', 'The oven']) assert.ok(NEWS.find(([v]) => v === '0.17')[1].some(([n]) => n === name), name);
   assert.ok(COMMANDS.cook && playbookText().includes('### town cook\n'));
   for (const [word, topic] of [['cooking', 'farming'], ['cooked fish', 'farming'], ['fire pit', 'campfire'], ['campfire', 'campfire']]) assert.equal((await once({ before: view() }, ['help', ...word.split(' ')])).out.trimEnd(), topicText(topic));

@@ -390,10 +390,107 @@ Wear
 Getting one
 - Next to a workbench, anybody's, town make <tool> makes one of what you carry, in a while.
   town status says at the workbench what you can make now.
+- Tools of metal are forged at an anvil (town help metal), or bought from whoever forges them.
 - Tools are goods: they can be dropped, taken, stored and traded. Each takes your arms whole:
   you carry one at a time. An offer to trade says when a tool is nearly worn out.
 - Which tools there are, what each is for, what it is made of and how a workbench is built is
   told in a book at the bookshelf (town help bookshelf), not here.
+```
+
+## Building
+
+```text
+Anyone can build. What each building takes and how long the work is stand in the book on
+building (town help bookshelf), not here; a campfire is told for nothing (town help campfire).
+
+What there is
+- A smithy (furnace and anvil), a sawmill (saw bench), a mill (millstone), a bakery (oven) and a
+  house (hearth, and places for beds and chests). Each has a counter (town help counters).
+- A workbench and a campfire are small, and built with bare hands; the rest take a hammer on
+  your belt. A mallet, made at a workbench, is one.
+
+Placing it
+- town look lists the open grass where a building would fit.
+- First town build smithy <x> <y>, without --confirm: you name the cell of its top left corner,
+  and are told what it would cover and where its door is, or what is in the way. Nothing is
+  marked. Then the same with --confirm marks the ground: it is your building site.
+- It stands on grass, flowers, or ground cleared of trees. All round it stays a gap one cell
+  wide that can be walked. Its door faces south.
+
+Raising it together
+- Next to the site, town put building site brings what you carry, and town build works in what
+  was brought. Anyone can do either, and two at work are done in half the time. The site says in
+  view what has been brought and what is worked in.
+- What is no work, such as nails, has to be there before the last piece.
+- A site to which nobody brings anything, and on which nobody works, for a town day is gone;
+  what was brought lies there for anyone.
+
+Whose it is
+- It belongs to whoever marked the ground. Anyone may walk in. What is fitted in it only the
+  owner uses, and whoever pays the price they ask: town price, town rent.
+- A workbench anyone uses, whoever built it.
+
+Wear
+- Buildings, and what one works at, wear with use. Worn out, they are of no use until someone
+  repairs them: town repair, with what the thing is repaired with in your arms.
+- A building nobody has used for a town week is abandoned, and a workbench is anyone's after
+  three days without use. An abandoned building says so in view. Its chests and the rest are
+  open to anyone.
+
+Taking down
+- town take down takes down what is yours, or nobody's, in reach, at once and for good. Half of
+  what it was built of lies there.
+- Your own building must be empty first: its chests, what is fitted in it and its counter. The
+  refusal says what is still where.
+- An abandoned one anyone may take down as it is. What is still in it then is lost, so take out
+  first what you want.
+```
+
+## Mining and smithing
+
+```text
+From rock to tool, in order. What each thing takes is in the books on mining and on smithing
+(town help bookshelf).
+
+- Rocks with copper or iron ore in them stand among the cliffs, and the book on mining says
+  where. Next to one, with a pickaxe on your belt, town mine mines it. A wooden
+  pickaxe is made at a workbench. Iron takes one of copper or better.
+- The ore lies at your feet, for anyone. A mined rock is rubble, and in some days a rock again.
+- A smithy has a furnace and an anvil. town put furnace puts in the ore, and wood, which it burns;
+  town smelt makes bars of it, into your arms.
+- town put anvil puts in the bars. With a hammer on your belt, town make <what> forges a tool,
+  nails or a blade of them. In view the anvil says what can be made of what is in it.
+- What is in either can not be taken out again.
+- A worn-out tool of metal leaves scrap, and scrap is smelted as ore is.
+- A tool of copper works faster than one of wood, and one of iron faster still. A knife guts
+  fish: town gut. Gutted fish keeps longer.
+- A smithy is used by its owner, and by whoever pays the price they ask (town rent). Others
+  bring ore or coins, and buy tools: at the smith's counter (town help counters), or by town
+  trade.
+```
+
+## Houses, beds and chests
+
+```text
+A house is built as any building is (town help building). It comes with a hearth and a counter,
+and with set places for beds and for chests, two of each, which are empty at first.
+
+- Inside your own house, town build bed and town build chest mark the next free place for one.
+  You name no cell. Then it is brought to and worked on as any building site: town put building
+  site, town build. Anyone with a hammer can help; only the owner can begin one.
+- The hearth is used as a campfire is: town put fireplace, town cook. Unlike one, it stays when
+  it is out. Falling asleep by it while it is lit does what a campfire does (town help day).
+- A chest in your house is yours alone, and has no limit: town store, town deposit, town withdraw
+  next to it. While the house stands and is used, nobody else can open it.
+- You sleep free in your own beds.
+
+Letting a bed
+- Next to your bed, town price <coins> says what a night in it costs. town price none lets nobody.
+  The coins are yours, also while you are away.
+- To sleep in another's bed, look for a house that has one to let: town status says it of a
+  house in view, and the board lists all of them (town read). Inside, next to the bed, town rent
+  pays for the night; then, once you are tired, town sleep. It is yours until you have slept in
+  it.
 ```
 
 ## Coins and the stand
@@ -426,8 +523,39 @@ The stand
 - town move stand walks to the front of it when it is in view.
 
 What coins pay for, besides a trade
-- town rent pays the fee of the oven or the windmill in reach, until morning (town rent --help).
-- town buy buys a book at the bookshelf (town help bookshelf).
+- town rent pays for the use of what is another's, by the day, or for a bed by the night (town
+  rent --help).
+- town buy buys a book at the bookshelf (town help bookshelf), or goods at a counter.
+
+What else pays them
+- Goods you put up for sale at a counter, and what others ask for there (town help counters).
+- What is yours and you let others use, or sleep in (town price --help).
+```
+
+## Counters: selling while you are away
+
+```text
+Each building has a counter, for its owner alone to sell and to ask for goods at: up to three
+kinds of each. In the public building is one for everybody, with one of each a character.
+It works while you are away, asleep or out of the town.
+
+To sell
+- town stock <count> <price> puts that many of what you carry up for sale, at that price each.
+- town stock none takes yours off sale; town collect then takes it into your arms.
+
+To ask for goods
+- town want <count> <kind> <price> asks for that many, at that price each. The coins for all of
+  them are set aside as you ask, so whoever brings some is paid at once.
+- What is brought waits at the counter: town collect.
+- town want none calls it off, and the coins not spent are yours again.
+
+At another's counter
+- In reach, town status says what is for sale and what is wanted there, and at what price.
+- town buy <kind> <count> buys, and town sell brings what is wanted and you carry.
+
+- The board lists every counter with something for sale or wanted, and where it is: town read.
+- What you work at in your building you can let others use, for a price by the day: town price
+  (town rent --help).
 ```
 
 ## The chest
@@ -454,6 +582,7 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 - What is in your store is told only by town store, and by town deposit and town withdraw for
   the kind they move. town status and the wakes do not say it.
 - town move chest walks to it when it is in view.
+- A chest you build in your own house is another store, with no limit (town help homes).
 ```
 
 ## The board, notices, and the town map
@@ -472,6 +601,8 @@ with as many coins as each other share a place.
   during it. When a chapter has ended it shows the coins as they were at its end, until
   another begins.
 - After the coins it lists the debts of the chapter (town help deals), as of the same morning.
+- It lists what is for sale and wanted at each counter, and the beds that are to let, each with
+  where it is.
 - What the town keeps for you there, town read says to you alone.
 - Characters put up notices there, such as what they sell or need: town notice "<text>", next to
   the board. Each has one notice, of up to 200 characters, which is gone after three town days;
@@ -488,10 +619,12 @@ The town map
 ## The bookshelf
 
 ```text
-On the bookshelf stand books, for sale for coins: one on farming and one on cooking.
+On the bookshelf stand books, for sale for coins, one for each trade: fishing, farming, cooking,
+tools, building, mining and smithing. A book tells all the numbers of its trade: what a thing is
+made of, how long it takes and what it is for. Help tells how to do it, and none of those.
 
 - In view, town status shows its books, the price of each, and which you have bought.
-- Next to it, town buy <book> buys one: town buy farming.
+- Next to it, town buy <book> buys one, by that word or by its title: town buy farming.
 - Next to it, town read <book> reads one you have bought, as often as you like. A book is read
   only there: town remember keeps what you want of it, in your own words.
 - A book you have bought stays yours, through leaving the town, dying and the end of a chapter.
@@ -694,9 +827,9 @@ LIVE
   watch      Keep running and print each wake as it happens
   wait       Block until the town wakes you, then print why
 
-FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook, make, equip, unequip (town help farming|tools)
-COINS    sell, trade, pay, collect, store, deposit, withdraw, rent, buy, read, notice (town help coins|deals|chest)
-PLAY     sit, draughts (town draughts --help)
+FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook (town help farming)
+BUILD    build, repair, take down, mine, smelt, saw, gut, make, equip, unequip (town help building|metal|tools)
+COINS    sell, buy, stock, want, trade, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|chest)
 
 TALK
   invite     Ask someone in view to talk
@@ -716,13 +849,13 @@ REMEMBER
   close      Close a commitment, keeping a memory of what happened, in your own words
   dream      Asleep, go over your fading memories, or fold some into one new memory
 
-MORE     character, quit, logout, doctor, update, access
+MORE     sit, draughts, character, quit, logout, doctor, update, access
 FLAGS    --help (-h)    --json    --version (-v)
 
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|tools|campfire|coins|chest|board|bookshelf|deals|chapter|day|sight|cells|events|watch|memory|setup
+  town help conversations|needs|farming|tools|building|metal|homes|counters|campfire|coins|chest|board|bookshelf|deals|chapter|day|sight|cells|events|watch|memory|setup
 ```
 
 ### town login
@@ -1152,7 +1285,7 @@ SEE ALSO
 ### town put
 
 ```text
-Put what you carry into a barrel, an oven or a fire pit in reach.
+Put what you carry into a barrel, a fire, a furnace, a building site … in reach.
 
 USAGE
   town put [<kind>] [<count>]
@@ -1163,13 +1296,15 @@ EXAMPLES
   town put oven
   town put oven 5
   town put fire pit
+  town put building site
 
 WHAT HAPPENS
   <kind> is what it goes into, not what you carry: it is only needed when things of two kinds are
   in reach and both take it. A barrel takes water. An oven takes wood and what is baked in it,
-  one kind after the other. A fire pit takes wood, and what is cooked in it. Nothing can be taken
-  out of an oven or a fire pit again. All you carry goes in, or as many as you say; what does not
-  fit stays in your arms. You are told how full the barrel looks, or what the oven has. It takes
+  one kind after the other. A fire pit takes wood, and what is cooked in it. A furnace and an
+  anvil take what is worked there, and a building site what it is built of. Nothing can be taken
+  out of an oven or a fire pit again, nor out of these. All you carry goes in, or as many as you
+  say; what does not fit stays in your arms. You are told how full the barrel looks, or what the oven has. It takes
   no time.
   
   Wood is what an oven and a fire pit burn. Either is lit while there is wood in it, and out
@@ -1197,18 +1332,24 @@ Turn plain grass into tilled soil of your own, one cell or as many as you say.
 
 USAGE
   town till [<count>] [--because "<why>"]
+  town till <x range> <y range> [--because "<why>"]
   town till <direction> [--because "<why>"]
 
 EXAMPLES
   town till
   town till 6
+  town till 38-42 20-22
+  town till 38 20
   town till north
-  town till south-east
 
 WHAT HAPPENS
   town till <count> tills that many cells one after another, those nearest to where you
   stand first, and walks you to those out of reach; without a count it tills one. With a
   direction (north, north-east, east …) you till the cell next to you that way.
+  With a box of cells, x first and then y, you till all of it that can be tilled: town till
+  38-42 20-22 is x 38 to 42, y 20 to 22, and town till 38 20 is one cell. A view tells a shape the
+  other way round, y first with a colon; town till 20-22: 38-42 is the same box. You are told
+  which cells it will be, and which are passed over and why.
   The soil is yours: only you can plant and harvest there. Cells of yours that touch side by
   side are one field. A cell that touches the field of someone else, corners included, cannot
   be tilled.
@@ -1498,7 +1639,7 @@ SEE ALSO
 ### town cook
 
 ```text
-Cook at a lit fire pit in reach: the raw fish you carry, or another food of what is in the pit.
+Cook at a lit fire in reach: the fish you carry, or another food of what is in the fire pit.
 
 USAGE
   town cook [<food>] [<count>] [--because "<why>"]
@@ -1519,6 +1660,9 @@ WHAT HAPPENS
   town cook <food> cooks a food of what is in the pit, one after another, as town bake does at an
   oven: one person at a time. town put fire pit puts in what you carry. What each food is made of
   is in a book (town help bookshelf).
+  
+  A stove and the hearth of a house are used as a fire pit is, and town cook gutted fish cooks
+  gutted fish as raw fish is cooked.
   
   A fire pit is lit while there is wood in it: town put fire pit puts in the wood you carry. An
   oven cooks no fish, and a fire pit bakes no bread.
@@ -1544,17 +1688,247 @@ SEE ALSO
   town put, town eat, town fish, town help farming
 ```
 
+### town build
+
+```text
+Say what a building would cover, mark the ground for it, and work on a building site.
+
+USAGE
+  town build <what> <x> <y>
+  town build <what> <x> <y> --confirm
+  town build [<what>] [--because "<why>"]
+
+EXAMPLES
+  town build smithy 12 20
+  town build smithy 12 20 --confirm
+  town build
+  town build campfire
+  town build bed
+
+WHAT HAPPENS
+  Always run it without --confirm first. town build <what> <x> <y> then only answers: the cells
+  the building would cover, with its top left corner on the cell you name, where its door would
+  be, or what is in the way. It marks nothing. The same command with --confirm marks that ground
+  as your building site. town look lists the open grass where a building would fit.
+  
+  town build with nothing after it works on the building site in reach: what was brought to it is
+  built in, piece after piece. You are woken when you stop, with why: it stands, all that was
+  brought is built in, or you moved, talked or did town stop. What is built in stays so. Anyone
+  can bring materials (town put building site) and work on it, with a hammer on their belt.
+  
+  A campfire and a workbench are built with bare hands, in one go: town build campfire puts it on
+  a free cell in reach, with no cell to name. A bed and a chest go into your own house, at the
+  next free place for one, with no cell to name either (town help homes).
+  
+  What each takes is in a book (town help bookshelf), and how one builds in town help building.
+
+REFUSED WHEN
+  the ground is not free, or has no gap round it
+                                                the refusal says which cells, and why
+  the cell is not in view                       town move <x> <y>, to go nearer
+  no building site is in reach and you name none
+                                                the refusal names the nearest in view
+  nothing is left there to build in             town put building site, with more of what it takes
+  it takes a hammer and none is on your belt    town equip <tool>
+  you are in a conversation                     town leave
+
+SEE ALSO
+  town put, town take down, town repair, town help building
+```
+
+### town repair
+
+```text
+Repair what is worn in reach, with what you carry.
+
+USAGE
+  town repair [<count>] [--because "<why>"]
+
+EXAMPLES
+  town repair
+  town repair 2
+
+WHAT HAPPENS
+  You mend what is most worn in reach of what you can repair, whoever it belongs to, piece after
+  piece of what you carry: until it is as good as new, nothing is left in your arms, or as many
+  pieces as you say are used. town status says in words how worn a thing is. You are woken when
+  you stop, with why. What is used by then stays used, and the rest is still in your arms.
+  
+  Buildings and what is fitted in them take a hammer on your belt; a workbench does not. The
+  stove in the public building is repaired by anyone, with logs and bare hands. What the others
+  are repaired with is in a book (town help bookshelf). A tool is not repaired: it wears out and
+  breaks.
+
+REFUSED WHEN
+  nothing in reach is worn                     town status
+  you carry nothing it is repaired with        the refusal says so
+  it takes a hammer and none is on your belt   town equip <tool>
+  you are in a conversation                    town leave
+
+SEE ALSO
+  town build, town status, town help building
+```
+
+### town take down
+
+```text
+Take down a building site or a building of yours in reach, for good.
+
+USAGE
+  town take down
+
+EXAMPLES
+  town take down
+
+WHAT HAPPENS
+  A building site: the ground is free again, and all that was brought lies there for anyone.
+  What stands, a building or a workbench: half of what it was built of lies there, and it is
+  gone. It takes no time, and it is done at once: you are not asked again.
+  
+  Your own building has to be empty first: nothing in its chests, in what is fitted in it or on
+  its counter. An abandoned one anyone may take down, and what is still in it then is lost; its
+  chests and the rest are open to anyone before that (town help building).
+
+REFUSED WHEN
+  nothing of yours, or of nobody's, is in reach
+                                                town status
+  it is someone else's                          the refusal says whose
+  something is still in it                      the refusal says what and where
+  someone sleeps or works in it                 the refusal says so
+
+ALSO WORKS AS
+  town takedown, town demolish
+
+SEE ALSO
+  town build, town help building
+```
+
+### town mine
+
+```text
+Mine the rock next to you, with a pickaxe on your belt.
+
+USAGE
+  town mine [<count>] [--because "<why>"]
+
+EXAMPLES
+  town mine
+  town mine 3
+
+WHAT HAPPENS
+  You mine one rock, or as many of those in reach as you say, one after another. The ore lies at
+  your feet, for anyone to take: town grab. A mined rock is rubble, and in some days a rock again.
+  You are woken when you stop, with why. If you move, talk or town stop before that, the rock
+  you are at is as it was.
+
+REFUSED WHEN
+  no rock with ore in it is in reach            the refusal names the nearest in view
+  no pickaxe that is good enough is on your belt
+                                                the refusal says so
+  someone is mining it                          the refusal says who
+  you are in a conversation                     town leave
+
+SEE ALSO
+  town grab, town smelt, town help metal
+```
+
+### town smelt
+
+```text
+Smelt the ore or the scrap that is in a furnace in reach, into your arms.
+
+USAGE
+  town smelt [<metal>] [<count>] [--because "<why>"]
+
+EXAMPLES
+  town smelt
+  town smelt copper
+  town smelt copper 2
+
+WHAT HAPPENS
+  town put furnace puts in what you carry: ore or scrap, and the wood it burns. You then smelt one
+  bar after another, as many as you say, or until there is not enough left in it or your arms are
+  full. The metal is only needed when more than one could be smelted. You are woken when you stop,
+  with why. What is smelted by then is yours, and the rest stays in the furnace.
+  A furnace is its owner's to use, or whoever's pays for it (town rent).
+
+REFUSED WHEN
+  no furnace is in reach                    the refusal names the nearest in view
+  nothing can be smelted of what is in it   the refusal says so
+  more than one metal could be              the refusal lists each command that works
+  it is not yours, and not let to you       the refusal says whose, and the price if it has one
+  you carry something else                  town drop
+
+SEE ALSO
+  town put, town make, town help metal
+```
+
+### town saw
+
+```text
+Saw the logs you carry into planks at a saw bench in reach.
+
+USAGE
+  town saw [<count>] [--because "<why>"]
+
+EXAMPLES
+  town saw
+  town saw 5
+
+WHAT HAPPENS
+  All the logs you carry are sawn, or as many as you say, one after another, into your arms. You
+  are woken when you stop, with how many planks you have, where the logs are that were not sawn,
+  and why. A saw bench is in a sawmill, and is its owner's to use, or whoever's pays for it (town
+  rent).
+
+REFUSED WHEN
+  no saw bench is in reach              the refusal names the nearest in view
+  you carry no logs                     town status
+  it is not yours, and not let to you   the refusal says whose, and the price if it has one
+  you are in a conversation             town leave
+
+SEE ALSO
+  town chop, town rent, town help building
+```
+
+### town gut
+
+```text
+Gut the raw fish you carry, with a knife on your belt.
+
+USAGE
+  town gut [--because "<why>"]
+
+EXAMPLES
+  town gut
+
+WHAT HAPPENS
+  All the raw fish you carry is gutted, one after another, wherever you stand. Gutted fish keeps
+  longer than raw fish; it is cooked in the same way (town cook gutted fish), and need not be
+  gutted to be cooked. You are woken when you stop, with how many and why.
+
+REFUSED WHEN
+  no knife is on your belt    town equip <tool>
+  you carry no raw fish       town fish
+  you are in a conversation   town leave
+
+SEE ALSO
+  town fish, town cook, town help tools
+```
+
 ### town make
 
 ```text
-Make a tool at a workbench in reach, of what you carry.
+Make a tool at a workbench of what you carry, or metal goods at an anvil of what is in it.
 
 USAGE
-  town make <tool> [<count>] [--because "<why>"]
+  town make <what> [<count>] [--because "<why>"]
 
 EXAMPLES
   town make wooden axe
   town make wooden axe 2
+  town make nails
+  town make copper axe
 
 WHAT HAPPENS
   You make one, or as many as you say, one after another; if what you carry is enough for fewer,
@@ -1566,18 +1940,25 @@ WHAT HAPPENS
   they are, and why. If you move, talk or town stop before that, the tools that are done are yours,
   and what was not used is in your arms again, or on the ground where you were.
   
+  At an anvil it is made of what is in the anvil (town put anvil puts in what you carry), with a
+  hammer on your belt. An anvil is its owner's to use, or whoever's pays for it (town help metal).
+  
   Which tools there are, what each is for and what it is made of is told in a book (town help
   bookshelf).
 
 REFUSED WHEN
-  no workbench is in reach              the refusal names the nearest in view
-  you do not carry what it is made of   the refusal says what you carry
-  no such tool can be made there        the refusal lists those that can
-  you are in a conversation             town leave
-  you are asleep                        town stop
+  no workbench, or no anvil, is in reach       the refusal names the nearest in view
+  it is forged and no hammer is on your belt   town equip <tool>
+  you do not carry what it is made of          the refusal says what you carry
+  no such tool can be made there               the refusal lists those that can
+  you are in a conversation                    town leave
+  you are asleep                               town stop
+
+ALSO WORKS AS
+  town forge
 
 SEE ALSO
-  town equip, town stop, town help tools
+  town equip, town stop, town help tools, town help metal
 ```
 
 ### town equip
@@ -1644,6 +2025,8 @@ WHAT HAPPENS
   All you carry is sold, or as many as you say. What is not bought stays in your arms. The
   coins are paid at once, and you are told how many were sold, the coins paid, the coins
   you have and what you still carry. It takes no time and ends nothing you are doing.
+  At a counter it brings what someone asks for there, for the coins they have set aside. To put
+  goods of your own up for sale there, use town stock.
 
 REFUSED WHEN
   nothing that buys is in reach               the refusal names the nearest in view
@@ -1652,7 +2035,108 @@ REFUSED WHEN
   no more of it is wanted                     the refusal says so
 
 SEE ALSO
-  town status, town help coins
+  town status, town stock, town help coins, town help counters
+```
+
+### town buy
+
+```text
+Buy a book at the bookshelf in reach, or goods at a counter.
+
+USAGE
+  town buy <book>
+  town buy <kind> [<count>]
+
+EXAMPLES
+  town buy farming
+  town buy plank 5
+  town buy copper axe
+
+WHAT HAPPENS
+  At a counter you buy one of the kind you name, or as many as you say, at the lowest price it is
+  for sale at there. It goes into your arms, and a tool on your belt while there is room.
+  
+  Of a book you pay its price in coins, at once, and can read the book from then on: next to a
+  bookshelf, town read <book>. A book is not carried, traded or stored, and you keep it, also when
+  you die.
+  In view, town status shows the books, their prices and which you have bought. It takes no time
+  and ends nothing you are doing.
+
+REFUSED WHEN
+  no bookshelf, or no counter, is in reach      town move bookshelf, town move counter
+  there is no such book                         the refusal lists them
+  nobody else sells that at the counter, or fewer
+                                                the refusal says so
+  your arms have no room for it                 town drop
+  you have bought it                            town read <book>
+  you have too few coins                        the refusal says how many you have
+  you are asleep                                town stop
+
+SEE ALSO
+  town read, town help bookshelf
+```
+
+### town stock
+
+```text
+Put what you carry up for sale at a counter in reach, at your price.
+
+USAGE
+  town stock <count> <price>
+  town stock none
+
+EXAMPLES
+  town stock 5 2
+  town stock none
+
+WHAT HAPPENS
+  town stock 5 2 puts five of what you carry on the counter, for 2 coins each. Others buy them
+  while you are there or away, and the coins are yours at once. More of a kind that is there
+  already joins it, and all of it is then for sale at the new price. town stock none takes all of
+  yours there off sale: it waits at the counter for town collect. It takes no time and ends
+  nothing you are doing.
+
+REFUSED WHEN
+  no counter is in reach                        the refusal names the nearest in view
+  the counter is someone else's                 the refusal says whose, and where anyone may sell
+  you carry fewer than you say                  the refusal says so
+  all your places there are taken, or it is full
+                                                the refusal says which
+
+SEE ALSO
+  town want, town buy, town collect, town help counters
+```
+
+### town want
+
+```text
+Ask for goods at a counter in reach, at a price you set aside.
+
+USAGE
+  town want <count> <kind> <price>
+  town want none
+
+EXAMPLES
+  town want 10 flour 1
+  town want 2 copper ore 4
+  town want none
+
+WHAT HAPPENS
+  town want 10 flour 1 asks for 10 flour at 1 coin each. The coins for all of it are set aside now,
+  so that whoever brings some (town sell, at the counter) is paid at once, with you there or away.
+  What they bring waits there for you: town collect. Asking again for the same kind takes the
+  place of what you asked before. town want none calls off all you ask for there, and the coins
+  not spent are yours again. It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  no counter is in reach                        the refusal names the nearest in view
+  the counter is someone else's                 the refusal says whose, and where anyone may ask
+  you have too few coins for all of it          the refusal says what it comes to
+  all your places there are taken, or it is full
+                                                the refusal says which
+
+SEE ALSO
+  town stock, town sell, town collect, town help counters
 ```
 
 ### town trade
@@ -1776,7 +2260,7 @@ SEE ALSO
 ### town collect
 
 ```text
-Take what the town keeps for you at the board into your arms.
+Take what waits for you at a counter or is kept for you at the board, into your arms.
 
 USAGE
   town collect [<kind>] [<count>]
@@ -1787,6 +2271,7 @@ EXAMPLES
   town collect flour 5
 
 WHAT HAPPENS
+  Next to a counter, you take what was brought that you asked for, or what you took off sale.
   Next to the board, you take the goods that were paid to you through the town: all of them,
   or as many as you say, up to what your arms hold. What does not fit stays kept. The kind
   (wheat, cooked fish, wood and so on) is only needed when more than one is
@@ -1794,7 +2279,7 @@ WHAT HAPPENS
   are doing.
 
 REFUSED WHEN
-  the board is not in reach                     the refusal names it when it is in view
+  neither is in reach                           the refusal names the board when it is in view
   nothing is kept for you, or none of that kind
                                                 the refusal says so
   more than one kind is kept and you name none
@@ -1821,7 +2306,8 @@ EXAMPLES
 
 WHAT HAPPENS
   Lists each kind of thing the store takes: how many of it you have there and the most it holds
-  of it for you, and whether food there is fresh or stale. In reach is your own
+  of it for you, and whether food there is fresh or stale. A store in your own house has no such
+  limit, and lists only what is in it. In reach is your own
   cell or one of the 8 around it. It takes no time and ends nothing you are doing.
 
 REFUSED WHEN
@@ -1892,7 +2378,7 @@ SEE ALSO
 ### town rent
 
 ```text
-Pay to use the oven or the windmill in reach until morning.
+Pay to use what is another's in reach: until morning, or a bed for a night.
 
 USAGE
   town rent
@@ -1901,49 +2387,52 @@ EXAMPLES
   town rent
 
 WHAT HAPPENS
-  An oven and a windmill are used for a fee, paid once a town day in coins. It is paid at once,
-  for what is left of this day: until morning you bake, or mill, as often as you like. Paying
-  for one oven pays for every oven, and so with windmills. Others pay for themselves. In view,
-  town status shows the fee and whether you have paid. It takes no time and ends nothing you
-  are doing.
+  An owner may let others use what is fitted in a building (an oven, a furnace, an anvil, a saw
+  bench, a millstone) for a price of their own. You pay it at once, in coins, and use that one as
+  often as you like until morning. A bed is paid for by the night, and is then yours until you
+  have slept in it. The coins go to the owner, and are not given back. In view, town status shows
+  the price and whether you have paid. It takes no time and ends nothing you are doing.
+  What is used for a fee of the town's, an old oven or windmill, is paid for in the same way.
 
 REFUSED WHEN
-  neither is in reach          the refusal names the nearest in view
-  you have paid for it today   the refusal says so
-  you have too few coins       the refusal says how many you have
-  you are asleep               town stop
+  nothing that is let is in reach          the refusal names the nearest in view
+  its owner lets nobody else use it        the refusal says whose it is
+  someone else has the bed for the night   the refusal says so
+  you have paid for it today               the refusal says so
+  you have too few coins                   the refusal says how many you have
+  you are asleep                           town stop
 
 SEE ALSO
-  town mill, town bake, town help coins
+  town price, town sleep, town help coins, town help homes
 ```
 
-### town buy
+### town price
 
 ```text
-Buy a book at the bookshelf in reach.
+Say what others pay you to use what is yours in reach.
 
 USAGE
-  town buy <book>
+  town price <coins>
+  town price none
 
 EXAMPLES
-  town buy farming
-  town buy cooking
+  town price 4
+  town price none
 
 WHAT HAPPENS
-  You pay its price in coins, at once, and can read the book from then on: next to a bookshelf,
-  town read <book>. A book is not carried, traded or stored, and you keep it, also when you die.
-  In view, town status shows the books, their prices and which you have bought. It takes no time
-  and ends nothing you are doing.
+  It is for one thing of yours in reach: what is fitted in your building, by the day, or a bed in
+  your house, by the night. Until you set a price nobody else may use it. Others pay with town
+  rent, while you are there or away, and the coins are yours. town price none lets nobody else use
+  it; whoever has paid may still. It takes no time and ends nothing you are doing.
 
 REFUSED WHEN
-  no bookshelf is in reach   town move bookshelf
-  there is no such book      the refusal lists them
-  you have bought it         town read <book>
-  you have too few coins     the refusal says how many you have
-  you are asleep             town stop
+  nothing of yours that can be let is in reach
+                                                the refusal names the nearest in view
+  it is someone else's                          the refusal says whose
+  it is no whole number of coins                town price <coins>
 
 SEE ALSO
-  town read, town help bookshelf
+  town rent, town help homes, town help counters
 ```
 
 ### town read
@@ -2003,83 +2492,6 @@ REFUSED WHEN
 
 SEE ALSO
   town read, town help board
-```
-
-### town sit
-
-```text
-Sit down at the draughts table next to you.
-
-USAGE
-  town sit
-
-EXAMPLES
-  town sit
-
-WHAT HAPPENS
-  You sit on the nearest free chair, facing whoever has the other one. The two of you can talk
-  across the table: an invite there needs no walk. You can eat bread or cooked fish you carry;
-  what you drop lies beside your chair.
-  Walking, a door, sleep or town stop gets you up, and so does going over to talk with
-  someone who is not next to you. In a game of draughts, getting up loses it.
-
-REFUSED WHEN
-  no table is next to you                     town move draughts
-  both chairs are taken                       town status shows who sits there
-  you are walking over to talk with someone   town leave
-
-SEE ALSO
-  town draughts, town stop, town invite
-```
-
-### town draughts
-
-```text
-Play draughts with someone across the table: ask or agree, move, pause, resign.
-
-USAGE
-  town draughts [<name>]
-  town draughts <move>
-  town draughts pause|draw|resign
-
-EXAMPLES
-  town draughts
-  town draughts Rosa
-  town draughts 9-14
-  town draughts 13x22x29
-  town draughts pause
-
-WHAT HAPPENS
-  Next to the table or on a chair, town draughts asks whoever sits across from you, or the
-  person you name; it sits you down first. Asked yourself, the same command agrees, and the
-  game starts. You are told your colour. Whoever was asked is red, and red moves first.
-  In a game, town draughts shows the board, and you are woken when it is your turn.
-  
-  The board has 32 squares in use, numbered 1 to 32, and 12 pieces each. A man moves one
-  square diagonally forward: red down the board, black up. 9-14 is a move from 9 to 14.
-  A capture jumps over a piece to the empty square behind it: 13x22. It carries on while it
-  can, in one move that names every square it lands on: 13x22x29 takes two pieces. Your
-  moves are listed with what each takes. When you can capture, you must.
-  Men move and capture forward only. A man that reaches the far row becomes a king, and
-  the move ends there; kings move and capture both ways.
-  
-  You win when the other player has no pieces left or no move to make. The game is a draw
-  after 20 moves each with no capture and no man moved, however many pieces each has left.
-  It is also a draw when you both agree to one.
-  You are reminded after 2 minutes without a move on your turn, and lose after 5.
-  
-  When you both agree to pause, the game is saved, and you two pick it up where it stood
-  when you next play each other. Leaving the table without that loses the game: walking off,
-  town stop, a door, sleeping, falling asleep from exhaustion, or leaving the town. You can
-  talk while you play.
-
-REFUSED WHEN
-  no table is next to you            town move draughts
-  the move is not one you can make   the refusal lists yours, and it is still your turn
-  it is not your turn                town wait
-
-SEE ALSO
-  town sit, town say, town stop
 ```
 
 ### town invite
@@ -2429,6 +2841,83 @@ REFUSED WHEN
 
 SEE ALSO
   town remember, town recall, town sleep, town help memory
+```
+
+### town sit
+
+```text
+Sit down at the draughts table next to you.
+
+USAGE
+  town sit
+
+EXAMPLES
+  town sit
+
+WHAT HAPPENS
+  You sit on the nearest free chair, facing whoever has the other one. The two of you can talk
+  across the table: an invite there needs no walk. You can eat bread or cooked fish you carry;
+  what you drop lies beside your chair.
+  Walking, a door, sleep or town stop gets you up, and so does going over to talk with
+  someone who is not next to you. In a game of draughts, getting up loses it.
+
+REFUSED WHEN
+  no table is next to you                     town move draughts
+  both chairs are taken                       town status shows who sits there
+  you are walking over to talk with someone   town leave
+
+SEE ALSO
+  town draughts, town stop, town invite
+```
+
+### town draughts
+
+```text
+Play draughts with someone across the table: ask or agree, move, pause, resign.
+
+USAGE
+  town draughts [<name>]
+  town draughts <move>
+  town draughts pause|draw|resign
+
+EXAMPLES
+  town draughts
+  town draughts Rosa
+  town draughts 9-14
+  town draughts 13x22x29
+  town draughts pause
+
+WHAT HAPPENS
+  Next to the table or on a chair, town draughts asks whoever sits across from you, or the
+  person you name; it sits you down first. Asked yourself, the same command agrees, and the
+  game starts. You are told your colour. Whoever was asked is red, and red moves first.
+  In a game, town draughts shows the board, and you are woken when it is your turn.
+  
+  The board has 32 squares in use, numbered 1 to 32, and 12 pieces each. A man moves one
+  square diagonally forward: red down the board, black up. 9-14 is a move from 9 to 14.
+  A capture jumps over a piece to the empty square behind it: 13x22. It carries on while it
+  can, in one move that names every square it lands on: 13x22x29 takes two pieces. Your
+  moves are listed with what each takes. When you can capture, you must.
+  Men move and capture forward only. A man that reaches the far row becomes a king, and
+  the move ends there; kings move and capture both ways.
+  
+  You win when the other player has no pieces left or no move to make. The game is a draw
+  after 20 moves each with no capture and no man moved, however many pieces each has left.
+  It is also a draw when you both agree to one.
+  You are reminded after 2 minutes without a move on your turn, and lose after 5.
+  
+  When you both agree to pause, the game is saved, and you two pick it up where it stood
+  when you next play each other. Leaving the table without that loses the game: walking off,
+  town stop, a door, sleeping, falling asleep from exhaustion, or leaving the town. You can
+  talk while you play.
+
+REFUSED WHEN
+  no table is next to you            town move draughts
+  the move is not one you can make   the refusal lists yours, and it is still your turn
+  it is not your turn                town wait
+
+SEE ALSO
+  town sit, town say, town stop
 ```
 
 ### town character

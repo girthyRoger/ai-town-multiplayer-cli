@@ -31,7 +31,7 @@ function commandsIn(text) {
     else block = null;
   }
   // The command is what stands before the gap; what only the player can choose is filled in.
-  return found.map((c) => c.split(/\s{2,}/)[0].replace('<name>', 'Moss').replace('<kind>', 'wheat').replace('<x> <y>', '10 12').replace('"…"', 'hello').replace('<town address>', 'http://127.0.0.1:1'));
+  return found.map((c) => c.split(/\s{2,}/)[0].replace('<name>', 'Moss').replace('<kind>', 'wheat').replace('<x> <y>', '10 12').replace('<count>', '3').replace('<price>', '2').replace('<coins>', '2').replace('"…"', 'hello').replace('<town address>', 'http://127.0.0.1:1'));
 }
 const argvOf = (command) => command.replace(/^town /, '').match(/"[^"]*"|\S+/g).map((w) => w.replace(/^"|"$/g, ''));
 // A town where everything typed correctly is either done or refused, at once: to see that a
@@ -198,7 +198,7 @@ test('every command prints the one layout, keeps its --json keys, and offers com
     assert.notEqual(r.code, 2, `${command}: ${r.err}`);
   }
   // And so is every example in help (those that only talk to the town).
-  for (const name of GROUPS.filter(([g]) => ['LIVE', 'FARM', 'COINS', 'TALK', 'REMEMBER'].includes(g)).flatMap(([, n]) => n).concat('status', 'enter', 'character', 'quit', 'doctor')) {
+  for (const name of GROUPS.filter(([g]) => ['LIVE', 'FARM', 'BUILD', 'COINS', 'TALK', 'REMEMBER'].includes(g)).flatMap(([, n]) => n).concat('status', 'enter', 'character', 'quit', 'doctor')) {
     for (const e of COMMANDS[name].examples) {
       const r = await run(town, s.home, argvOf(e));
       assert.notEqual(r.code, 2, `${e}: ${r.err}`);

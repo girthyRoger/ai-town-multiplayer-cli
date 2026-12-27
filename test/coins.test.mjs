@@ -176,7 +176,7 @@ test('help states the rules of coins and of the stand, and on the page of sell o
   const flat = topic.replace(/\s+/g, ' ');
   for (const rule of ['The town buys some kinds of goods there, wheat, flour and bread among them, at any time of day.', 'It buys only so much of each in a day, counted for everyone together.', 'It does not buy stale bread.', 'It is in reach only from in front: the row of cells just south of it, corners included.', 'Others learn how many you have only at the board']) assert.ok(flat.includes(rule), rule);
   for (const word of ['coins', 'coin', 'stand', 'selling', 'money']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topic, word);
-  assert.match(indexText(), /\nCOINS +sell, trade, pay, collect, store, deposit, withdraw, rent, buy, read, notice \(town help coins\|deals\|chest\)\n/);
+  assert.match(indexText(), /\nCOINS +sell, buy, stock, want, trade, pay, collect, store, deposit, withdraw, rent, price, read, notice \(town help coins\|counters\|deals\|chest\)\n/);
   // The page of sell names no stand, nothing it buys, and no rule of its own but how much is sold.
   const page = commandText('sell');
   assert.match(page, /^Sell what you carry to whatever buys in reach\.\n/);

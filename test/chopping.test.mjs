@@ -90,7 +90,7 @@ test('help: town chop, one line in How to play, and the news; rules only (town-8
   assert.doesNotMatch(page, /\d/);
   assert.doesNotMatch(page, /\b(?:should|better|best|worth|try to|tip:|recommend|goal|aim|win|rich|safe)\b/i);
   assert.ok(TOPICS.play.body.join(' ').replace(/\s+/g, ' ').includes('10. Next to a tree, town chop cuts it down, and wood lies where it stood (town chop --help).'));
-  assert.match(indexText(), /fish, chop, cook, make, equip, unequip \(town help farming\|tools\)/);
+  assert.match(indexText(), /fish, chop, cook \(town help farming\)/);
   assert.ok(NEWS.find(([v]) => v === '0.17')[1].some(([name]) => name === 'Wood'));
   assert.ok(COMMANDS.chop && playbookText().includes('### town chop\n'));
   for (const word of ['wood', 'tree', 'stump']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topicText('farming'));

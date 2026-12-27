@@ -158,7 +158,7 @@ test('other names work and are not taught', async () => {
   const reply = { grab: { kind: 'wheat', taken: 1, left: 0, holding: null }, drop: { kind: 'wheat', put: 1, onTile: 1, holding: null }, put: { kind: 'water', put: 1, into: 'barrel', state: 'full', holding: null }, plant: { crop: 'wheat', tiles: 1, already: true }, harvest: { tiles: 1, already: true } };
   const words = { grab: ['wheat', '3'], drop: ['3'], put: ['barrel', '1'], plant: ['wheat'], harvest: [] };
   // Taught: everything but the line on a command's own page that lists its other names.
-  const taught = playbookText().split('\n').filter((l, i, all) => all[i - 1] !== 'ALSO WORKS AS').join('\n');
+  const taught = playbookText().split('\n').filter((l, i, all) => all[i - 1] !== 'ALSO WORKS AS').join('\n').replaceAll('town take down', '');
   for (const [name, others] of Object.entries(names)) {
     const scene = { before: view(), calls: { [name]: reply[name] } };
     const now = await once(scene, [name, ...words[name]]);
@@ -313,7 +313,7 @@ test('help teaches the way from soil to bread, as rules: no numbers that cannot 
   const at = chain.map((c) => topic.indexOf(`\n  ${c} `));
   assert.ok(at.every((i) => i > 0), chain.filter((c, i) => at[i] < 0).join(', '));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
-  assert.match(indexText(), /grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook, make, equip, unequip \(town help farming\|tools\)/);
+  assert.match(indexText(), /grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook \(town help farming\)/);
   for (const word of ['farm', 'wheat', 'bread', 'oven']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topic);
   const pages = [topic, ...['grab', 'drop', 'put', 'till', 'plant', 'harvest', 'mill', 'bake', 'eat'].map(commandText)].join('\n');
   // No times, yields, meter points or what a barrel or an oven holds.

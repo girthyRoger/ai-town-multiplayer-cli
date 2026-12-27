@@ -72,7 +72,7 @@ test('rent, buy and read a book', async () => {
   assert.deepEqual(await says(['rent'], { did: 'rented', kind: 'oven', paid: 4, coins: 8, text: 'You paid 4 coins. You can bake here until morning.' }),
     [['You paid 4 coins. You can bake here until morning. You have 8 coins now.'], {}]);
   const text = 'You bought the book "Farming" for 10 coins. Next to the bookshelf, town read farming reads it.';
-  assert.deepEqual(await says(['buy', 'farming'], { did: 'bought', book: 'farming', title: 'Farming', paid: 10, coins: 1, text }), [[`${text} You have 1 coin now.`], { book: 'farming' }]);
+  assert.deepEqual(await says(['buy', 'farming'], { did: 'bought', book: 'farming', title: 'Farming', paid: 10, coins: 1, text }), [[`${text} You have 1 coin now.`], { what: 'farming' }]);
   const sections = [{ kind: 'book', text: 'Crops', lines: ['A crop grows only while it is watered.'] }, { kind: 'book', text: 'Soil', lines: ['A bucket waters some.'] }];
   assert.deepEqual(await says(['read', 'farming'], { kind: 'bookshelf', book: 'farming', title: 'Farming', sections }),
     [['You read the book "Farming":', '  Crops', '    A crop grows only while it is watered.', '  Soil', '    A bucket waters some.'], { book: 'farming' }]);
