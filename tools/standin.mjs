@@ -96,6 +96,12 @@ const field = (own = {}) => ({ ...chest(), id: 'soil:4,5', kind: 'tilled soil', 
 const rented = (paid) => ({ ...chest(paid ? [] : ['rent']), id: 'oven:1', kind: 'oven', state: 'free', fire: 'out', holds: [], rent: { price: 4, paid, text: `4 coins a day, ${paid ? '' : 'not '}paid for today` } });
 const shelf = (bought) => ({ ...chest([bought ? 'read farming' : 'buy farming']), id: 'bookshelf:1', kind: 'bookshelf', books: [{ book: 'farming', title: 'Farming', price: 10, bought }], text: `Farming, ${bought ? 'bought' : '10 coins'}` });
 export const board = (actions = []) => ({ ...chest(actions), id: 'board:1', kind: 'board' });
+/** The workbench next to Ada (contract 0.4.18, town-p59.8), as look tells it by its cell. */
+export const workbench = (actions = []) => ({ id: 'workbench:1', kind: 'workbench', where: '(4, 3)', inReach: true, actions });
+// A tool as a player is told of one: on the ground, in the arms and on the belt.
+const AXE = { kind: 'wooden axe', told: '1 wooden axe' };
+const axeInArms = { ...AXE, count: 1 };
+const axeLies = { id: 'stack:4,5', ...axeInArms, state: 'on the ground', where: '(4, 5)', inReach: true, actions: ['grab'] };
 const owesMoss = (left) => ({ number: 1, mine: true, with: { name: 'Moss' }, what: 'flour', count: 5, left, by: 20, made: 13, state: 'outstanding', text: `You owe Moss ${left} flour by day 20, in 7 days.` });
 
 /** How fresh goods put together look, each part `[count, freshness]`. The town goes by the average of their ages; it has only their looks here. */
@@ -645,6 +651,24 @@ export const SCENES = {
     calls: { buy: { did: 'bought', book: 'farming', title: 'Farming', paid: 10, coins: 2, text: 'You bought the book "Farming" for 10 coins. Next to the bookshelf, town read farming reads it.' } } },
   'read, a book': { argv: ['read', 'farming'], before: view({ things: [shelf(true)] }),
     calls: { read: { kind: 'bookshelf', book: 'farming', title: 'Farming', sections: [{ kind: 'book', text: 'Crops', lines: ['A crop grows only while it is watered.'] }] } } },
+  // Tools (epic town-p59): one made, hung on the belt, taken off it, dropped, taken from the ground and from a store, and offered.
+  make: { argv: ['make', '3', 'wooden', 'axe'], before: groundView({ things: [workbench(['make wooden axe', 'make wooden hoe', 'make wooden rod'])], me: { needs: WELL, carrying: { kind: 'wood', count: 5, told: '5 wood' } } }),
+    after: groundView({ things: [workbench()], me: { needs: WELL, carrying: { kind: 'wood', count: 1, told: '1 wood' }, doing: { kind: 'toolmaking', text: 'toolmaking' } } }),
+    calls: { make: { tool: 'wooden axe', count: 2, told: '2 wooden axes', already: false, asked: 3, text: 'You begin to make 2 wooden axes: what you carry is enough for 2.' } } },
+  equip: { argv: ['equip', 'wooden', 'axe'], before: groundView({ me: { needs: WELL, carrying: axeInArms } }), after: groundView({ me: { needs: WELL, belt: [AXE] } }),
+    calls: { equip: { did: 'equipped', tool: 'wooden axe', belt: [AXE], holding: null, text: 'The wooden axe is on your belt.' } } },
+  unequip: { argv: ['unequip', 'wooden', 'axe'], before: groundView({ me: { needs: WELL, belt: [AXE] } }), after: groundView({ me: { needs: WELL, carrying: axeInArms } }),
+    calls: { unequip: { did: 'unequipped', tool: 'wooden axe', belt: [], holding: axeInArms, text: 'The wooden axe is off your belt, and in your arms.' } } },
+  'drop, a tool': { argv: ['drop', 'wooden', 'axe'], before: groundView({ me: { needs: WELL, belt: [AXE] } }), after: groundView({ things: [axeLies], me: { needs: WELL } }),
+    calls: { drop: { kind: 'wooden axe', put: 1, told: '1 wooden axe', onTile: 1, holding: null, belt: [], text: 'The wooden axe is off your belt, and on the ground.' } } },
+  'grab, a tool': { argv: ['grab', 'wooden', 'axe'], before: groundView({ things: [axeLies], me: { needs: WELL } }), after: groundView({ me: { needs: WELL, belt: [AXE] } }),
+    calls: { grab: { kind: 'wooden axe', taken: 1, told: '1 wooden axe', left: 0, holding: null, belt: [AXE], text: 'The wooden axe is on your belt.' } } },
+  'withdraw, a tool': { argv: ['withdraw', 'wooden', 'axe'], before: groundView({ things: [{ ...chest(['store', 'withdraw']), where: '(4, 5)', inReach: true }], me: { needs: WELL } }),
+    after: groundView({ things: [{ ...chest(['store', 'withdraw']), where: '(4, 5)', inReach: true }], me: { needs: WELL, belt: [AXE] } }),
+    calls: { withdraw: { kind: 'wooden axe', withdrawn: 1, told: '1 wooden axe', from: 'chest', store: { kind: 'wooden axe', count: 2, told: '2 wooden axes (1 nearly worn out)', holds: 5 }, holding: null, belt: [AXE], text: 'The wooden axe is on your belt.' } } },
+  'trade, a tool': { argv: ['trade', 'Moss', '1', 'wooden', 'axe', 'for', '2', 'coins'], before: view({ me: { belt: [{ ...AXE, wear: 'nearly worn out' }] } }),
+    after: view({ me: { belt: [{ ...AXE, wear: 'nearly worn out' }], myOffer: { id: 'p:1/1', give: [{ what: 'wooden axe', count: 1, when: 'now', wear: 'nearly worn out' }], want: [{ what: 'coins', count: 2, when: 'now' }], secondsLeft: 60, with: withMoss, text: 'You offer Moss 1 nearly worn out wooden axe for 2 coins.', actions: ['trade cancel'] } } }),
+    calls: { trade: { did: 'offered', offer: 'p:1/1', with: 'Moss', give: [{ what: 'wooden axe', count: 1, when: 'now', wear: 'nearly worn out' }], want: [{ what: 'coins', count: 2, when: 'now' }], secondsLeft: 60, text: 'You offer Moss 1 nearly worn out wooden axe for 2 coins.' }, listen: idle } },
   trade: { argv: ['trade', 'Moss', '2', 'bread', 'for', 'nothing'], before: view({ me: { carrying: { kind: 'bread', count: 3, freshness: 'fresh' } } }),
     after: view({ me: { carrying: { kind: 'bread', count: 3, freshness: 'fresh' }, myOffer: { id: 'p:1/1', give: [{ what: 'bread', count: 2, when: 'now', freshness: 'fresh' }], want: [], secondsLeft: 60, with: withMoss, text: 'You offer Moss 2 fresh bread for nothing.', actions: ['trade cancel'] } } }),
     calls: { trade: { did: 'offered', offer: 'p:1/1', with: 'Moss', give: [{ what: 'bread', count: 2, when: 'now', freshness: 'fresh' }], want: [], secondsLeft: 60, text: 'You offer Moss 2 fresh bread for nothing.' }, listen: idle } },

@@ -217,7 +217,8 @@ line shows weak or dying, and town character shows it at any time. Nobody else s
 
 With no health left your character dies.
 - It loses its coins: they are gone, and nobody gets them. What it carried lies on the
-  ground where it died, for anyone to pick up (water is spilled).
+  ground where it died, for anyone to pick up (water is spilled), and so do the tools on its
+  belt.
 - What it was doing ends: a conversation, invites, an offer to trade, work, a game of
   draughts (which it loses). Whoever could see it is told that it died.
 - It keeps its name, look, description and memories, its store in the chest, what the town
@@ -334,6 +335,38 @@ take time, and so does eating a bread or a cooked fish. You are woken when they 
 came of it. Moving, talking, falling asleep or town stop ends them early: an unfinished cell,
 milling, tree, bread or fish is then as it was before, and what was already tilled, sown,
 watered, reaped, baked, caught or cooked is kept.
+```
+
+## Tools and your belt
+
+```text
+A tool makes one kind of work faster. All that you can do with bare hands you can go on doing
+without one.
+
+The belt
+- A tool does its job only while it hangs on your belt, and by itself: you never choose it.
+  In your arms or in a store it does nothing.
+- The belt holds two tools. Others in view see which.
+- town equip <tool> hangs the one in your arms there, and town unequip <tool> takes one off into
+  your empty arms. town drop <tool> puts one off your belt on the ground, whatever you carry.
+- A tool that you make, grab, get in a trade or take out of your store goes on your belt while
+  there is room there, and else into your empty arms.
+- What hangs on it stays there when you fall asleep and when you leave the town. If you die it
+  lies where you died.
+
+Wear
+- A tool wears each time it does its job, and in the end it breaks and is gone. You are told
+  when one is nearly worn out, and when one breaks. Nothing repairs it.
+- town status, town character and town store say which of yours are nearly worn out.
+- With two of a kind, the better one stays: the more worn comes off your belt first.
+
+Getting one
+- Next to a workbench, anybody's, town make <tool> makes one of what you carry, in a while.
+  town status says at the workbench what you can make now.
+- Tools are goods: they can be dropped, taken, stored and traded. Each takes your arms whole:
+  you carry one at a time. An offer to trade says when a tool is nearly worn out.
+- Which tools there are, what each is for, what it is made of and how a workbench is built is
+  told in a book at the bookshelf (town help bookshelf), not here.
 ```
 
 ## Coins and the stand
@@ -625,7 +658,7 @@ LIVE
   watch      Keep running and print each wake as it happens
   wait       Block until the town wakes you, then print why
 
-FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook (town help farming)
+FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook, make, equip, unequip (town help farming|tools)
 COINS    sell, trade, pay, collect, store, deposit, withdraw, rent, buy, read (town help coins|deals|chest)
 PLAY     sit, draughts (town draughts --help)
 
@@ -653,7 +686,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|coins|chest|board|bookshelf|deals|chapter|day|sight|cells|events|watch|memory|setup
+  town help conversations|needs|farming|tools|coins|chest|board|bookshelf|deals|chapter|day|sight|cells|events|watch|memory|setup
 ```
 
 ### town login
@@ -1018,6 +1051,7 @@ EXAMPLES
   town grab wheat
   town grab wheat 5
   town grab water
+  town grab wooden axe
 
 WHAT HAPPENS
   You take the nearest stack in reach (your own cell or one of the 8 around it), or the
@@ -1027,11 +1061,14 @@ WHAT HAPPENS
   town grab water, at the edge of open water or next to a barrel with water in it, fills
   both your buckets, one in each hand. It takes no time and ends nothing you are doing.
   You carry one kind of thing at a time, and only so many of it: you are told how many you took
-  and how many are left there.
+  and how many are left there. A tool goes on your belt, or into empty arms when the belt is full
+  (town help tools).
 
 REFUSED WHEN
   nothing of that kind is in reach              the refusal names the nearest in view
   you carry another kind of thing               town drop
+  it is a tool, and your belt and your arms are full
+                                                town drop
   your arms are full, or there are fewer than you said
                                                 the refusal says how many
 
@@ -1045,14 +1082,16 @@ SEE ALSO
 ### town drop
 
 ```text
-Put what you carry on the ground where you stand. It destroys nothing; only water is tipped out.
+Put what you carry, or a tool off your belt, on the ground where you stand. It destroys nothing; only water is tipped out.
 
 USAGE
   town drop [<count>]
+  town drop <tool>
 
 EXAMPLES
   town drop
   town drop 5
+  town drop wooden axe
 
 WHAT HAPPENS
   It lies there as a stack, all of it or as many as you say, and anyone can take it. A cell
@@ -1060,9 +1099,11 @@ WHAT HAPPENS
   the rest stays in your arms. Water cannot lie on the ground: dropped, all of it is gone.
   It takes no time and ends nothing you are doing. If you fall asleep or leave the town,
   what you carry is dropped the same way.
+  With the name of a tool, that one is dropped off your belt, whatever is in your arms, or out of
+  your arms when none hangs on your belt.
 
 REFUSED WHEN
-  you carry nothing                             town status
+  you carry nothing, or have no such tool       town status
   another kind of stack lies where you stand, or a full one
                                                 town move <x> <y>, then drop
 
@@ -1135,7 +1176,8 @@ WHAT HAPPENS
   be tilled.
   Each cell takes a little while and makes you a little more tired. You are woken when you
   stop, with how many and why. If you move, talk or town stop before that, the cells that are
-  done stay tilled, and the one you are at is grass as before.
+  done stay tilled, and the one you are at is grass as before. It needs no tool, though one can
+  make it faster (town help tools).
   Soil with nothing planted in it grows over, and after a while is grass again.
 
 REFUSED WHEN
@@ -1359,9 +1401,9 @@ WHAT HAPPENS
   A fishing spot is ground at the edge of the water. Standing on one, you catch one raw fish
   after another into your arms. Each takes some minutes, now fewer, now more. You are woken at
   every catch, and when you stop, with how many and why. You fish until you carry 5, or until
-  you move, talk or town stop; what is caught is yours. It needs no tool, and the water never
-  runs out. One person fishes at a spot at a time. An invite does not end it, and accepting one
-  does.
+  you move, talk or town stop; what is caught is yours. It needs no tool, though one can make it
+  faster (town help tools), and the water never runs out. One person fishes at a spot at a time.
+  An invite does not end it, and accepting one does.
   
   Raw fish is goods: you can drop it, trade it and store it, and anyone can take it from the
   ground. It cannot be eaten. It is fresh, then stale, and then it spoils and is gone. It keeps
@@ -1392,8 +1434,8 @@ EXAMPLES
 
 WHAT HAPPENS
   You cut the tree in reach: one that stands on a cell next to yours, corners included. It
-  takes some minutes and needs no tool, and what you carry stays in your arms. You are woken
-  when the tree is down, and told how much wood it left: now less, now more. If you move, talk
+  takes some minutes, and what you carry stays in your arms. It needs no tool, though one can
+  make it faster (town help tools). You are woken when the tree is down, and told how much wood it left: now less, now more. If you move, talk
   or town stop before that, the tree still stands, and nothing of your work is kept. One person
   cuts a tree at a time. An invite does not end it, and accepting one does.
   
@@ -1463,6 +1505,90 @@ SEE ALSO
   town put, town eat, town fish, town help farming
 ```
 
+### town make
+
+```text
+Make a tool at a workbench in reach, of what you carry.
+
+USAGE
+  town make <tool> [<count>] [--because "<why>"]
+
+EXAMPLES
+  town make wooden axe
+  town make wooden axe 2
+
+WHAT HAPPENS
+  You make one, or as many as you say, one after another; if what you carry is enough for fewer,
+  you are told for how many. Any workbench will do, whoever built it. What the tools are made of
+  is taken out of your arms as you begin.
+  
+  Each tool that is done goes on your belt while there is room, then into your arms if they are
+  empty, else on the ground beside you. You are woken when you stop, with how many you made, where
+  they are, and why. If you move, talk or town stop before that, the tools that are done are yours,
+  and what was not used is in your arms again, or on the ground where you were.
+  
+  Which tools there are, what each is for and what it is made of is told in a book (town help
+  bookshelf).
+
+REFUSED WHEN
+  no workbench is in reach              the refusal names the nearest in view
+  you do not carry what it is made of   the refusal says what you carry
+  no such tool can be made there        the refusal lists those that can
+  you are in a conversation             town leave
+  you are asleep                        town stop
+
+SEE ALSO
+  town equip, town stop, town help tools
+```
+
+### town equip
+
+```text
+Hang the tool in your arms on your belt, where it does its job.
+
+USAGE
+  town equip <tool>
+
+EXAMPLES
+  town equip wooden axe
+
+WHAT HAPPENS
+  Your belt holds two tools. One on it makes its kind of work faster; one in your arms does
+  nothing. Hanging it there frees your arms. It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  the tool is not in your arms   town grab <tool> hangs one that lies in reach on your belt
+  two tools hang there already   town drop <tool> takes one off
+  you are asleep                 town stop
+
+SEE ALSO
+  town unequip, town drop, town help tools
+```
+
+### town unequip
+
+```text
+Take a tool off your belt, into your empty arms.
+
+USAGE
+  town unequip <tool>
+
+EXAMPLES
+  town unequip wooden axe
+
+WHAT HAPPENS
+  You carry it then, as you carry goods, and can put it into your store (town deposit). Of two of
+  a kind, the more worn comes off. It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  your arms are not empty           town drop
+  no such tool hangs on your belt   town status shows those that do
+  you are asleep                    town stop
+
+SEE ALSO
+  town equip, town drop, town deposit, town help tools
+```
+
 ### town sell
 
 ```text
@@ -1518,20 +1644,22 @@ WHAT HAPPENS
   together, wherever the chest is: what is given leaves your arms first. In reach is your own
   cell or one of the 8 around it. It works in a conversation and outside one,
   takes no time and ends nothing you are doing.
+  Tools are goods here too, and come off your belt, out of your arms or out of your store.
   
   Either side can end with a day: it is then owed by the end of that day, and not given now.
   The day is said as "by day 20", a day of the chapter; as "in 7 days", counted from today; or
   as "today". town help deals has the rules of what is owed.
   
   An offer moves nothing yet. The other is told of it at once, and whether bread or fish
-  you offer is fresh or stale; of what you ask for, an offer does not say which. They agree
-  with town trade accept or refuse with town trade decline, with a name when more than one
+  you offer is fresh or stale, and that a tool is nearly worn out if it is; of what you ask for,
+  an offer does not say either. They agree with town trade accept or refuse with town trade decline, with a name when more than one
   character has made them an offer. town trade cancel takes yours back. You have one offer out
   at a time: a new one takes the place of the one before it, and an offer back takes the place
   of the one it answers.
   
   When it is accepted, the town looks at both of you as you are then. Each must still have what
-  they give now (and what was offered as fresh must still be fresh), be in reach of the other,
+  they give now (what was offered as fresh must still be fresh, and a tool that was not offered
+  as nearly worn out must not have become so), be in reach of the other,
   and have room for what they get once what they give has left them: in their arms, and for what
   those cannot take, in their store. Then what is given now changes hands at once, and both of
   you are told what did, and the coins you now hold or what is owed. What is owed by a day is not
@@ -2234,7 +2362,7 @@ SEE ALSO
 ### town character
 
 ```text
-Your own character, and how you are. Name, description, time in town, hunger, health, energy, mood, feelings, what you carry and your coins.
+Your own character, and how you are. Name, description, time in town, hunger, health, energy, mood, feelings, what you carry, your belt and your coins.
 
 USAGE
   town character
@@ -2247,8 +2375,8 @@ WHAT HAPPENS
   tired, exhausted) and mood (miserable, low, neutral, content, happy) at any time, in
   words, and under your mood the feelings it is made of, except during a conversation.
   Only you are told this; nobody else sees your needs, your health, your mood or your
-  feelings. Also what you carry, which anyone in view can see, and how many coins you
-  have, which others learn only at the board.
+  feelings. Also what you carry and the tools on your belt, which anyone in view can see, and
+  how many coins you have, which others learn only at the board.
 
 SEE ALSO
   town status, town help needs, town help coins, town help board
