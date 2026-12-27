@@ -116,8 +116,8 @@ test('the view by cells: your own first and by what grows where, then people, th
     '  the pond         15-16: 29; 17-19: 28-29',
     '  further off, the nearest cell of each: the cliffs at the falls (31, 11), the lake (37, 34), the south woods (41, 34), the north-east woods (52, 14), the waterfall (26, 13), the high pool (28, 8)',
     'Open grass where a building would fit:',
-    '  23-29: 45-52',
-    '  9-18: 43-47',
+    '  17-30: 45-55',
+    '  9-16: 43-47',
     '',
   ].join('\n'));
   // On first sight each place is described, in full; status and look have the one view, and one memory of it.
@@ -135,9 +135,9 @@ test('the busy spot by its cells is no longer than it was by distances (town-zy8
   assert.ok(length <= LENGTH_BEFORE, `${length} characters, ${LENGTH_BEFORE} before`);
 });
 
-// Not yet: 3,505 characters, 630 too many. The part `New to you:` is 1,053 of them, and has room for 423. The descriptions are
-// the map's, and most of what they say is where a place is, which its cells tell now: said as what it is alone ("A small
-// orange house."), they fit.
+// Not yet: 3,505 characters, 630 too many. The part `New to you:` is 1,053 of them, and has room for 423. The descriptions in this
+// spot are the old town's. The map of the new one (data/places.ts there) says what a place is and no more ("A small wood."): with
+// its words for the seven places that are in both, it is 3,010. The other three are buildings that the new town does not have.
 test('and no longer the first time, with every place in it described', { todo: "the map's descriptions of places are to be shortened (town-zy8.7)" }, async () => {
   const [first] = await printed(now, ['look']);
   const { length } = inViewOf(first);
