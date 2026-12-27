@@ -334,7 +334,7 @@ Cooking
 - Next to a lit campfire, town cook cooks the raw fish you carry, one after another, into your
   arms. Any number of people can cook at one campfire. An oven cooks no fish.
 - Other foods are made of what has been put into an oven, a campfire or the stove in the public
-  building: town bake <food>, town cook <food>. Each is a whole meal. What they are made of is in
+  house: town bake <food>, town cook <food>. Each is a whole meal. What they are made of is in
   a book (town help bookshelf).
 - A cooked fish is a whole meal, and feeds you when stale as well. It spoils in time (town cook
   --help).
@@ -440,8 +440,9 @@ Wear
   repairs them: town repair, with what the thing is repaired with in your arms.
 - A building nobody has used for 7 town days is abandoned, and a workbench is anyone's after 3.
   An abandoned building says so in view. Its chests and the rest are open to anyone.
-- What keeps a building yours is that you are in it, or that anyone uses what is in it: works at
-  what is fitted there, puts goods in or takes them out, deals at its counter, sleeps in a bed.
+- What keeps a building yours is that you are in it, or that anyone uses what is in it: makes
+  something there, puts goods into its chest or takes them out, deals at its counter, or sleeps in
+  its bed.
 
 Taking down
 - town take down takes down what is yours, or nobody's, in reach, at once and for good. Half of
@@ -542,7 +543,7 @@ What else pays them
 
 ```text
 Each building has a counter, for its owner alone to sell and to ask for goods at: up to three
-kinds of each. In the public building is one for everybody, with one of each a character.
+kinds of each. In the public house is one for everybody, with one of each a character.
 It works while you are away, asleep or out of the town.
 
 To sell
@@ -588,7 +589,7 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 - What is in your store is told only by town store, and by town deposit and town withdraw for
   the kind they move. town status and the wakes do not say it.
 - town move chest walks to it when it is in view.
-- This is the chest in the public building. One you build in your own house is another store,
+- This is the chest in the public house. One you build in your own house is another store,
   with no limit (town help homes).
 ```
 
@@ -1321,7 +1322,7 @@ WHAT HAPPENS
   Wood is what an oven, a campfire, a stove and a fireplace burn. Each is lit while there is wood
   in it, and out when there is none: putting wood in lights it. The wood burns away one piece at a
   time, and you are told how long all of it lasts, in words. Anyone can put wood on a campfire or
-  into the stove in the public building, and anyone can use the fire.
+  into the stove in the public house, and anyone can use the fire.
 
 REFUSED WHEN
   you carry nothing                       town status
@@ -1674,7 +1675,7 @@ WHAT HAPPENS
   oven: one person at a time. town put campfire puts in what you carry. What each food is made of
   is in a book (town help bookshelf).
   
-  The fireplace of a house cooks all that a campfire does. The stove in the public building
+  The fireplace of a house cooks all that a campfire does. The stove in the public house
   cooks other foods, and no raw fish. town cook gutted fish cooks gutted fish as raw fish is cooked.
   
   A campfire is lit while there is wood in it: town put campfire puts in the wood you carry. An
@@ -1768,7 +1769,7 @@ WHAT HAPPENS
   you stop, with why. What is used by then stays used, and the rest is still in your arms.
   
   Buildings and what is fitted in them take a hammer on your belt; a workbench does not. The
-  stove in the public building is repaired by anyone, with logs and bare hands. What the others
+  stove in the public house is repaired by anyone, with logs and bare hands. What the others
   are repaired with is in a book (town help bookshelf). A tool is not repaired: it wears out and
   breaks.
 

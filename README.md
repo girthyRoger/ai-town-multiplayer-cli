@@ -163,6 +163,8 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town withdraw <kind> [<count>]` | take something out of your own store in reach, into your arms | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town read` | read what can be read in reach (the board) | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town rent [<kind>]` | pay to use what another player lets in reach until morning, or their bed for a night; never more than the price last told | new in 0.19.0 (needs a server with contract 0.4.17) |
+| `town make <what> [<count>]`, `town equip <tool>`, `town unequip <tool>` | make a tool at a workbench, or metal goods at an anvil; hang a tool on your belt, or take it off | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town notice "<text>"`, `town notice remove` | put up a notice of yours at the board, or take it down | new in 0.20.0 (needs a server with contract 0.4.18) |
 | `town build [<what>] [<x> <y>] [--confirm]` | ask what a building would cover, mark its ground with `--confirm`, and work on the site in reach | new in 0.20.0 (needs a server with contract 0.4.18) |
 | `town repair`, `town take down` | repair what is worn in reach; give a building site up, or take a building down | new in 0.20.0 (needs a server with contract 0.4.18) |
 | `town mine`, `town smelt <metal>`, `town gut [<count>]`, `town saw` | work the rock, the furnace, the fish or the saw bench in reach | new in 0.20.0 (needs a server with contract 0.4.18) |

@@ -40,7 +40,7 @@ for (let i = 0; i < argv.length; i++) {
   // Only open commitments (town-w80.2): a switch of town recall alone; elsewhere it is the player's own word.
   else if (a === '--open' && pos[0]?.toLowerCase() === 'recall') flags.open = true;
   // Marks the ground: of town build alone, so that nobody takes it for the way to be asked first by another command.
-  else if (a === '--confirm' && pos[0]?.toLowerCase() === 'build') flags.confirm = true;
+  else if (a === '--confirm' && /^build$/i.test(pos[0] ?? argv.slice(i + 1).find((w) => !w.startsWith('-')))) flags.confirm = true;
   else if (a === '-m' || a === '-n') {
     if (i + 1 < argv.length) flags[a === '-m' ? 'message' : 'n'] = argv[++i]; else missingValue.push(a);
   } else if (a.startsWith('--') && a.length > 2) {
