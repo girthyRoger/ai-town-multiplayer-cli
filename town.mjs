@@ -19,7 +19,7 @@ const pos = [];
 const VALUE_FLAGS = new Set(['timeout', 'because', 'persona', 'character', 'importance', 'limit', 'forward-to', 'id', 'message', 'secret']);
 const SWITCHES = {
   '--json': 'json', '--version': 'version', '-v': 'version', '--force': 'force', '-f': 'force', // for watch: -f is --follow
-  '--follow': 'follow', '--replace': 'replace', '--wait': 'wait', '--with-token': 'withToken', '--help': 'help', '-h': 'help', '--all': 'all', '--confirm': 'confirm',
+  '--follow': 'follow', '--replace': 'replace', '--wait': 'wait', '--with-token': 'withToken', '--help': 'help', '-h': 'help', '--all': 'all',
 };
 // Free text: what follows is the player's own words, dashes and all. After `--`, what any other command is given is none of its flags:
 // a player may be called "--help".
@@ -39,6 +39,8 @@ for (let i = 0; i < argv.length; i++) {
   }
   // Only open commitments (town-w80.2): a switch of town recall alone; elsewhere it is the player's own word.
   else if (a === '--open' && pos[0]?.toLowerCase() === 'recall') flags.open = true;
+  // Marks the ground: of town build alone, so that nobody takes it for the way to be asked first by another command.
+  else if (a === '--confirm' && pos[0]?.toLowerCase() === 'build') flags.confirm = true;
   else if (a === '-m' || a === '-n') {
     if (i + 1 < argv.length) flags[a === '-m' ? 'message' : 'n'] = argv[++i]; else missingValue.push(a);
   } else if (a.startsWith('--') && a.length > 2) {
@@ -343,8 +345,8 @@ async function post(url, kind, fn, args, token) {
   const whole = String(body.errorMessage || '');
   // A server from before versions does not know the `contract` argument.
   if (/extra field `contract`/.test(whole)) throw mismatch('server', null, args.contract);
-  // A server from before a command took this argument: eat's food (contract 0.4.5), till's count and box, read's book, look's about, drop's tool, buy's what.
-  const extra = /extra field `(food|count|book|about|tool|box|what)`/.exec(whole)?.[1];
+  // A server from before a command took this argument: eat's food (contract 0.4.5), till's count and box, read's book, look's about, drop's tool, buy's what, rent's kind and price.
+  const extra = /extra field `(food|count|book|about|tool|box|what|kind|price)`/.exec(whole)?.[1];
   if (extra) throw Object.assign(new NoSuchFunction(`The server's ${fn} takes no ${extra}.`), { argument: extra });
   if (body.errorData === undefined && /Could not find (public )?function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
   if (IN_STEPS.has(fn) && body.errorData === undefined && /Server Error/.test(whole)) throw new NetErr(`server error HTTP ${res.status}`, { sent: true, changes });
@@ -733,6 +735,35 @@ const because = () => (flags.because !== undefined ? { because: String(flags.bec
 const msgLine = (m) => `${m.authorName}: "${m.text}"`;
 const leftMsgLine = (m) => `${m.authorName} (after you left): "${m.text}"`;
 
+// ---------- prices told ----------
+// An owner may change a price at any time. So `town rent` and `town buy` pay no more than what was last told in reach, which is
+// kept in this folder: what `rent` and `buy` call it, and the price.
+const pricesIn = (v) => {
+  const near = (v.things || []).filter(inReach), rent = {};
+  for (const t of near) if (t.rent && !t.rent.paid) rent[calledOf(t)] ??= t.rent.price; // of two alike the nearest, as the town takes them
+  return { rent, buy: forSale(near) };
+};
+function notePrices(v) {
+  const s = latestState(), prices = pricesIn(v);
+  if (JSON.stringify(s.prices) === JSON.stringify(prices)) return;
+  state = { ...s, prices };
+  saveState(state);
+}
+/** Asked more than was told, the town takes nothing and says the price: that is told then, and the same command again agrees to it. */
+async function atToldPrice(command, kind, send) {
+  // Unnamed, it is the one thing there is; with more, which of them is the town's to say.
+  const priceIn = ({ [command]: told = {} } = {}) => (kind ? told[kind.toLowerCase()] : Object.keys(told).length === 1 ? Object.values(told)[0] : undefined);
+  const price = priceIn(latestState().prices);
+  try { return await coinsCall(() => send(price === undefined ? {} : { price })); } catch (e) {
+    const v = price !== undefined && / now\.$/.test(e.message) ? await after() : null, asked = v && priceIn(pricesIn(v));
+    if (asked > price) {
+      notePrices(v);
+      e.hint = [`${['town', command, ...pos].join(' ')}    pays ${coins(asked)}${command === 'buy' ? ' each' : ''}`];
+    }
+    throw e;
+  }
+}
+
 // ---------- the one layout (town-ol3.4) ----------
 // Every command that succeeds prints from the same parts, in the same order, under the same
 // labels: the result, You, In view, Good to know, Next. What goes in each part is the server's
@@ -799,9 +830,9 @@ const THING_STATE = {
 const THING_ACTION = {
   eat: (t, food) => [`town eat ${food}`, t.kind === 'berry bush' ? `eat at the ${t.kind} next to you` : `eat ${isMany(food) ? 'some' : 'one'} ${food}`],
   pick: () => ['town pick', 'pick berries off the bush, into your arms'],
-  grab: (t) => (['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
+  grab: (t, kind) => (kind ? [`town grab ${kind}`, `take ${kind} back out of the ${calledOf(t)}`] : ['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
   // What players put up (epics town-b4k to town-mzt).
-  build: () => ['town build', 'work on the building site: what was brought to it is built in'],
+  build: (t, kind) => (kind ? [`town build ${kind}`, `build ${aThing(kind)} into this house`] : ['town build', 'work on the building site: what was brought to it is built in']),
   'take down': (t) => ['town take down', t.kind === 'building site' ? 'give the building site up; what was brought lies there' : `take the ${calledOf(t)} down, for good`],
   repair: (t) => ['town repair', `repair the ${calledOf(t)} with what you carry`],
   mine: (t) => ['town mine', `mine the ${t.kind} next to you; its ore lies at your feet`],
@@ -821,12 +852,15 @@ const THING_ACTION = {
   fish: () => ['town fish', 'catch raw fish where you stand, into your arms'],
   cook: (t, food) => (!food || / fish$/.test(food) ? [`town cook${food ? ` ${food}` : ''}`, `cook the ${food ?? 'raw fish'} you carry, into your arms`] : [`town cook ${food}`, `cook ${food} of what is in the ${calledOf(t)}, into your arms`]),
   make: (t, what) => [`town make ${what}`, `make ${isMany(what) ? what : aThing(what)} of what ${t.kind === 'workbench' ? 'you carry' : `is in the ${t.kind}`}`],
+  gut: () => ['town gut', 'gut the raw fish you carry with your knife, so that it keeps longer'],
+  equip: (t, tool) => [`town equip ${tool}`, 'hang it on your belt'],
+  unequip: (t, tool) => [`town unequip ${tool}`, 'take it off your belt, into your arms'],
   chop: () => ['town chop', 'cut down the tree next to you; its wood lies where it stood'],
-  sell: (t) => ['town sell', t.kind === 'counter' ? 'bring what you carry to whoever asks for it here, and be paid at once' : `sell what you carry at the ${t.kind}`],
-  rent: (t) => ['town rent', `pay ${t.rent ? coins(t.rent.price) : 'the fee'} ${t.kind === 'bed' ? 'for a night in the bed' : `to use the ${t.kind} until morning`}`],
+  sell: (t) => { const order = orderFor(t); return ['town sell', order ? `bring ${manyOf(order)} that ${order.who} asks for here, and be paid ${coins(order.price)} each at once` : t.kind === 'counter' ? 'bring what you carry to whoever asks for it here, and be paid at once' : `sell what you carry at the ${t.kind}`]; },
+  rent: (t) => [`town rent ${calledOf(t)}`, `pay ${t.rent ? coins(t.rent.price) : 'the fee'} ${t.kind === 'bed' ? 'for a night in the bed' : `to use the ${t.kind} until morning`}`],
   notice: () => ['town notice "…"', 'put up a notice of yours, in place of the one before'],
   read: (t, book) => (t.kind === 'town map' ? ['town read map', 'read the map of the town'] : book ? [`town read ${book}`, `read the book "${titleOf(t, book)}"`] : ['town read', `read the ${t.kind}`]),
-  buy: (t, what) => [`town buy ${what}`, t.kind === 'counter' ? `buy ${isMany(what) ? 'some' : 'one'} ${what} at the ${t.kind}; with a number, that many` : `buy the book "${titleOf(t, what)}"`],
+  buy: (t, what) => [`town buy ${what}`, t.kind === 'counter' ? `buy ${isMany(what) ? 'some' : 'one'} ${what} at the ${t.kind}${forSale([t])[what] ? `, for ${coins(forSale([t])[what])}` : ''}; with a number, that many` : `buy the book "${titleOf(t, what)}"`],
   store: (t) => ['town store', `see what is in your store in the ${t.kind}`],
   deposit: (t) => ['town deposit', `put what you carry into your store in the ${t.kind}`],
   withdraw: (t) => ['town withdraw <kind>', `take that kind out of your store in the ${t.kind}, into your arms`],
@@ -834,12 +868,21 @@ const THING_ACTION = {
   pay: () => ['town pay <number>', 'pay what you owe on that debt'],
   collect: (t, kind) => [`town collect${kind ? ` ${kind}` : ''}`, `take the ${kind ? `${kind} ` : 'goods '}kept for you at the ${t.kind} into your arms`],
 };
+/** What is on a counter, as the server tells it in reach of one (contract 0.4.18): goods by a name of many, "planks". */
+const manyOf = (ware) => ware.told.replace(/^\d+ /, '');
+/** What others sell at these counters, by either of its names: the lowest price, at which the town sells. */
+function forSale(things) {
+  const prices = {};
+  for (const ware of things.flatMap((t) => t.counter?.forSale ?? [])) if (!ware.mine) for (const name of [ware.kind, manyOf(ware)]) prices[name] = Math.min(ware.price, prices[name] ?? Infinity);
+  return prices;
+}
+/** The order at a counter that what you carry (`carrying`, beside the thing) would be brought for: the one that pays the most. */
+const orderFor = (t) => (t.counter?.wanted ?? []).filter((o) => !o.mine && o.kind === t.carrying?.kind).reduce((best, o) => (best?.price >= o.price ? best : o), undefined);
 const titleOf = (t, book) => (t.books || []).find((b) => b.book === book)?.title ?? book;
 // Those that name what they are done with after the verb: "read farming".
-const NAMES_WHAT = ['plant', 'read', 'buy', 'eat', 'bake', 'cook', 'make', 'smelt'];
+const NAMES_WHAT = ['plant', 'read', 'buy', 'eat', 'bake', 'cook', 'make', 'smelt', 'grab', 'put', 'build', 'equip', 'unequip'];
 function commandFor(t, action) {
   if (THING_ACTION[action]) return THING_ACTION[action](t);
-  if (action === `put ${t.kind}`) return THING_ACTION.put(t);
   const [verb, ...what] = action.split(' ');
   return NAMES_WHAT.includes(verb) ? THING_ACTION[verb](t, what.join(' ')) : null;
 }
@@ -1082,8 +1125,7 @@ const paySteps = (p, add) => { if (p.actions?.includes('pay')) for (const n of (
 /** Next to the board: the debts you can pay there, and what is kept for you there, by kind when there are several. */
 function boardSteps(t, me, add) {
   if (t.actions?.includes('pay')) for (const d of (me.debts || []).filter((x) => x.mine && x.state !== 'unpaid').slice(0, 3)) payStep(d.number, d.with.name, add, `, at the ${t.kind}`);
-  // What waits at a counter is told in its own words alone.
-  const kinds = t.kind === 'counter' ? [] : (me.kept?.items || []).map((i) => i.kind);
+  const kinds = (t.kind === 'counter' ? t.counter?.waiting : me.kept?.items)?.map((i) => i.kind) ?? [];
   if (t.actions?.includes('collect')) for (const kind of kinds.length > 1 ? kinds : [undefined]) add(...THING_ACTION.collect(t, kind));
 }
 const tradeStep = (p, add) => add(`town trade ${nameArg(p.name)} <give> for <want>`, `offer ${p.name} a trade`);
@@ -1174,7 +1216,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     const farm = (v.things || []).filter(isFarm);
     // A bed is rented and let as an oven is; sleeping in it is below.
     for (const t of (v.things || []).filter((x) => isFarm(x) || x.kind === 'bed')) {
-      for (const [command, does] of commandsAt({ ...t, actions: t.actions?.filter((a) => a !== 'pay' && a !== 'collect') })) add(command, does);
+      for (const [command, does] of commandsAt({ ...t, carrying: me.carrying, actions: t.actions?.filter((a) => a !== 'pay' && a !== 'collect') })) add(command, does);
       boardSteps(t, me, add);
     }
     // And the walk to the nearest one, of a kind that is not in reach.
@@ -1190,6 +1232,8 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     const door = (v.things || []).find((t) => t.actions?.includes('door'));
     if (door && nextTo(door)) add('town door', `go through the door: it ${THING_STATE[door.state]?.(door) ?? 'leads elsewhere'}`);
     else if (door && !me.moving) add('town move door', walkTo(door));
+    // What could be built into the room you are in, your own house (town-mzt.2).
+    for (const [command, does] of commandsAt(me.inside ?? {})) add(command, does);
     // The draughts table (town-7lw.1): a chair at it when next to it, else the walk there.
     const table = (v.things || []).find((t) => t.actions?.includes('sit'));
     if (table && nextTo(table)) {
@@ -1221,13 +1265,11 @@ function nextSteps(v, { all = false, commit = null } = {}) {
   if (free && me.seated && !busy) add('town stop', 'get up from the table');
   if (free && others && !busy && me.carrying) {
     for (const [command, does] of commandsAt(me.carrying)) add(command, does);
-    // The server offers neither of these two. A belt holds two.
-    if (isTool(me.carrying.kind) && (me.belt ?? []).length < 2) add(`town equip ${me.carrying.kind}`, 'hang it on your belt');
-    if (me.carrying.kind === 'raw fish' && (me.belt ?? []).some((tool) => /knife$/.test(tool.kind))) add('town gut', 'gut the raw fish you carry with your knife, so that it keeps longer');
     // Not where another kind of stack lies: a cell holds one kind.
     if (me.carrying.kind === 'water') add('town drop', 'tip out the water you carry');
     else if (!(v.things || []).some((t) => isStack(t) && underMe(t, me) && t.kind !== me.carrying.kind)) add('town drop', `put the ${me.carrying.kind} you carry on the ground, ${me.seated ? 'beside your chair' : 'where you stand'}`);
   }
+  if (free && others && !busy) for (const [command, does] of (me.belt ?? []).flatMap(commandsAt)) add(command, does);
   if (free && others) add('town move <x> <y>', 'walk to any cell');
   if (busy) add('town stop', `stop ${busy}${me.seated ? ', and get up from the table' : ''}`);
   else if (me.moving && free) add('town stop', 'stop walking'); // not the walk an invite or a conversation makes
@@ -1289,6 +1331,7 @@ function draughtsLines(g, full = g?.yourTurn) {
  * parts (Conversation) after You; `after`: after In view (Recent). `effects`: Good to know.
  */
 function frame(v, { result = [], needs, view = null, middle = [], after = [], effects = [], board = false, steps = nextSteps(v) } = {}) {
+  if (view || steps.some(([command]) => /^town (rent|buy) /.test(command))) notePrices(v);
   return [
     ...result,
     youLine(v, needs),
@@ -1563,6 +1606,7 @@ const OWN_MORE_TEXT = {
   keptSpoiled: 'something kept for you spoiled',
   toolWorn: 'a tool of yours is nearly worn out', toolBroke: 'a tool of yours broke', worked: 'your work ended',
   notDone: 'a command of yours was not done after all',
+  takings: 'you were paid, or had coins back',
   built: 'something was built', lapsed: 'something that was put up is gone, or nobody\'s', takenDown: 'something was taken down', movedAside: 'you were moved aside',
 };
 // Servers before 0.18.1 count news of your own as "others" too, with no name: there is nobody to count then.
@@ -2203,15 +2247,11 @@ async function begun(kinds, r, what = { already: 'at it', start: 'You begin.' })
 
 /** A command for work that came with contract 0.4.18, and is told by the server alone. `args`: what was typed for it. */
 const workAt = (fn, kinds, args = () => ({})) => async () => begun(kinds, await coinsCall(() => mutate(fn, { ...args(), ...because() })));
-/** All that a command takes is how many: `does` says of what, to someone who names a kind. */
-const onlyCount = (command, does) => () => {
+/** All that a command takes is how many: `does` says of what, to someone who names a kind. `itself`: a way to name just that. */
+const onlyCount = (command, does, itself) => () => {
   const { kind, count } = kindAndCount();
-  if (kind) misuse(`town ${command} takes only how many ("${kind}" is not a number): ${does}.`, command, { hint: [`town ${command}${count === undefined ? '' : ` ${count}`}`] });
+  if (kind && !itself?.test(kind)) misuse(`town ${command} takes only how many ("${kind}" is not a number): ${does}.`, command, { hint: [`town ${command}${count === undefined ? '' : ` ${count}`}`] });
   return count === undefined ? {} : { count };
-};
-const takesNothing = (command, does) => () => {
-  if (pos.length) misuse(`town ${command} takes no "${pos.join(' ')}": ${does}.`, command, { hint: [`town ${command}`] });
-  return {};
 };
 
 // "[kind] [count]", as typed: a number, last or first, is the count, and the rest is the kind.
@@ -2238,6 +2278,7 @@ async function cmdGrab() {
   const r = await farm('grab', kindAndCount());
   const what = r.kind === 'water'
     ? `You filled ${r.taken} bucket${r.taken === 1 ? '' : 's'} with water${r.from ? ` from the ${r.from}. ${looksNow(r.from, r.state)}` : '.'}`
+    : r.from ? `You took ${goods(r, r.taken)} out of the ${r.from}${r.left ? `; ${r.left} more there ${r.left === 1 ? 'is' : 'are'} yours to take` : ''}.${r.text ? ` ${r.text}` : ''}`
     : `You took ${goods(r, r.taken)}; ${r.left ? `${r.left} left` : 'none is left'} there.${r.text ? ` ${r.text}` : ''}`;
   done(await after(), [what], { json: r });
 }
@@ -2261,7 +2302,7 @@ async function cmdDrop() {
 }
 
 // Into a barrel or an oven in reach. The kind is the thing it goes into: what goes in is what you
-// carry, so "flour in the oven" is not guessed at (what is in an oven cannot be taken out again).
+// carry, so "flour in the oven" is not guessed at (town grab is what takes goods out again).
 async function cmdPut() {
   const at = pos.findIndex((w) => /^(in|into)$/i.test(w));
   const args = kindAndCount(pos.slice(at + 1));
@@ -2316,7 +2357,7 @@ const paidSays = (r) => `${r.text} You have ${coins(r.coins)} now.`;
 async function cmdBuy() {
   const { kind, count } = kindAndCount();
   if (!kind) misuse('Buy what? Name a book on the bookshelf, or goods at a counter.', 'buy', { hint: ['town status    lists them, with the bookshelf or the counter in reach'] });
-  const r = await coinsCall(() => mutate('buy', { what: kind, ...(count === undefined ? {} : { count }) }).catch((e) => {
+  const r = await atToldPrice('buy', kind, (price) => mutate('buy', { what: kind, ...(count === undefined ? {} : { count }), ...price }).catch((e) => {
     // A server from before counters sells books alone.
     if (e.argument !== 'what' || count !== undefined) throw e;
     return mutate('buy', { book: kind });
@@ -2324,8 +2365,8 @@ async function cmdBuy() {
   done(await after(), [paidSays(r)], { json: r });
 }
 async function cmdRent() {
-  if (pos.length && !/^(the )?(oven|windmill)$/i.test(pos.join(' '))) misuse(`town rent takes no "${pos.join(' ')}": it pays for what is in reach.`, 'rent', { hint: ['town rent'] });
-  const r = await coinsCall(() => mutate('rent', {}));
+  const kind = pos.join(' ').replace(/^(an?|the) /i, '').trim();
+  const r = await atToldPrice('rent', kind, (price) => mutate('rent', { ...(kind ? { kind } : {}), ...price }));
   done(await after(), [paidSays(r)], { json: r });
 }
 
@@ -2359,10 +2400,12 @@ async function cmdWant() {
 // and nowhere else: `store` lists every kind it holds, and the other two say what it then has of theirs.
 // One without a limit, a chest in your own house, says none, and lists only what is in it.
 const storedText = (i) => `${i.told ?? `${i.kind} ${i.count}`}${i.holds === undefined ? '' : ` of ${i.holds}`}${i.freshness ? ` (${i.freshness})` : ''}`;
+/** Where that is: your store, or, in a house that is nobody's any more, what the server calls the chest. */
+const storeOf = (r, kind) => r.called ?? `your store in the ${kind}`;
 async function cmdStore() {
   if (pos.length) misuse(`town store takes no "${pos.join(' ')}": it lists what is in your store.`, 'store', { hint: ['town store'] });
   const r = await coinsCall(() => call('query', 'store'));
-  done(await after(), [`Your store in the ${r.kind}: ${r.items.map(storedText).join(', ') || 'nothing'}.`], { json: r });
+  done(await after(), [`${storeOf(r, r.kind).replace(/^./, (c) => c.toUpperCase())}: ${r.items.map(storedText).join(', ') || 'nothing'}.`], { json: r });
 }
 // What goes in is what you carry, so only how many is taken.
 const depositArgs = onlyCount('deposit', 'it puts in what you carry');
@@ -2370,13 +2413,13 @@ async function cmdDeposit() {
   const args = depositArgs();
   const r = await coinsCall(() => mutate('deposit', args));
   const unstored = r.unstored ? ` ${r.unstored} did not fit.` : '';
-  done(await after(), [`You put ${goods(r, r.deposited)} into your store in the ${r.into}. It now has ${storedText(r.store)}.${unstored}${stillCarry(r)}`], { json: r });
+  done(await after(), [`You put ${goods(r, r.deposited)} into ${storeOf(r, r.into)}. It now has ${storedText(r.store)}.${unstored}${stillCarry(r)}`], { json: r });
 }
 async function cmdWithdraw() {
   const args = kindAndCount();
   if (!args.kind) misuse('Withdraw what? Name one kind of thing.', 'withdraw');
   const r = await coinsCall(() => mutate('withdraw', args));
-  done(await after(), [`You took ${goods(r, r.withdrawn)} out of your store in the ${r.from}. It now has ${storedText(r.store)}. ${r.text ? r.text : `You carry ${stackText(r.holding)}.`}`], { json: r });
+  done(await after(), [`You took ${goods(r, r.withdrawn)} out of ${storeOf(r, r.from)}. It now has ${storedText(r.store)}. ${r.text ? r.text : `You carry ${stackText(r.holding)}.`}`], { json: r });
 }
 
 // Trades (town-3fb.5): offer someone in reach so much for so much; accept or decline an offer; take back
@@ -2487,7 +2530,7 @@ async function cmdBuild() {
 const cmdRepair = workAt('repair', 'repairing', onlyCount('repair', 'it repairs what is in reach with what you carry'));
 async function cmdTakeDown() {
   if (cmd === 'take') pos.shift();
-  takesNothing('take down', 'it takes down what is in reach')();
+  if (pos.length) misuse(`town take down takes no "${pos.join(' ')}": it takes down what is in reach.`, 'take down', { hint: ['town take down'] });
   const r = await coinsCall(() => mutate('takeDown', {}));
   done(await after(), [r.text], { json: r });
 }
@@ -2496,8 +2539,7 @@ async function cmdTakeDown() {
 const cmdMine = workAt('mine', 'mining', onlyCount('mine', 'it mines the rocks in reach'));
 const cmdSmelt = workAt('smelt', 'smelting', () => { const { kind, ...count } = kindAndCount(); return { ...(kind ? { metal: kind } : {}), ...count }; });
 const cmdSaw = workAt('saw', 'sawing', onlyCount('saw', 'it saws the logs you carry'));
-const gutsNothing = takesNothing('gut', 'it guts all the raw fish you carry');
-const cmdGut = workAt('gut', 'gutting', () => (/^((the|my|all|raw) )*fish$/i.test(pos.join(' ')) ? {} : gutsNothing()));
+const cmdGut = workAt('gut', 'gutting', onlyCount('gut', 'it guts the raw fish you carry', /^((the|my|all|raw) )*fish$/i));
 
 // Tools (epic town-p59): made at a workbench or, of metal, at an anvil in reach, and hung on your belt or taken off it. Which there are, what they are made
 // of and where one ends up are the server's to say.

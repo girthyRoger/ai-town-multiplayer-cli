@@ -62,10 +62,10 @@ test('what a field, a windmill, an oven and the bookshelf show, and the commands
     thing('bookshelf', { books, text: 'Farming, bought; Cooking, 10 coins', actions: ['read farming', 'buy cooking'] })];
   const r = await once({ before: view({ things }) }, ['status']);
   assert.deepEqual(row(r, 'tilled soil'), ['1 cell north, by the mill', "Rowan's field, 12 cells: 8 growing, watered by Clover; 4 waiting for water. 3 of the watered cells are running low (town water)"]);
-  assert.deepEqual(row(r, 'oven'), ['1 cell south, by the mill', 'free; not lit; 4 coins a day, not paid for today (town rent)']);
+  assert.deepEqual(row(r, 'oven'), ['1 cell south, by the mill', 'free; not lit; 4 coins a day, not paid for today (town rent oven)']);
   assert.deepEqual(row(r, 'windmill'), ['1 cell south, the mill', '2 coins a day, paid for today (town mill)']);
   assert.deepEqual(row(r, 'bookshelf'), ['1 cell south, by the mill', 'Farming, bought; Cooking, 10 coins (town read farming, town buy cooking)']);
-  for (const command of ['town water', 'town rent', 'town mill', 'town read farming', 'town buy cooking']) assert.ok(next(r).includes(command), command);
+  for (const command of ['town water', 'town rent oven', 'town mill', 'town read farming', 'town buy cooking']) assert.ok(next(r).includes(command), command);
 });
 
 test('rent, buy and read a book', async () => {
