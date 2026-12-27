@@ -160,6 +160,15 @@ test('a place is described once in a world: --json counts for none, a new place 
   s.close();
 });
 
+test('a fire pit goes by the name the server gives it, in the commands too', async () => {
+  const pit = (own) => ({ id: 'pit:1', kind: 'fire pit', name: 'campfire', state: 'lit', burns: 'up to half a day', where: '(4, 5)', inReach: true, actions: ['put'], ...own });
+  const [near] = await printed(groundView({ things: [pit()] }), ['look']);
+  assert.match(near, /\n  campfire +\(4, 5\) [^\n]*\(town put campfire\)\n/);
+  assert.match(near, /\n  town put campfire +put what you carry into the campfire\n/);
+  const [far] = await printed(groundView({ things: [pit({ where: '(4, 12)', inReach: undefined, actions: [] })] }), ['look']);
+  assert.match(far, /\n  town move campfire +walk there, \(4, 12\)\n/);
+});
+
 test('your own property is listed wherever you are; a road passes what is out of view by its cells; a room is told once', async () => {
   const road = { id: 'road', name: 'the road', where: '9: 1-8', route: { ways: [
     { direction: 'east', length: 9, past: [{ name: 'the pond', where: '15-16: 3-6' }, { name: 'the mill', where: '(20, 9)' }], to: { name: 'the lake', where: '(30, 9)' } }] } };

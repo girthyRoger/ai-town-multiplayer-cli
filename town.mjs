@@ -777,14 +777,14 @@ const THING_ACTION = {
   eat: (t, food) => [`town eat ${food}`, t.kind === 'berry bush' ? `eat at the ${t.kind} next to you` : `eat ${isMany(food) ? 'some' : 'one'} ${food}`],
   pick: () => ['town pick', 'pick berries off the bush, into your arms'],
   grab: (t) => (['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
-  put: (t) => [`town put ${t.kind}`, `put what you carry into the ${t.kind}`],
+  put: (t) => [`town put ${calledOf(t)}`, `put what you carry into the ${calledOf(t)}`],
   plant: (t, crop) => [`town plant ${crop ?? '<crop>'}`, `sow ${crop ? `${crop} in ` : ''}the bare soil of your field`],
   harvest: () => ['town harvest', 'reap what is ripe in your field into your arms'],
   water: () => ['town water', 'water this field with the water you carry'],
   mill: () => ['town mill', 'turn all the wheat you carry into flour'],
   bake: (t, food) => [`town bake${food ? ` ${food}` : ''}`, `bake ${food ?? 'bread'} at the oven, into your arms`],
   fish: () => ['town fish', 'catch raw fish where you stand, into your arms'],
-  cook: (t, food) => (!food || food === 'raw fish' ? [`town cook${food ? ` ${food}` : ''}`, 'cook the raw fish you carry, into your arms'] : [`town cook ${food}`, `cook ${food} of what is in the ${t.kind}, into your arms`]),
+  cook: (t, food) => (!food || food === 'raw fish' ? [`town cook${food ? ` ${food}` : ''}`, 'cook the raw fish you carry, into your arms'] : [`town cook ${food}`, `cook ${food} of what is in the ${calledOf(t)}, into your arms`]),
   make: (t, tool) => [`town make ${tool}`, `make ${aThing(tool)} of what you carry`],
   chop: () => ['town chop', 'cut down the tree next to you; its wood lies where it stood'],
   sell: (t) => ['town sell', `sell what you carry at the ${t.kind}`],
@@ -833,6 +833,8 @@ const thingState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.sta
 const FOODS = ['bread', 'cooked fish', 'berries', 'baked potato', 'pumpkin soup', 'fish stew', 'fish tacos', 'blueberry muffin', 'pumpkin pie'];
 // "some berries", "some fish tacos": a name of more than one.
 const isMany = (food) => /s$/.test(food);
+/** What a thing goes by in a command: a fire pit by the name the server gives it, a campfire (contract 0.4.18). */
+const calledOf = (t) => (t.kind === 'fire pit' && t.name) || t.kind;
 const isTable = (t) => t.kind === 'draughts table';
 // Next to a thing, a person or a place: close enough to use it. The server says so (`inReach`); from one from before, it
 // goes by the distance, and is only for what Next offers.
@@ -1132,7 +1134,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     const far = farm.find((t) => t.kind !== 'stump' && !farm.some((x) => x.kind === t.kind && inReach(x)));
     // To a field of your own before a nearer one of someone else's, as the server walks you.
     const goal = (far?.kind === 'tilled soil' && farm.find((t) => t.kind === far.kind && t.mine)) || far;
-    if (goal && !me.moving) add(`town move ${goal.kind}`, walkTo(goal));
+    if (goal && !me.moving) add(`town move ${calledOf(goal)}`, walkTo(goal));
     // Not the bush you are already walking to.
     const bush = (v.things || []).find((t) => t.kind === 'berry bush' && t.actions?.some((a) => a.startsWith('eat ')) && !t.eatenBy && !(me.moving && state.lastMoveTarget?.thingId === t.id));
     if (bush && nextTo(bush)) for (const [command, does] of commandsAt(bush)) add(command, does);
@@ -3182,12 +3184,12 @@ const TOPIC_NAMES = {
   need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs', mood: 'needs', feeling: 'needs', feelings: 'needs',
   time: 'day', night: 'day', clock: 'day', sleeping: 'day', beds: 'day', bed: 'day', doors: 'day', houses: 'day', house: 'day', rooms: 'day', inside: 'day',
   cell: 'cells', coordinates: 'cells', coordinate: 'cells', shape: 'cells', shapes: 'cells', ground: 'cells',
-  view: 'sight', vision: 'sight', seeing: 'sight', hearing: 'sight', map: 'sight',
+  view: 'sight', vision: 'sight', seeing: 'sight', hearing: 'sight',
   event: 'events', wakes: 'events', wake: 'events', salience: 'events',
   watching: 'watch', waiting: 'watch', stream: 'watch',
   memories: 'memory', dreaming: 'memory', dreams: 'memory', fading: 'memory', commitment: 'memory', commitments: 'memory', login: 'setup', 'sign-in': 'setup', security: 'setup', exit: 'setup', 'exit-codes': 'setup', errors: 'setup',
   farm: 'farming', soil: 'farming', field: 'farming', wheat: 'farming', flour: 'farming', bread: 'farming', water: 'farming', barrel: 'farming', windmill: 'farming', oven: 'farming',
-  tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', fishing: 'farming', 'fishing spot': 'farming', 'raw fish': 'farming', chopping: 'farming', wood: 'farming', tree: 'farming', trees: 'farming', stump: 'farming', stumps: 'farming', cooking: 'farming', 'cooked fish': 'farming', fire: 'farming', fires: 'farming', 'fire pit': 'farming', campfire: 'farming', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
+  tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', fishing: 'farming', 'fishing spot': 'farming', 'raw fish': 'farming', chopping: 'farming', wood: 'farming', tree: 'farming', trees: 'farming', stump: 'farming', stumps: 'farming', cooking: 'farming', 'cooked fish': 'farming', fire: 'farming', fires: 'farming', 'fire pit': 'campfire', campfires: 'campfire', roasting: 'campfire', hearth: 'campfire', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
   fields: 'farming', crop: 'farming', crops: 'farming', potato: 'farming', potatoes: 'farming', pumpkin: 'farming', pumpkins: 'farming', watering: 'farming', picking: 'farming', berries: 'needs',
   books: 'bookshelf', book: 'bookshelf', shelf: 'bookshelf',
   renting: 'coins', fee: 'coins', fees: 'coins',
@@ -3195,7 +3197,7 @@ const TOPIC_NAMES = {
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
   chapters: 'chapter',
   deal: 'deals', debt: 'deals', debts: 'deals', owe: 'deals', owing: 'deals', owed: 'deals', loan: 'deals', loans: 'deals', promise: 'deals', paying: 'deals', collecting: 'deals',
-  stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board', notice: 'board', notices: 'board', 'town map': 'board',
+  stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board', notice: 'board', notices: 'board', map: 'board',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',
 };
 // The command a typed name stands for: its own name, or the one it is a second name of.

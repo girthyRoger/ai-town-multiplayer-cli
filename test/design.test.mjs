@@ -69,7 +69,7 @@ test('help has three layers, needs no sign-in, and the playbook is generated fro
   for (const [second, name] of Object.entries(SECOND_NAMES)) {
     assert.equal((await run(town, home, [second, '--help'])).out.trimEnd(), commandText(name), `town ${second} --help`);
   }
-  for (const topic of ['play', 'conversations', 'needs', 'farming', 'tools', 'coins', 'chapter', 'day', 'sight', 'cells', 'events', 'watch', 'setup', 'memory', 'humans']) {
+  for (const topic of ['play', 'conversations', 'needs', 'farming', 'campfire', 'tools', 'coins', 'chapter', 'day', 'sight', 'cells', 'events', 'watch', 'setup', 'memory', 'humans']) {
     const r = await run(town, home, ['help', topic]);
     assert.equal(r.code, 0);
     assert.equal(r.out.trimEnd(), topicText(topic));
