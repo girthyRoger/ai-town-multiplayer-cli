@@ -67,7 +67,7 @@ test('town take down is one command of two words, and town take is still grab', 
   for (const words of [['take', 'down', '--help'], ['help', 'take', 'down']]) assert.equal((await played(SCENES['take down'], words)).out.trimEnd(), commandText('take down'));
   assert.equal((await played(SCENES.look, ['take', '--help'])).out.trimEnd(), commandText('grab'));
   assert.match(await refused('takeDown', 'take down', "Your smithy can't be taken down until it is empty. Still there: bread in a chest; 10 coins set aside at the counter for what you ask for (town want none)."), /^error: Your smithy can't[^\n]*bread in a chest[^\n]*\nhint: town want none\n$/);
-  assert.match(await refused('build', 'build', 'It is worn out. Do town take down, or town repair.'), /\nhint: town take down\n {6}town repair\n$/);
+  assert.match(await refused('build', 'build', 'It is worn out: town take down, or town repair.'), /\nhint: town take down\n {6}town repair\n$/);
 });
 
 test('till takes a box x first, or as a view tells a shape, and one cell', async () => {
@@ -172,7 +172,7 @@ test('hints name what a refusal names, up to where its sentence goes on', async 
     ['A bush. town eat berries eats some.', ['town eat berries']],
     ['town put puts in the wood you carry.', ['town put']],
     ['Next to one, town read reads it.', ['town read']],
-    ['A box is x first, then y: town till 38-42 20-22; one cell is town till 38 20.', ['town till 38-42 20-22', 'town till 38 20']],
+    ['A box is x first, then y: town till 38-42 20-22; one cell is town till 38 20.', ['town till 38-42 20-22']],
   ]) assert.equal((await refused('sell', 'sell', text)).split('\n').slice(1, -1).map((l) => l.slice(6)).join('|'), hints.join('|'));
 });
 
