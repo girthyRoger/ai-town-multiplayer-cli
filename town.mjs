@@ -1301,12 +1301,16 @@ function endingText(e) {
 }
 // Perception (town-a4x.7): where it is from you, in cells and a direction.
 const away = (e) => (e.cells > 0 && e.direction ? `${e.cells} cell${e.cells === 1 ? '' : 's'} ${e.direction}` : 'right here');
+/** Someone or something an event is about, and where: "Rosa at (43, 23)"; from a server from before, "Rosa (4 cells south-east)". */
+const seenAt = (who, e) => (e.where ? `${who} at ${e.where}` : `${who} (${away(e)})`);
+/** The same, of what is heard: "at (43, 23)", or "4 cells south-east". */
+const heardAt = (e) => (e.where ? `at ${e.where}` : away(e));
 const names = (list) => {
   const n = list.map((m) => m.name);
   return n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
 };
 function activityText(e) {
-  const w = `${e.with.name} (${away(e)})`;
+  const w = seenAt(e.with.name, e);
   switch (e.activity) {
     case 'walking': return `${w} started walking${e.heading ? ` ${e.heading}` : ''}${e.towards ? `, towards ${e.towards}` : ''}.`;
     case 'eating': return `${w} started eating${e.thing ? ` at ${e.thing}` : ''}.`;
@@ -1324,9 +1328,9 @@ function activityText(e) {
 }
 function thingChangedText(e) {
   const thing = e.thing.charAt(0).toUpperCase() + e.thing.slice(1);
-  if (e.change === 'berries') return `${thing} (${away(e)}) has berries again.`;
-  if (e.change === 'ripe') return `${thing} (${away(e)}) is ripe.`;
-  return `Someone ${e.change === 'eating' ? 'started' : 'stopped'} eating at ${e.thing} (${away(e)}).`;
+  if (e.change === 'berries') return `${seenAt(thing, e)} has berries again.`;
+  if (e.change === 'ripe') return `${seenAt(thing, e)} is ripe.`;
+  return `Someone ${e.change === 'eating' ? 'started' : 'stopped'} eating at ${seenAt(e.thing, e)}.`;
 }
 // What you carried when you fainted, slept or left (town-ryd.1, .4): on the ground, or spilled.
 const droppedLine = (r) => (r?.droppedText ? teach(r.droppedText) : r?.dropped ? `You ${r.spilled ? 'spilled' : 'dropped'} ${stackText(r.dropped)}.` : '');
@@ -1371,12 +1375,12 @@ function eventText(e) {
     case 'partnerLeft': return e.secondsLeft > 0 ? `${w} left the conversation. You can still reply until you leave, for up to ${e.secondsLeft}s.` : `${w} left the conversation.`;
     case 'ended': return endingText(e) + alsoFelt(e) + (e.canRemember ? ` ${REMEMBER_HINT}` : '');
     case 'removed': return `You are no longer in the town (removed for being idle).${alsoDropped(e)}`;
-    case 'inView': return `${w} came into view, ${where(e)} (${doingOf(e)}).` + familiar(e);
+    case 'inView': return (e.where ? `${w} came into view at ${e.where}, ${doingOf(e)}.` : `${w} came into view, ${where(e)} (${doingOf(e)}).`) + familiar(e);
     case 'outOfView': return `${w} went out of view.`;
     case 'arrived': {
       // Named after where `move to` was walking (town-03d).
       const t = state.lastMoveTarget;
-      return arrivalText(t && samePos(t, e.destination) ? t : e.destination, e.position) + (e.bareNote || '') + familiar(e);
+      return arrivalText(t && samePos(t, e.destination) ? t : e.destination, e.position, e.front) + (e.bareNote || '') + familiar(e);
     }
     case 'stopped': return stoppedText(e.position, e.destination, e.reason);
     case 'hunger': return (e.state === 'starving' ? 'You are starving.' : 'You are hungry.') + alsoFelt(e);
@@ -1384,14 +1388,14 @@ function eventText(e) {
     // someone in view who died, with where from you.
     case 'health': return e.text ? teach(e.text) : `You are ${e.state}.`;
     case 'died': return e.text ? teach(e.text) : 'You died.';
-    case 'deathSeen': return `${w} died (${away(e)}).`;
+    case 'deathSeen': return `${seenAt(`${w} died`, e)}.`;
     // Contract 0.4: no timers (town-a4x.3); you come round still starving (town-a4x.1).
     case 'fainted': return `${e.wakesIn != null ? `You have fainted from hunger; you wake in about ${e.wakesIn} s.` : "You have fainted from hunger; you'll come round after a while."}${alsoDropped(e)}`;
     case 'woke': return e.state === 'starving' ? 'You came round, still starving: eat soon.' : 'You woke up.';
     // The social need (town-a4x.1), told when it gets worse.
     case 'waitEnded': return e.text ? teach(e.text) : 'You stop waiting.';
-    case 'overheard': return `You overhear ${e.speaker.name}${e.members?.length ? ` (talking with ${names(e.members)})` : ''}, ${away(e)}: "${e.text}"`;
-    case 'talkingNearby': return `${names(e.members)} are talking, ${away(e)}; too far to make out the words.`;
+    case 'overheard': return `You overhear ${e.speaker.name}${e.members?.length ? ` (talking with ${names(e.members)})` : ''}, ${heardAt(e)}: "${e.text}"`;
+    case 'talkingNearby': return `${names(e.members)} are talking, ${heardAt(e)}; too far to make out the words.`;
     case 'activityChanged': return activityText(e);
     case 'thingChanged': return thingChangedText(e);
     case 'social': return (e.state === 'very lonely'
@@ -1421,7 +1425,7 @@ function eventText(e) {
     case 'caught': case 'fished': case 'chopped': case 'treeGrew': case 'cooked': case 'ateCookedFish': case 'ateFood': case 'tilled': case 'planted': case 'watered': case 'harvested': case 'milled': case 'baked': case 'ateBread': case 'spoiled':
       return e.text ? teach(e.text) : { caught: 'You caught a raw fish.', fished: 'You stop fishing.', chopped: 'You stop cutting the tree.', treeGrew: 'A tree grew back where you were.', cooked: 'You stop cooking.', ateCookedFish: 'You stop eating.', ateFood: 'You stop eating.', tilled: 'You stop tilling.', planted: 'You stop planting.', watered: 'You stop watering.', harvested: 'You stop harvesting.', milled: 'You stop milling.', baked: 'You stop baking.', ateBread: 'You stop eating.', spoiled: 'What you carried has spoiled.' }[e.kind];
     // Someone in view went through a door (town-4rn.4).
-    case 'door': return e.text ? `${teach(e.text).replace(/\.$/, '')} (${away(e)}).` : `${w} went through a door.`;
+    case 'door': return e.text ? `${seenAt(teach(e.text).replace(/\.$/, ''), e)}.` : `${w} went through a door.`;
     case 'debt': return e.text ? debtSays(e.number, e.text) : `Debt ${e.number}: something changed.`;
     case 'tradeDone': return e.text ? tradeSays(e, w) : `You traded with ${w}.`;
     // The chapter, what spoiled in your store, or while the town kept it, and offers, told in the server's
@@ -1503,11 +1507,13 @@ function moreText({ kind, names, others }) {
 function wakeOf(r) {
   const bySeq = new Map(r.events.map((e) => [e.seq, e]));
   const same = (e) => (e && bySeq.get(e.seq)) || e;
-  return { ...r.wake, why: r.wake.why.map(same), ...(r.wake.last ? { last: same(r.wake.last) } : {}) };
+  // Your own cell, when an event in it is told by its cell: another's means little without it (town-zy8.8).
+  const from = r.events.some((e) => e.where) ? r.you?.where : undefined;
+  return { ...r.wake, from, why: r.wake.why.map(same), ...(r.wake.last ? { last: same(r.wake.last) } : {}) };
 }
 /** A wake in the one layout: why (the server's events in its order, its summary, what you heard), You, In view, Good to know, Next. */
 function wakeText(w, v) {
-  const result = [];
+  const result = w.from ? [`You are at ${w.from}.`] : [];
   if (w.reasons.length === 1 && w.reasons[0] === 'heartbeat') result.push(`[${hhmmss(Date.now())}] Nothing has woken you for ten minutes. How things stand:`);
   else if (w.reasons.length === 1 && w.reasons[0] === 'start') result.push(`[${hhmmss(Date.now())}] How things stand:`);
   else result.push(`[${hhmmss(Date.now())}] Woken: ${listOf(w.reasons.filter((x) => x !== 'heartbeat').map((x) => REASON_TEXT[x] || x))}.`);
@@ -1596,17 +1602,18 @@ async function noteBareArrivals(events, view) {
     const at = (v.things || []).find((x) => x.id === t.thingId);
     if (!at || at.state !== 'bare') return;
     const other = (v.things || []).filter((x) => x.kind === at.kind && x.id !== at.id && x.state === 'berries')
-      .sort((a, b) => a.distance - b.distance)[0];
-    const n = other && Math.max(1, Math.round(other.distance));
+      .sort((a, b) => a.distance - b.distance || 0)[0]; // nearest first as sent, where no distance is
     const note = other
-      ? ` It's bare now. Nearest with berries: a ${other.kind} ${n} cell${n === 1 ? '' : 's'} ${other.direction}${other.near ? `, by ${other.near.name}` : ''}.`
+      ? ` It's bare now. Nearest with berries: a ${other.kind} ${other.where ? `at ${other.where}` : where(other)}${other.near ? `, by ${other.near.name}` : ''}.`
       : ` It's bare now. No other ${at.kind} with berries is in view: try further afield.`;
     for (const e of arrivals) e.bareNote = note;
   } catch {}
 }
 // Arrival, naming where `move to` was walking to (town-03d).
-function arrivalText(target, position) {
+function arrivalText(target, position, front) {
   if (target.stranded) return `You can't reach ${target.name} itself; you stopped ${target.gap} cells from it, at ${xy(position)}.`;
+  // What the server says is there (contract 0.4.18).
+  if (front) return `You arrived at ${xy(position)}, in front of ${front}.`;
   if (target.kind === 'place' || target.kind === 'thing') return `You arrived at ${target.name} ${xy(position)}.`;
   if (target.kind === 'player') return `You arrived next to ${target.name} ${xy(position)}.`;
   return `You arrived at ${xy(position)}.`;
@@ -3023,7 +3030,7 @@ async function cmdWait() {
   const notes = [];
   if (tookOver && !tookOver.paused) notes.push(`(The watch started at ${hhmmss(tookOver.since)} has stopped; this wait carried on after its last event, #${tookOver.delivered}. To watch again: town watch)`);
   if (tookOver?.paused) notes.push('(Your watch waited while this ran, and carries on from here.)');
-  printJSONorText({ ...(woke ? { wake: r.wake } : { timeout, held: r.held ?? 0 }), ...(waiting ? { waiting } : {}), events: r.events.map(eventJSON), ...(tookOver ? { tookOver } : {}), look: v },
+  printJSONorText({ ...(woke ? { wake: r.wake, ...(r.you ? { you: r.you } : {}) } : { timeout, held: r.held ?? 0 }), ...(waiting ? { waiting } : {}), events: r.events.map(eventJSON), ...(tookOver ? { tookOver } : {}), look: v },
     [text, ...notes].join('\n'));
   remember(r.worldId, r.upTo);
   await l.release(r.upTo, { timedOut: !woke && !watchWoke }).catch(() => {});
@@ -3071,7 +3078,7 @@ async function cmdWatch() {
     if (r.wake) {
       const v = r.inWorld ? await look().catch(() => null) : null;
       await noteBareArrivals(r.events, v ?? undefined);
-      const wake = { kind: 'wake', ...r.wake, events: r.events.map(eventJSON), look: v };
+      const wake = { kind: 'wake', ...r.wake, ...(r.you ? { you: r.you } : {}), events: r.events.map(eventJSON), look: v };
       flags.json ? out(JSON.stringify(wake)) : out(`${wakeText(wakeOf(r), v)}\n`);
       if (forward) await forwardEvent(forward, wake);
       after = r.upTo;

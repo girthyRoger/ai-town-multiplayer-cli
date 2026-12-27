@@ -189,6 +189,43 @@ test('town look <thing> says all about one thing, as sent; a name nothing has is
   older.close();
 });
 
+/** What `town wait` prints of events, from a server that says where you are as they are told. */
+async function woken(events, you, argv = ['wait', '--timeout', '1']) {
+  const all = events.map((e, i) => ({ seq: i + 6, at: Date.UTC(2026, 11, 26, 14, 0, i), wakes: true, ...e }));
+  const listen = (args) => (args.done ? idle : { ...idle, events: all, upTo: 5 + all.length, ...(you ? { you } : {}), wake: { reasons: ['salient'], why: all, more: [], heard: [], talking: [], needs: {} } });
+  const s = await standin({ before: groundView(), calls: { listen } });
+  const r = await run(town, s.home, argv);
+  s.close();
+  assert.equal(r.code, 0, r.err);
+  return r.out;
+}
+const linesOf = (out) => out.split('\n').filter((l) => /^  #\d+ /.test(l)).map((l) => l.replace(/^  #\d+ \S+  /, ''));
+
+test('an event tells where by a cell, and a wake with one opens with your own', async () => {
+  const una = { name: 'Una' }, where = '(34, 14)', you = { where: '(38, 21)' };
+  const told = [
+    [{ kind: 'inView', with: una, where, status: 'free', movement: { kind: 'walking', heading: 'south' } }, 'Una came into view at (34, 14), free, walking south.'],
+    [{ kind: 'outOfView', with: una }, 'Una went out of view.'],
+    [{ kind: 'activityChanged', with: una, where, activity: 'tilling', was: 'standing' }, 'Una at (34, 14) started tilling.'],
+    [{ kind: 'thingChanged', where: '20: 38-41', thing: 'the wheat by the copse', change: 'ripe' }, 'The wheat by the copse at 20: 38-41 is ripe.'],
+    [{ kind: 'thingChanged', where, thing: 'the berry bush', change: 'eating' }, 'Someone started eating at the berry bush at (34, 14).'],
+    [{ kind: 'overheard', speaker: una, members: [], where, text: 'Hello' }, 'You overhear Una, at (34, 14): "Hello"'],
+    [{ kind: 'talkingNearby', members: [una, { name: 'Bo' }], where }, 'Una and Bo are talking, at (34, 14); too far to make out the words.'],
+    [{ kind: 'door', with: una, where, text: 'Una goes into the west house.' }, 'Una goes into the west house at (34, 14).'],
+    [{ kind: 'deathSeen', with: una, where, text: 'Una died.' }, 'Una died at (34, 14).'],
+    [{ kind: 'seen', thing: 'a board', where, text: 'You see a board at (34, 14).' }, 'You see a board at (34, 14).'],
+    [{ kind: 'arrived', position: { x: 36, y: 26 }, destination: { x: 36, y: 26 }, front: 'the stand' }, 'You arrived at (36, 26), in front of the stand.'],
+  ];
+  const out = await woken(told.map(([e]) => e), you);
+  assert.match(out, /^You are at \(38, 21\)\.\n\[[\d:]+\] Woken: /);
+  assert.deepEqual(linesOf(out), told.map(([, line]) => line));
+  // With no event that has a cell, or from a server that does not say, it opens as before.
+  const invited = { kind: 'invited', with: una };
+  assert.match(await woken([invited], you), /^\[[\d:]+\] Woken: /);
+  assert.match(await woken([told[0][0]]), /^\[[\d:]+\] Woken: /);
+  assert.deepEqual(JSON.parse(await woken([told[0][0]], you, ['wait', '--timeout', '1', '--json'])).you, you);
+});
+
 test('a wake keeps its view short: six people and then names with cells, and only what is near of the rest', async () => {
   const players = Array.from({ length: 10 }, (_, i) => ({ ...groundView().players[0], playerId: `p:${i + 2}`, name: `P${i}`, where: `(${i + 5}, 4)` }));
   const listen = (args) => (args.done ? idle : { ...idle, upTo: 6, wake: { reasons: ['salient'], why: [], more: [], heard: [], talking: [], needs: {} } });
