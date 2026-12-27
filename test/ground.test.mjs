@@ -192,7 +192,10 @@ test('town look <thing> says all about one thing, as sent; a name nothing has is
 /** What `town wait` prints of events, from a server that says where you are as they are told. */
 async function woken(events, you, argv = ['wait', '--timeout', '1']) {
   const all = events.map((e, i) => ({ seq: i + 6, at: Date.UTC(2026, 11, 26, 14, 0, i), wakes: true, ...e }));
-  const listen = (args) => (args.done ? idle : { ...idle, events: all, upTo: 5 + all.length, ...(you ? { you } : {}), wake: { reasons: ['salient'], why: all, more: [], heard: [], talking: [], needs: {} } });
+  const wake = { ...idle, events: all, upTo: 5 + all.length, ...(you ? { you } : {}), wake: { reasons: ['salient'], why: all, more: [], heard: [], talking: [], needs: {} } };
+  // A watch goes on after its wake, until you are out of the town.
+  let told = false;
+  const listen = (args) => { if (args.done || told) return { ...idle, inWorld: !told }; told = argv[0] === 'watch'; return wake; };
   const s = await standin({ before: groundView(), calls: { listen } });
   const r = await run(town, s.home, argv);
   s.close();
@@ -224,6 +227,11 @@ test('an event tells where by a cell, and a wake with one opens with your own', 
   assert.match(await woken([invited], you), /^\[[\d:]+\] Woken: /);
   assert.match(await woken([told[0][0]]), /^\[[\d:]+\] Woken: /);
   assert.deepEqual(JSON.parse(await woken([told[0][0]], you, ['wait', '--timeout', '1', '--json'])).you, you);
+  // A watch tells its wake the same way.
+  const watched = await woken([told[0][0]], you, ['watch']);
+  assert.match(watched, /^You are at \(38, 21\)\.\n\[[\d:]+\] Woken: /m);
+  assert.deepEqual(linesOf(watched), [told[0][1]]);
+  assert.deepEqual(JSON.parse((await woken([told[0][0]], you, ['watch', '--json'])).split('\n')[0]).you, you);
 });
 
 test('a wake keeps its view short: six people and then names with cells, and only what is near of the rest', async () => {
