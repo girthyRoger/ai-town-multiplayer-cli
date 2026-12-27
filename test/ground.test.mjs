@@ -42,7 +42,7 @@ test('a server from before the ground was told by cells: status is, to the lette
   assert.equal(inViewOf(first).length, LENGTH_BEFORE);
 });
 
-// busy-spot-ground.json is the same spot as a server on contract 0.4.18 is to tell it. Its cells are those of the old reply
+// busy-spot-ground.json is the same spot as a server on contract 0.4.18 tells it (convex/util/fixtures there). Its cells are those of the old reply
 // (`cells`, `position`, `plots`) and, for places, water and trees, of the old town's map, within the 12 cells one sees people.
 const now = JSON.parse(fixture('busy-spot-ground.json'));
 
@@ -102,7 +102,7 @@ test('the view by cells: your own first and by what grows where, then people, th
     '  berry bush       16-17: 30-32   has berries',
     '  door             25: 30-31      leads into the bakery',
     '  water            15-16: 29; 17-19: 28-29   open water',
-    '  fire pit         (34, 31)       lit, burns for up to a quarter of a day',
+    '  campfire         (34, 31)       lit, burns for up to a quarter of a day',
     '  trees            9: 39; 10-11: 37-40; 12: 32-33, 36-39; 13: 31-33, 36-39',
     'Places, nearest first:',
     '  the meadow       15-16: 36, 42-49; 17-19: 36, 42-50; 20: 36-38, 41-50; 21: 36-51',
