@@ -587,7 +587,10 @@ async function confirm(pred, ms = 5000) {
 // ---------- one vocabulary (town-ol3.10) ----------
 // The server's text is written for every CLI it serves, older ones included, so it may name a
 // command or a thing the old way. What this CLI prints always uses its own names.
-const teach = (s) => String(s)
+// A player may be called as a command is ("town observe"): what is somebody's is told by a name, which is left as it is.
+const SOMEBODYS = /(\btown [a-z-]+(?: [a-z]+)?'s\b)/;
+const teach = (s) => String(s).split(SOMEBODYS).map((part, i) => (i % 2 ? part : inOurNames(part))).join('');
+const inOurNames = (s) => s
   .replace(/\btown (?:observe|listen) (?:-f|--follow)(?: --replace)?/g, (m) => (m.endsWith('--replace') ? 'town watch --replace' : 'town watch'))
   .replace(/\btown (?:observe|listen)\b/g, 'town wait')
   .replace(/\btown join\b(?!-)/g, 'town enter')
@@ -2173,7 +2176,7 @@ const after = () => look().catch(() => null);
 // Work that takes a while: once look shows it (or it is already over).
 const started = (kinds) => confirm((v) => kinds.includes(v.me.doing?.kind), 2000).then((c) => c.view, () => null);
 /** Work begun: what is started, or already was, in the server's own sentence where it sends one; which other fields in reach it could have been on (town-8lk.11), and how your mood changes its speed (town-eno.8), in the server's sentences. */
-async function begun(kinds, r, what) {
+async function begun(kinds, r, what = { already: 'at it', start: 'You begin.' }) {
   done(await started([].concat(kinds)), [r.text ? teach(r.text) : r.already ? `You are already ${what.already}.` : what.start, ...[r.otherFieldsText, r.spiritsText].filter(Boolean).map(teach)], { json: r });
 }
 
@@ -2275,10 +2278,11 @@ async function cmdRead() {
   const book = pos.join(' ').trim();
   const named = book && !/^(the )?((notice ?)?board|notices)$/i.test(book) ? { book } : {};
   const r = await coinsCall(() => call('query', 'read', named));
-  // What players wrote, the notices on the board, is marked by the server as theirs (`trust`), and never rewritten.
+  // What players wrote, the notices on the board, is marked by the server as theirs (`trust`), and never rewritten; nor is a
+  // line of the board or the town map, which names players. The lines of a book teach commands.
   const said = (r.sections || []).flatMap((s) => {
     const words = s.trust === 'untrusted' ? String : teach;
-    return [...(s.text ? [`  ${words(s.text)}`] : []), ...(s.lines || []).map((l) => `    ${words(l)}`)];
+    return [...(s.text ? [`  ${words(s.text)}`] : []), ...(s.lines || []).map((l) => `    ${r.title ? words(l) : l}`)];
   });
   done(await after(), [r.title ? `You read the book "${r.title}":` : `You read the ${r.kind}:`, ...said], { json: r });
 }
@@ -2290,7 +2294,8 @@ async function cmdNotice() {
   done(await after(), [r.text], { json: r }); // it quotes your own words
 }
 // A book off the bookshelf in reach (town-0jt.2), or goods at a counter (town-beo.21), and the fee of what is used by the day (town-0jt.3), in the server's sentence.
-const paidSays = (r) => `${teach(r.text)} You have ${coins(r.coins)} now.`;
+// It names who was dealt with, so it is printed as it came.
+const paidSays = (r) => `${r.text} You have ${coins(r.coins)} now.`;
 async function cmdBuy() {
   const { kind, count } = kindAndCount();
   if (!kind) misuse('Buy what? Name a book on the bookshelf, or goods at a counter.', 'buy', { hint: ['town status    lists them, with the bookshelf or the counter in reach'] });
@@ -3345,11 +3350,12 @@ async function cmdHelp() {
 // Those that name what they are done with, in small letters, up to three words with a number or a cell after them: the name ends with
 // the sentence, or before what the command does ("town eat berries eats some.").
 const NAMING = new Set(['read', 'buy', 'plant', 'eat', 'put', 'bake', 'cook', 'make', 'collect', 'smelt', 'build', 'stock', 'want', 'price']);
-const namedIn = (name, rest) => new RegExp(`^ none\\b|^ [a-z]+(?: [a-z]+){0,2}?(?: \\d+| <x> <y>)?(?= and town |[,.;]| ${name}s\\b|$)`).exec(rest)?.[0];
+const namedIn = (name, rest) => new RegExp(`^ none\\b|^(?! ${name}s\\b) [a-z]+(?: [a-z]+){0,2}?(?: \\d+| <x> <y>)?(?= and town |[,.;]| ${name}s\\b|$)`).exec(rest)?.[0];
 // Commands named in a refusal (the server's text ends "… town leave first."): they become the hint.
 function hintsIn(text) {
   const found = [];
-  const re = /\btown ([a-z-]+)((?: (?:<[^>]+>|--?[a-z][a-z-]*|"[^"]*"|[A-Z][\p{L}\d'’-]*|\d+|(?:pause|draw|resign|draughts)\b))*)/gu;
+  const re = /\btown ([a-z-]+)((?: (?:<[^>]+>|--?[a-z][a-z-]*|"[^"]*"|[A-Z][\p{L}\d'’-]*|\d+(?:-\d+)?|(?:pause|draw|resign|draughts)\b))*)/gu;
+  text = text.replace(new RegExp(SOMEBODYS, 'g'), '');
   for (const m of text.matchAll(re)) {
     const rest = text.slice(m.index + `town ${m[1]}`.length);
     const name = commandOf([m[1], /^ ([a-z]+)/.exec(rest)?.[1]]);

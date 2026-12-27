@@ -66,6 +66,7 @@ test('town take down is one command of two words, and town take is still grab', 
   assert.deepEqual(await sends('grab', 'take wheat'), [{ kind: 'wheat' }]);
   for (const words of [['take', 'down', '--help'], ['help', 'take', 'down']]) assert.equal((await played(SCENES['take down'], words)).out.trimEnd(), commandText('take down'));
   assert.equal((await played(SCENES.look, ['take', '--help'])).out.trimEnd(), commandText('grab'));
+  assert.match(await refused('takeDown', 'take down', "Your smithy can't be taken down until it is empty. Still there: bread in a chest; 10 coins set aside at the counter for what you ask for (town want none)."), /^error: Your smithy can't[^\n]*bread in a chest[^\n]*\nhint: town want none\n$/);
   assert.match(await refused('build', 'build', 'It is worn out. Do town take down, or town repair.'), /\nhint: town take down\n {6}town repair\n$/);
 });
 
@@ -147,6 +148,21 @@ test('what becomes of what was put up is told in the town\'s sentence, and count
   assert.doesNotMatch(out, /something else happened/);
 });
 
+test('a player who is called as a command is stays a name: it becomes no hint, and is not rewritten', async () => {
+  assert.doesNotMatch(await refused('stock', 'stock 1 1', "This is town quit's counter."), /hint: town quit/);
+  assert.match(await refused('sell', 'sell', "That is town observe's anvil: town rent, 3 coins."), /^error: That is town observe's anvil: town rent, 3 coins\.\nhint: town rent\n$/);
+  const said = 'You bought 1 plank from town observe for 2 coins.';
+  assert.ok(first(await played({ before: groundView(), calls: { buy: { did: 'bought', from: 'town observe', coins: 3, text: said } } }, ['buy', 'plank'])).startsWith(said));
+  const sections = [{ kind: 'standings', text: 'Coins now:', lines: ['1. town observe: 5 coins'] }, { kind: 'counters', text: 'For sale:', lines: ['The public house, (20, 33): For sale: 5 planks at 2 coins each (town observe).'] }];
+  const { out } = await played({ before: groundView(), calls: { read: { kind: 'board', sections } } }, ['read']);
+  for (const { lines: [line] } of sections) assert.ok(out.includes(line), out);
+});
+
+test('work the town has no sentence for is still told as begun', async () => {
+  assert.equal(first(await played({ before: groundView(), calls: { build: { did: 'working', already: false, text: '' } } }, ['build'])), 'You begin.');
+  assert.equal(first(await played({ before: groundView(), calls: { build: { did: 'working', already: true, text: '' } } }, ['build'])), 'You are already at it.');
+});
+
 test('hints name what a refusal names, up to where its sentence goes on', async () => {
   for (const [text, hints] of [
     ['Say what to smelt. What can be smelted here now: town smelt copper, town smelt iron.', ['town smelt copper', 'town smelt iron']],
@@ -155,6 +171,8 @@ test('hints name what a refusal names, up to where its sentence goes on', async 
     ['Say how many, what, and the price of each: town want <count> <what> <price>.', ['town want <count> <what> <price>']],
     ['A bush. town eat berries eats some.', ['town eat berries']],
     ['town put puts in the wood you carry.', ['town put']],
+    ['Next to one, town read reads it.', ['town read']],
+    ['A box is x first, then y: town till 38-42 20-22; one cell is town till 38 20.', ['town till 38-42 20-22', 'town till 38 20']],
   ]) assert.equal((await refused('sell', 'sell', text)).split('\n').slice(1, -1).map((l) => l.slice(6)).join('|'), hints.join('|'));
 });
 
