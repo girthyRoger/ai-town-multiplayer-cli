@@ -1507,8 +1507,8 @@ function moreText({ kind, names, others }) {
 function wakeOf(r) {
   const bySeq = new Map(r.events.map((e) => [e.seq, e]));
   const same = (e) => (e && bySeq.get(e.seq)) || e;
-  // Your own cell, when an event in it is told by its cell: another's means little without it (town-zy8.8).
-  const from = r.events.some((e) => e.where) ? r.you?.where : undefined;
+  // Your own cell, with any event at all, so that you always know where you are (town-zy8.8).
+  const from = r.events.length ? r.you?.where : undefined;
   return { ...r.wake, from, why: r.wake.why.map(same), ...(r.wake.last ? { last: same(r.wake.last) } : {}) };
 }
 /** A wake in the one layout: why (the server's events in its order, its summary, what you heard), You, In view, Good to know, Next. */

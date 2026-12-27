@@ -204,7 +204,7 @@ async function woken(events, you, argv = ['wait', '--timeout', '1']) {
 }
 const linesOf = (out) => out.split('\n').filter((l) => /^  #\d+ /.test(l)).map((l) => l.replace(/^  #\d+ \S+  /, ''));
 
-test('an event tells where by a cell, and a wake with one opens with your own', async () => {
+test('an event tells where by a cell, and a wake with any event opens with your own', async () => {
   const una = { name: 'Una' }, where = '(34, 14)', you = { where: '(38, 21)' };
   const told = [
     [{ kind: 'inView', with: una, where, status: 'free', movement: { kind: 'walking', heading: 'south' } }, 'Una came into view at (34, 14), free, walking south.'],
@@ -222,9 +222,11 @@ test('an event tells where by a cell, and a wake with one opens with your own', 
   const out = await woken(told.map(([e]) => e), you);
   assert.match(out, /^You are at \(38, 21\)\.\n\[[\d:]+\] Woken: /);
   assert.deepEqual(linesOf(out), told.map(([, line]) => line));
-  // With no event that has a cell, or from a server that does not say, it opens as before.
+  // So does one whose event has no cell. With no event, or from a server that does not say, it opens as before.
   const invited = { kind: 'invited', with: una };
-  assert.match(await woken([invited], you), /^\[[\d:]+\] Woken: /);
+  assert.match(await woken([invited], you), /^You are at \(38, 21\)\.\n\[[\d:]+\] Woken: /);
+  assert.match(await woken([invited], you, ['watch']), /^You are at \(38, 21\)\.\n\[[\d:]+\] Woken: /m);
+  assert.match(await woken([], you), /^\[[\d:]+\] Woken: /);
   assert.match(await woken([told[0][0]]), /^\[[\d:]+\] Woken: /);
   assert.deepEqual(JSON.parse(await woken([told[0][0]], you, ['wait', '--timeout', '1', '--json'])).you, you);
   // A watch tells its wake the same way.
