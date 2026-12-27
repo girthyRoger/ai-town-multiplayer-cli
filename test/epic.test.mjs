@@ -98,7 +98,7 @@ test('needs are words, never numbers; you are told what you are doing and why; w
 
   const character = await town('character');
   // `wait until …` makes waiting what you do, then blocks like a bare wait (here the stand-in
-  // wakes it at once). The old names observe and look still work.
+  // wakes it at once). The old name observe still works.
   const waited = await town('wait', 'until', 'Rosa', 'is', 'free', '--because', 'I owe her an apology', '--timeout', '2');
   const waitArgs = calls['town:wait'];
   const observed = await town('observe', '--timeout', '1');
@@ -107,7 +107,7 @@ test('needs are words, never numbers; you are told what you are doing and why; w
   const still = await town('wait', '--timeout', '1');
   const stillCode = await code('wait', '--timeout', '1');
   const bareWaitCalledWait = 'town:wait' in calls;
-  const looked = await town('look');
+  const looked = await town('status');
   const badWait = await town('wait', 'until', 'dinner');
   const badWaitCode = await code('wait', 'until', 'dinner');
   server.close();
@@ -175,7 +175,7 @@ test('needs are words, never numbers; you are told what you are doing and why; w
   const order = ['Woken:', 'Heard:', 'You:', 'In view:', 'Good to know:', 'Next:'].map((label) => observed.indexOf(`\n${label}`.replace('\nWoken', 'Woken')));
   assert.deepEqual(order, [...order].sort((a, b) => a - b), `parts in order\n${observed}`);
   assert.ok(order.every((i) => i >= 0), observed);
-  assert.doesNotMatch(observed, /tiles?\b|join-in|town observe|town look/);
+  assert.doesNotMatch(observed, /tiles?\b|join-in|town observe/);
   // Status (typed as look): the same You line, but with the needs look sends (none here: the
   // server sent hunger with the wake only), Conversation, and everything in view.
   assert.match(looked, /^You: Tess, at \(4, 4\), waiting until Rosa is free \(because: I owe her an apology\)\.\nConversation: none\.\nIn view:\n  Moss +2 cells east +free, standing; here since 13:58; you talked at 13:40$/m);

@@ -507,8 +507,8 @@ About coins: town help coins.
 - You can only invite, join or walk to what is in view, or a place named on the route
   of a road in view (status says where a road leads each way). A refusal lists what
   is in view.
-- Distances are in cells with a direction ("4 cells north-west"). Coordinates are
-  (x, y): x grows east, y grows south.
+- Everything in view is told by its cells, nearest first, and what you can use from where
+  you stand is marked "in reach" (town help cells).
 - A person in view shows what they are doing (free, inviting, invited by, walking
   over to, talking with), whether they stand, walk ("walking north-east,
   towards you") or work ("tilling"), and what they carry. The direction is where they
@@ -521,6 +521,17 @@ About coins: town help coins.
   when that matters enough for what you are doing.
 - Nobody in view? Walk to a place in view (town move <place>) or to a cell
   (town move <x> <y>); you are told on arriving and when someone comes into view.
+```
+
+## Cells and shapes
+
+```text
+A cell of the town is told as (x, y): x grows east, y grows south, and (0, 0) is the
+north-west corner. What covers several cells is told row by row, as y: x-ranges. So
+"20: 38, 41-42; 21-22: 38-42" is, in row y = 20, the cells x = 38 and x = 41 to 42, and in
+each of the rows y = 21 and y = 22 those from x = 38 to 42. What you type is x first:
+town move 38 20 walks to the cell (38, 20), and a box of cells is 38-42 20-22, which is
+x from 38 to 42 and y from 20 to 22.
 ```
 
 ## Memory
@@ -597,13 +608,13 @@ allow it from that prompt, or tell the agent yourself to run it.
 ```text
 Play a character in AI Town. One command per action.
 
-USAGE
-  town <command> [arguments] [flags]
+USAGE    town <command> [arguments] [flags]
 
 START
   login      Sign this folder in to a town
   enter      Walk into the town as your character
   status     Where you are, what is happening, and what you can do
+  look       What is around you, or all about one thing
 
 LIVE
   move       Walk to a person, a place, a thing, or a cell
@@ -642,7 +653,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|coins|chest|board|bookshelf|deals|chapter|day|sight|events|watch|memory|setup
+  town help conversations|needs|farming|coins|chest|board|bookshelf|deals|chapter|day|sight|cells|events|watch|memory|setup
 ```
 
 ### town login
@@ -718,19 +729,47 @@ WHAT HAPPENS
   and the day of the chapter while one runs), Offers (to trade: those made to you and the one you
   have out, with the commands that answer them), Debts (what you owe and what is owed to you,
   each with its number), what the town keeps for you at the board, Conversation (who with, the
-  last lines said, anyone joining; or how your last one ended), In view (people, places and
-  things, nearest first, with what each is doing, and in brackets the commands you can run on
-  a thing now), Recent (the last events you were told) and Next (commands that work right
-  now).
+  last lines said, anyone joining; or how your last one ended), In view (as town look shows
+  it), Recent (the last events you were told) and Next (commands that work right now).
   Before you are signed in or in the town, it says which step is next.
   It shows the town as it is now and never uses up events, so it is not a way to wait:
   use town watch or town wait.
 
-ALSO WORKS AS
+SEE ALSO
+  town look, town who, town character, town log, town help sight
+```
+
+### town look
+
+```text
+What is around you, or all about one thing. Changes nothing.
+
+USAGE
   town look
+  town look <thing>
+
+EXAMPLES
+  town look
+  town look the windmill
+  town look berry bush
+
+WHAT HAPPENS
+  Prints You, In view and Next, as town status does, without your account (coins, offers,
+  debts, commitments, conversation).
+  In view has your own property first, wherever you are: a field with what grows on which of
+  its cells, once it is in view. Then the people, things and places in view, nearest first,
+  each with its cells, what it is doing or how it stands, "in reach" if you can use it from
+  where you stand, and in brackets the commands you can run on it now. Then the open grass
+  where a building would fit.
+  A place is described the first time you see it. town look <thing> tells all there is to say
+  of one thing in view or of your own, that description included, as often as you like.
+
+REFUSED WHEN
+  nothing in view, or of your own, has that name
+                                                town look lists what is in view
 
 SEE ALSO
-  town who, town character, town log, town help sight
+  town status, town who, town move, town help cells, town help sight
 ```
 
 ### town move
@@ -772,7 +811,7 @@ ALSO WORKS AS
   town go, town walk
 
 SEE ALSO
-  town stop, town wait, town help sight
+  town look, town stop, town wait, town help cells, town help sight
 ```
 
 ### town stop
@@ -1110,7 +1149,7 @@ REFUSED WHEN
   you are in a conversation                     town leave
 
 SEE ALSO
-  town plant, town stop, town help farming
+  town plant, town stop, town help cells, town help farming
 ```
 
 ### town plant

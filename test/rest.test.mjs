@@ -146,7 +146,7 @@ test('each event of day, night and rest has its own sentence', async () => {
     'Rosa (2 cells east) woke up.',
     'Rosa fell asleep; the conversation ended.',
     // A kind from a newer server: its own sentence, in this CLI's words; without one, the kind.
-    'The bell rings. town status shows more.',
+    'The bell rings. town look shows more.',
     'Something happened (somethingElse).',
   ]);
   assert.match(r.out, /\nYou: Ada, at \(4, 4\), doing nothing; exhausted\.\n/);

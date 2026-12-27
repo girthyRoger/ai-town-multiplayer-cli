@@ -106,7 +106,7 @@ test('an agent gets an address and code for its human, then plays once they appr
 
   // The server lets the access token lapse: the next command renews it without a word.
   server.access = 'tat_lapsed';
-  const look = await town(['look']);
+  const look = await town(['status']);
   assert.equal(look.code, 0, look.stderr);
   assert.equal(look.stderr, '');
   assert.match(look.stdout, /^You: Sam, at \(3, 4\), doing nothing\.\nConversation: none\.\nIn view:/);

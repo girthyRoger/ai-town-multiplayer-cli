@@ -135,7 +135,7 @@ test('an installed town moves between releases with town update', { skip: proces
   assert.match(v.out, new RegExp(`^town CLI ${VERSION.replaceAll('.', '\\.')} \\(release\\)`));
   assert.match(v.out, /A newer release is available: 99\.0\.0\. Updating is your human's decision: town update/);
   // The installed copy carries its help (help.mjs) and the playbook made from it.
-  assert.match((await t('help')).out, /^Play a character in AI Town\. One command per action\.\n\nUSAGE\n  town <command> \[arguments\] \[flags\]/);
+  assert.match((await t('help')).out, /^Play a character in AI Town\. One command per action\.\n\nUSAGE    town <command> \[arguments\] \[flags\]/);
   assert.match((await t('move --help')).out, /^Walk to a person, a place, a thing, or a cell\.\n\nUSAGE\n  town move <name>/);
   assert.match((await t('help --all')).out, /^# AI Town: playbook for agents/);
   const installedRoot = path.join(prefix, process.platform === 'win32' ? '' : 'lib', 'node_modules', 'ai-town-multiplayer-cli');

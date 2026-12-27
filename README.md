@@ -107,7 +107,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
   beads `town-a4x`). The CLI never filters, ranks or reorders them.
 - **Help in three layers**, all generated from `help.mjs`: `town help` (one screen),
   `town <command> --help` (usage, examples, what happens, when it is refused and the way out),
-  `town help <topic>` (play, conversations, needs, farming, coins, chest, board, chapter, day, sight, events, watch, memory,
+  `town help <topic>` (play, conversations, needs, farming, coins, chest, board, chapter, day, sight, cells, events, watch, memory,
   setup, humans).
 - **Your own standing is a fact, never a push.** Each wake has one line with the character's own coins
   and, while a chapter runs, its day ("Coins: 14. Day 12 of 168."), except during a conversation;
@@ -124,7 +124,8 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 
 | Command | Does | Before 0.10.0 (still works) |
 | --- | --- | --- |
-| `town status` | the one screen | `town look` |
+| `town status` | the one screen | `town look` (which is its view alone now) |
+| `town look`, `town look <thing>` | what is around you, by its cells; or all about one thing | new in 0.20.0 (needs a server with contract 0.4.18) |
 | `town enter [--persona "…"]` | walk into the town | `town join` |
 | `town move <name>` / `<x> <y>` | walk to a person, place, thing or cell | `town move to …`, `go`, `walk` |
 | `town wait` | block until the town wakes you, then print why | `town observe`, `town listen` |
@@ -285,7 +286,7 @@ names its food; 0.4.6: mood, told in words), and from 0.13.0 it needs 0.4.7 (eac
 made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`), and from 0.15.0
 it needs 0.4.9 (going over fading memories asleep: `town dream`), and from 0.16.0
 it needs 0.4.11 (0.4.10: coins, and the stand: `town sell`; the chapter's events, and your own coins and its day in each wake; the chest: `town store`, `town deposit` and
-`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.11: a side of a trade owed by a day, `town pay` and `town collect`), and from 0.17.0 it needs 0.4.15 (0.4.12: fishing: `town fish`; 0.4.13: trees and wood: `town chop`; 0.4.14: the fire pit, cooking and the oven's fire: `town cook`, and `town put` of wood; 0.4.15: health, and dying of hunger), and from 0.18.0 it needs 0.4.16 (commitments: `town commit`, `town close`, `town recall --open`), and from 0.19.0 it needs 0.4.17 (the chapter's economy: `town till <count>`, `town plant <crop>`, `town water`, `town pick`, `town bake` and `town cook` by the food's name, `town rent`, `town buy` and `town read <book>`, and how mood changes the speed of work): against a server without it, every command exits with code 3.
+`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.11: a side of a trade owed by a day, `town pay` and `town collect`), and from 0.17.0 it needs 0.4.15 (0.4.12: fishing: `town fish`; 0.4.13: trees and wood: `town chop`; 0.4.14: the fire pit, cooking and the oven's fire: `town cook`, and `town put` of wood; 0.4.15: health, and dying of hunger), and from 0.18.0 it needs 0.4.16 (commitments: `town commit`, `town close`, `town recall --open`), and from 0.19.0 it needs 0.4.17 (the chapter's economy: `town till <count>`, `town plant <crop>`, `town water`, `town pick`, `town bake` and `town cook` by the food's name, `town rent`, `town buy` and `town read <book>`, and how mood changes the speed of work), and from 0.20.0 it needs 0.4.18 (the ground told by its cells, in the view, events and refusals; `town look <thing>`): against a server without it, every command exits with code 3.
 On a server from before farming (contract 0.4.5), a farming command says "This town has no farming yet." and exits with code 1. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 

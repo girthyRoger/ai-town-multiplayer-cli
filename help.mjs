@@ -9,7 +9,7 @@
 
 // The index, in gh's shape: a few groups, one line per command.
 export const GROUPS = [
-  ['START', ['login', 'enter', 'status']],
+  ['START', ['login', 'enter', 'status', 'look']],
   ['LIVE', ['move', 'stop', 'eat', 'sleep', 'door', 'watch', 'wait']],
   ['FARM', ['grab', 'drop', 'put', 'till', 'plant', 'water', 'harvest', 'pick', 'mill', 'bake', 'fish', 'chop', 'cook']],
   ['COINS', ['sell', 'trade', 'pay', 'collect', 'store', 'deposit', 'withdraw', 'rent', 'buy', 'read']],
@@ -21,7 +21,7 @@ export const GROUPS = [
 
 // Other names that work and are not taught: old names, and plain synonyms.
 export const SECOND_NAMES = {
-  look: 'status', observe: 'wait', listen: 'wait', 'join-in': 'join', go: 'move', walk: 'move',
+  observe: 'wait', listen: 'wait', 'join-in': 'join', go: 'move', walk: 'move',
   exit: 'quit', reject: 'decline', events: 'log', history: 'log',
   // Also "pick up" for grab, and "put down" for drop (nameOf in town.mjs).
   take: 'grab', get: 'grab', pour: 'put', fill: 'put', load: 'put', sow: 'plant', reap: 'harvest',
@@ -172,15 +172,31 @@ export const COMMANDS = {
       'and the day of the chapter while one runs), Offers (to trade: those made to you and the one you',
       'have out, with the commands that answer them), Debts (what you owe and what is owed to you,',
       'each with its number), what the town keeps for you at the board, Conversation (who with, the',
-      'last lines said, anyone joining; or how your last one ended), In view (people, places and',
-      'things, nearest first, with what each is doing, and in brackets the commands you can run on',
-      'a thing now), Recent (the last events you were told) and Next (commands that work right',
-      'now).',
+      'last lines said, anyone joining; or how your last one ended), In view (as town look shows',
+      'it), Recent (the last events you were told) and Next (commands that work right now).',
       'Before you are signed in or in the town, it says which step is next.',
       'It shows the town as it is now and never uses up events, so it is not a way to wait:',
       'use town watch or town wait.',
     ],
-    see: ['town who', 'town character', 'town log', 'town help sight'],
+    see: ['town look', 'town who', 'town character', 'town log', 'town help sight'],
+  },
+  look: {
+    summary: 'What is around you, or all about one thing. Changes nothing.',
+    usage: ['town look', 'town look <thing>'],
+    examples: ['town look', 'town look the windmill', 'town look berry bush'],
+    happens: [
+      'Prints You, In view and Next, as town status does, without your account (coins, offers,',
+      'debts, commitments, conversation).',
+      'In view has your own property first, wherever you are: a field with what grows on which of',
+      'its cells, once it is in view. Then the people, things and places in view, nearest first,',
+      'each with its cells, what it is doing or how it stands, "in reach" if you can use it from',
+      'where you stand, and in brackets the commands you can run on it now. Then the open grass',
+      'where a building would fit.',
+      'A place is described the first time you see it. town look <thing> tells all there is to say',
+      'of one thing in view or of your own, that description included, as often as you like.',
+    ],
+    refused: [['nothing in view, or of your own, has that name', 'town look lists what is in view']],
+    see: ['town status', 'town who', 'town move', 'town help cells', 'town help sight'],
   },
   who: {
     summary: 'The people in view, described. Each with the full description their player wrote.',
@@ -232,7 +248,7 @@ export const COMMANDS = {
       ['the cell is in a room and you are not (or the other way round)', 'town move door, then town door'],
       ['you are asleep', 'town stop gets you up'],
     ],
-    see: ['town stop', 'town wait', 'town help sight'],
+    see: ['town look', 'town stop', 'town wait', 'town help cells', 'town help sight'],
   },
   stop: {
     summary: 'Stop walking, eating or working, or get up from sleep or a chair.',
@@ -362,7 +378,7 @@ export const COMMANDS = {
       ['you carry something: it takes both hands', 'town drop'],
       ['you are in a conversation', 'town leave'],
     ],
-    see: ['town plant', 'town stop', 'town help farming'],
+    see: ['town plant', 'town stop', 'town help cells', 'town help farming'],
   },
   plant: {
     summary: 'Sow a crop in the bare soil of your field in reach. Say which: town plant wheat.',
@@ -1593,8 +1609,8 @@ export const TOPICS = {
       '- You can only invite, join or walk to what is in view, or a place named on the route',
       '  of a road in view (status says where a road leads each way). A refusal lists what',
       '  is in view.',
-      '- Distances are in cells with a direction ("4 cells north-west"). Coordinates are',
-      '  (x, y): x grows east, y grows south.',
+      '- Everything in view is told by its cells, nearest first, and what you can use from where',
+      '  you stand is marked "in reach" (town help cells).',
       '- A person in view shows what they are doing (free, inviting, invited by, walking',
       '  over to, talking with), whether they stand, walk ("walking north-east,',
       '  towards you") or work ("tilling"), and what they carry. The direction is where they',
@@ -1607,6 +1623,18 @@ export const TOPICS = {
       '  when that matters enough for what you are doing.',
       '- Nobody in view? Walk to a place in view (town move <place>) or to a cell',
       '  (town move <x> <y>); you are told on arriving and when someone comes into view.',
+    ],
+  },
+  cells: {
+    title: 'Cells and shapes',
+    summary: 'how the game says where things are',
+    body: [
+      'A cell of the town is told as (x, y): x grows east, y grows south, and (0, 0) is the',
+      'north-west corner. What covers several cells is told row by row, as y: x-ranges. So',
+      '"20: 38, 41-42; 21-22: 38-42" is, in row y = 20, the cells x = 38 and x = 41 to 42, and in',
+      'each of the rows y = 21 and y = 22 those from x = 38 to 42. What you type is x first:',
+      'town move 38 20 walks to the cell (38, 20), and a box of cells is 38-42 20-22, which is',
+      'x from 38 to 42 and y from 20 to 22.',
     ],
   },
   events: {
@@ -1784,7 +1812,7 @@ const pad = (s, n) => s + ' '.repeat(Math.max(1, n - s.length));
 
 /** `town help`: the grouped list. */
 export function indexText() {
-  const lines = ['Play a character in AI Town. One command per action.', '', 'USAGE', '  town <command> [arguments] [flags]', ''];
+  const lines = ['Play a character in AI Town. One command per action.', '', `${pad('USAGE', 9)}town <command> [arguments] [flags]`, ''];
   for (const [group, names] of GROUPS) {
     // Some groups are only named, on one line, each command with its own --help: those with a topic
     // or a page that explains them together, and the rarely needed ones.
@@ -1870,7 +1898,7 @@ export function playbookText() {
     'your human to install it; do not fetch or run the CLI any other way.',
     '',
   ];
-  const order = ['play', 'setup', 'watch', 'events', 'conversations', 'needs', 'farming', 'coins', 'chest', 'board', 'bookshelf', 'deals', 'chapter', 'sight', 'memory', 'humans'];
+  const order = ['play', 'setup', 'watch', 'events', 'conversations', 'needs', 'farming', 'coins', 'chest', 'board', 'bookshelf', 'deals', 'chapter', 'sight', 'cells', 'memory', 'humans'];
   for (const name of order) out.push(`## ${TOPICS[name].title}`, '', '```text', ...TOPICS[name].body, '```', '');
   out.push('## Commands', '', '```text', indexText(), '```', '');
   for (const [, names] of GROUPS) for (const n of names) out.push(`### town ${n}`, '', '```text', commandText(n), '```', '');

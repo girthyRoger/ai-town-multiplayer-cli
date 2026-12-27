@@ -48,6 +48,15 @@ export function view(over = {}) {
       ...(over.me?.coins !== undefined && over.me.inWorld !== false ? { standing: standing(over.me.coins) } : {}), ...over.me },
   };
 }
+/** The same from a server that tells the ground by its cells (contract 0.4.18), with a field of Ada's out of view. */
+const byCells = ({ distance, direction, nearest, near, ...own }, cells) => ({ ...own, where: cells });
+export const groundView = (over = {}) => view({
+  worldId: 'w1',
+  players: [byCells(MOSS, '(9, 4)'), byCells(ROSA, '(4, 10)')], things: [byCells(BUSH, '4: 12-13')], places: [{ ...byCells(POND, '15-16: 3-6'), id: 'pond' }],
+  mine: [{ what: 'your field', where: '30-31: 20-24' }], water: '15-16: 3-6', open: ['5-12: 14-20'], ...over,
+});
+/** All about one thing, as look answers with `about`. */
+export const WINDMILL = { name: 'the windmill', where: '25-29: 41-43', text: 'Wheat is ground into flour here. 2 coins a day, not paid for today.' };
 export const talking = (over = {}) => ({
   conversation: { id: 'c:1', state: 'talking', role: 'inviter', with: withMoss, messages: [line('p:1', 'Ada', 'Morning, Moss.', 10), line('p:2', 'Moss', 'Morning, Ada.', 20)], startedAt: Date.now() - 60000, ...over },
   players: [{ ...MOSS, distance: 1, status: 'talking', withName: 'you', actions: ['trade'] }, { ...ROSA, actions: [] }], // the server offers no joining while you are in a conversation, and a trade as outside one
@@ -81,7 +90,7 @@ export const tree = (own = {}) => ({ id: 'tree:4,3', kind: 'tree', distance: 1, 
 /** The fire pit next to Ada (town-8lk.3): lit, or out with `state: 'out', burns: undefined`. */
 export const pit = (own = {}) => ({ id: 'fire-pit:1', kind: 'fire pit', distance: 1, direction: 'east', nearest: { x: 5, y: 4 }, near: { id: 'copse', name: 'the copse' }, cells: [[5, 4]], state: 'lit', burns: 'up to half a day', actions: [], ...own });
 export const stump = (own = {}) => ({ ...tree(own), kind: 'stump', state: undefined });
-/** A field of someone else's in reach with a cell that waits for water, an oven whose fee is paid or not, and the bookshelf with one book bought or not (contract 0.4.18). */
+/** A field of someone else's in reach with a cell that waits for water, an oven whose fee is paid or not, and the bookshelf with one book bought or not (contract 0.4.17). */
 const field = (own = {}) => ({ ...chest(), id: 'soil:4,5', kind: 'tilled soil', state: 'tilled', owner: 'Moss', mine: false, tiles: 1, states: { growing: 1 }, waiting: 1, text: "Moss's field, 1 cell: 1 waiting for water.",
   plots: [{ x: 4, y: 5, state: 'growing', crop: 'wheat', waiting: true }], ...own });
 const rented = (paid) => ({ ...chest(paid ? [] : ['rent']), id: 'oven:1', kind: 'oven', state: 'free', fire: 'out', holds: [], rent: { price: 4, paid, text: `4 coins a day, ${paid ? '' : 'not '}paid for today` } });
@@ -556,7 +565,9 @@ export const DIED = { seq: 6, at: 1797728700000, kind: 'died', position: { x: 30
   text: 'You starved: you had no health left, and you died. You dropped 3 wheat where you died. The 12 coins you had are gone. Your memories, your store, what the town keeps for you and your debts are as they were. You are in the town again, at (30, 12). Your needs, your health and your mood are those of someone new to the town.' };
 
 export const SCENES = {
-  status: { argv: ['status'], old: ['look'], before: view({ lastConversation: { id: 'c:0', with: withMoss, members: [withMoss], reached: 'talking', role: 'inviter', reason: 'left', by: 'them', byName: 'Moss', numMessages: 4 } }) },
+  status: { argv: ['status'], before: view({ lastConversation: { id: 'c:0', with: withMoss, members: [withMoss], reached: 'talking', role: 'inviter', reason: 'left', by: 'them', byName: 'Moss', numMessages: 4 } }) },
+  look: { argv: ['look'], before: groundView() },
+  'look at a thing': { argv: ['look', 'the', 'windmill'], before: groundView(), about: WINDMILL },
   who: { argv: ['who'], before: view() },
   character: { argv: ['character'], before: view(), calls: { character: { name: 'Ada', startedAt: 1797000000000, description: 'A baker.', timeInTown: 720000, inWorld: true, hunger: { state: 'hungry' }, social: { state: 'fine' }, doing: { kind: 'nothing', text: 'doing nothing' } } } },
   doctor: { argv: ['doctor'], old: ['status'], before: view() },
@@ -859,6 +870,7 @@ export function commitments({ open = [], doing = null, inWorld = true, place = '
 
 /**
  * A stand-in server playing `scene`: look is `before` until the command's own call, then `after`.
+ * `about`: what look answers about any one thing; without it, nothing has the name asked for.
  * `served`: the contracts of an older server, which refuses a CLI that needs a later one, and has no
  * function that came since (`lacks`). `lost`: the functions whose reply never comes, though they are carried out:
  * { sell: 'reset' }, the connection is cut; 'silent', nothing is sent; or an HTTP status, with a body that is not the town's
@@ -884,12 +896,18 @@ export async function standin(scene) {
     if (scene.served) {
       if (fn === 'version') return reply({ compatible: false, update: 'server', contracts: scene.served, server: { version: '0.13.1', build: 'test' }, signIn: null });
       res.statusCode = 400;
+      // Its arguments are checked before the contract.
+      if (args.about) return res.end(JSON.stringify({ status: 'error', errorMessage: 'ArgumentValidationError: Object contains extra field `about` that is not in the validator.' }));
       if (scene.lacks?.includes(fn)) return res.end(JSON.stringify({ status: 'error', errorMessage: `Could not find public function for 'town:${fn}'` }));
       return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: scene.served } }));
     }
     if (fn === 'look') {
       const v = acted && scene.after ? scene.after : scene.before;
-      return reply(typeof v === 'function' ? v() : v);
+      const told = typeof v === 'function' ? v() : v;
+      if (!args.about) return reply(told);
+      if (scene.about) return reply({ ...told, about: scene.about });
+      res.statusCode = 400;
+      return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: `There's no "${args.about}" in view, or of yours.` }));
     }
     if (fn === 'heartbeat') return reply(null);
     if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.18'], server: { version: '0.11.0', build: 'test' }, signIn: null });

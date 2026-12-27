@@ -94,6 +94,8 @@ function saveState(s, { tokens = false } = {}) {
   fs.renameSync(tmp, stateFile);
 }
 let state = loadState();
+/** The state as it is on disk now, over this command's own: another command, a watch say, may have saved meanwhile. */
+const latestState = () => ({ ...state, ...(loadState() ?? {}) });
 const signedIn = (s) => !!(s?.url && s?.accessToken && s?.refreshToken);
 // Only a human can sign in: these stop the agent (exit 4) and say what to tell them.
 function needState() {
@@ -334,8 +336,8 @@ async function post(url, kind, fn, args, token) {
   const whole = String(body.errorMessage || '');
   // A server from before versions does not know the `contract` argument.
   if (/extra field `contract`/.test(whole)) throw mismatch('server', null, args.contract);
-  // A server from before a command took this argument: eat's food (contract 0.4.5), till's count, read's book.
-  const extra = /extra field `(food|count|book)`/.exec(whole)?.[1];
+  // A server from before a command took this argument: eat's food (contract 0.4.5), till's count, read's book, look's about.
+  const extra = /extra field `(food|count|book|about)`/.exec(whole)?.[1];
   if (extra) throw Object.assign(new NoSuchFunction(`The server's ${fn} takes no ${extra}.`), { argument: extra });
   if (/Could not find (public )?function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
   if (IN_STEPS.has(fn) && body.errorData === undefined && /Server Error/.test(whole)) throw new NetErr(`server error HTTP ${res.status}`, { sent: true, changes });
@@ -564,7 +566,7 @@ async function cmdLogout() {
 // the Next block then says the watch will wake you, not to run town wait.
 let streaming;
 let inTown; // and whether this character is in the town, from the same look
-const look = () => call('query', 'look').then((v) => { if (v?.me) { streaming = !!v.me.streaming; inTown = !!v.me.inWorld; } return v; });
+const look = (args) => call('query', 'look', args).then((v) => { if (v?.me) { streaming = !!v.me.streaming; inTown = !!v.me.inWorld; } return v; });
 const mutate = (fn, args) => call('mutation', fn, args);
 
 // Poll `look` until pred(view) is true or ~5s pass. Returns {view, ok}.
@@ -587,7 +589,6 @@ const teach = (s) => String(s)
   .replace(/\btown (?:observe|listen)\b/g, 'town wait')
   .replace(/\btown join\b(?!-)/g, 'town enter')
   .replace(/\btown join-in\b/g, 'town join')
-  .replace(/\btown look\b/g, 'town status')
   .replace(/\btown move to\b/g, 'town move')
   .replace(/\btown reject\b/g, 'town decline')
   .replace(/\bwithin reach\b/g, 'in reach')
@@ -602,11 +603,15 @@ const cells = (n) => `${n} cell${n === 1 ? '' : 's'}`;
 /** That several are done in turn; of one, nothing. */
 const inTurn = (n, what = '', then = '') => (n === 1 ? '' : `, one ${what}after another${then}`);
 const coins = (n) => `${n} coin${n === 1 ? '' : 's'}`;
-// Distance and 8-way direction as the server reports them for things in view.
+// Where someone or something is: its cells, as the server tells them (`where`, contract 0.4.18): "(30, 16)", or a shape
+// row by row, "20: 38, 41-42; 21: 38-42". From a server from before, the distance and 8-way direction it reports.
 function where(p) {
+  if (p.where) return p.where;
   if (!p.direction || p.distance < 0.5) return 'right here';
   return `${cells(Math.max(1, Math.round(p.distance)))} ${p.direction}`;
 }
+/** A walk to it, under Next: "walk there, (30, 16)". A shape is not repeated: it is in the view. */
+const walkTo = (p, walk = 'walk there') => (p.where && !p.where.startsWith('(') ? walk : `${walk}, ${where(p)}`);
 // A person in view: the server gives their conversation state and role (inviter / invitee).
 function statusOf(p) {
   if (p.status === 'free') return 'free';
@@ -702,11 +707,14 @@ const leftMsgLine = (m) => `${m.authorName} (after you left): "${m.text}"`;
 // labels: the result, You, In view, Good to know, Next. What goes in each part is the server's
 // choice (town-ol3.2); how it is laid out is decided here, once.
 
-/** Rows as aligned columns: "  Ada    1 cell east    talking with you". */
-function table(rows, indent = '  ') {
+/**
+ * Rows as aligned columns: "  Ada    1 cell east    talking with you". A row that is text already is a line as it stands.
+ * What is longer than `widest` runs over its column, and does not widen it.
+ */
+function table(rows, indent = '  ', widest = Infinity) {
   const w = [];
-  for (const r of rows) r.forEach((c, i) => { if (i < r.length - 1) w[i] = Math.max(w[i] || 0, c.length); });
-  return rows.map((r) => (indent + r.map((c, i) => (i < r.length - 1 ? `${c.padEnd(w[i])}   ` : c)).join('')).trimEnd());
+  for (const r of rows) if (Array.isArray(r)) r.forEach((c, i) => { if (i < r.length - 1 && c.length <= widest) w[i] = Math.max(w[i] || 0, c.length); });
+  return rows.map((r) => (Array.isArray(r) ? (indent + r.map((c, i) => (i < r.length - 1 ? `${c.padEnd(w[i] ?? 0)}   ` : c)).join('')).trimEnd() : r));
 }
 
 // A need that is not fine, in the server's own word ("hungry", "tired"). Fainting shows as what you
@@ -733,12 +741,13 @@ const feelingLines = (feelings) => (feelings?.length
 // "walking to the copse (because: I'm hungry)" (town-a4x.4), for town character.
 const doingLine = (d) => `Doing: ${teach(d.text)}${d.because ? ` (because: ${d.because})` : ''}`;
 
+// Marked in the view: what the server says can be used from here (`inReach`, contract 0.4.18).
+const reachOf = (p) => (p.inReach ? 'in reach' : null);
 // What you already know of someone (town-a4x.6): when they came into view, when you last talked.
 const hhmm = (t) => new Date(t).toTimeString().slice(0, 5);
 const knownOf = (p) => [p.hereSince ? `here since ${hhmm(p.hereSince)}` : null, p.talkedAt ? `you talked at ${hhmm(p.talkedAt)}` : null].filter(Boolean);
 const personRow = (p) => {
-  const known = knownOf(p);
-  return [p.name, where(p), `${doingOf(p)}${known.length ? `; ${known.join('; ')}` : ''}`];
+  return [p.name, where(p), [doingOf(p), reachOf(p), ...knownOf(p)].filter(Boolean).join('; ')];
 };
 // A thing in view (a berry bush, town-3xm.2): what a person could see (town-a4x.3): berries, or
 // bare and still growing, never when; and who is eating there.
@@ -815,12 +824,14 @@ const FOODS = ['bread', 'cooked fish', 'berries', 'baked potato', 'pumpkin soup'
 // "some berries", "some fish tacos": a name of more than one.
 const isMany = (food) => /s$/.test(food);
 const isTable = (t) => t.kind === 'draughts table';
-// Next to a thing: close enough to use it (the server decides; this is only for what Next offers).
-const nextTo = (t) => t.distance <= 1.5;
+// Next to a thing, a person or a place: close enough to use it. The server says so (`inReach`); from one from before, it
+// goes by the distance, and is only for what Next offers.
+const nextTo = (t) => t.inReach ?? t.distance <= 1.5;
 // A fishing spot is stood on (town-8lk.1), so beside it there is still a walk onto it.
-const inReach = (t) => (t.kind === 'fishing spot' ? t.distance < 0.5 : nextTo(t));
+const inReach = (t) => t.inReach ?? (t.kind === 'fishing spot' ? t.distance < 0.5 : nextTo(t));
+/** Whether a stack lies where I stand. */
+const underMe = (t, me) => (t.where ? t.where === xy(me.position) : t.distance < 0.5);
 function thingRow(t) {
-  const at = !t.direction || t.distance < 0.5 ? 'right here' : where(t);
   const eater = t.eatenBy === 'you' ? ', you are eating' : t.eatenBy ? `, ${t.eatenBy} is eating` : '';
   // The state of the draughts table, a field and the bookshelf comes in the server's words: who sits there; whose it is, and how its
   // cells are; its books.
@@ -829,19 +840,27 @@ function thingRow(t) {
   const now = isFarm(t) || (nextTo(t) && !t.eatenBy) ? commandsAt(t).map(([command]) => command) : [];
   // A windmill is a named place itself, not by one.
   const near = t.near ? `, ${t.kind === 'windmill' ? '' : 'by '}${t.near.name}` : '';
-  return [isTable(t) ? 'draughts' : t.kind, `${at}${near}`, [`${state}${eater}`, now.length ? `(${now.join(', ')})` : ''].filter(Boolean).join(' ')];
+  const what = [`${state}${eater}`, reachOf(t)].filter(Boolean).join(', ');
+  return [t.name ?? (isTable(t) ? 'draughts' : t.kind), `${where(t)}${near}`, [what, now.length ? `(${now.join(', ')})` : ''].filter(Boolean).join(' ')];
 }
 // A road in view with its route (town-db9): where it leads each way from the point on it nearest
 // you (or from where you stand on it), past the named places in order, to its end.
-function wayText(w) {
-  const end = w.to ? w.to.name : w.edge ? `the ${w.edge} edge of the map` : 'its end';
-  const past = w.past?.length ? `past ${nameList(w.past.map((x) => x.name))} ` : '';
-  return `${w.direction ? `${w.direction} ` : ''}${past}to ${end} (${cells(w.length)})`;
+// `seen`: the names of the places in view, when the view tells their cells. A way then passes only those that are not among
+// them, each with its cells, and leaves out how long it is.
+function wayText(w, seen) {
+  const named = (x) => (seen && !seen.has(x.name) ? `${x.name} ${x.where}` : x.name);
+  const end = w.to ? named(w.to) : w.edge ? `the ${w.edge} edge of the map` : 'its end';
+  const passed = (w.past || []).filter((x) => !seen?.has(x.name));
+  const past = passed.length ? `past ${nameList(passed.map(named))} ` : '';
+  return `${w.direction ? `${w.direction} ` : ''}${past}to ${end}${seen ? '' : ` (${cells(w.length)})`}`;
 }
 function placeRow(p) {
-  if (p.route?.ways) return [p.name, p.route.onRoad ? 'you are on it' : where(p), p.route.ways.length ? `${p.kind}: runs ${p.route.ways.map(wayText).join('; ')}` : p.kind];
+  if (p.route?.ways) return [p.name, p.route.onRoad ? 'you are on it' : where(p), p.route.ways.length ? `${p.kind}: runs ${p.route.ways.map((w) => wayText(w)).join('; ')}` : p.kind];
   return [p.name, placeWhere(p), p.description ? trunc(p.description, 70) : p.kind];
 }
+const foodInView = (v) => (v.things || []).some((t) => t.state === 'berries' || FOODS.includes(t.kind)) || FOODS.includes(v.me.carrying?.kind);
+const NO_FOOD = '  (no berry bush with berries in view: walk on and look again)';
+const moreThings = (n) => `  and ${n} more thing${n === 1 ? '' : 's'}`;
 const zoneOf = (d) => (d < 5 ? 'close by' : d < 9 ? 'a little way off' : 'further off');
 // The place in view nearest someone, to say where a crowd is.
 function landmarkOf(p, v) {
@@ -863,6 +882,7 @@ const DOOR_VIEW = { places: 4, map: true };
  * server sends: nothing out of view is shown. `limits` caps each kind (a wake); status shows all.
  */
 function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinity, map = false, hungry = false } = {}) {
+  if (v.mine) return groundBlock(v, { people, things, whole: map, hungry });
   const ps = v.players || [], ts = v.things || [], pls = v.places || [];
   const shownP = ps.slice(0, people), shownT = ts.slice(0, things), shownPl = pls.slice(0, places);
   const rows = table([...shownP.map(personRow), ...shownT.map(thingRow), ...shownPl.map(placeRow)]);
@@ -880,13 +900,74 @@ function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinit
   }
   lines.push(...rows.slice(shownP.length, shownP.length + shownT.length));
   // Hungry, and nothing to eat in sight: said here, so nobody has to try town eat to find out.
-  if (hungry && !ts.some((t) => t.state === 'berries' || FOODS.includes(t.kind)) && !FOODS.includes(v.me.carrying?.kind)) lines.push('  (no berry bush with berries in view: walk on and look again)');
-  if (ts.length > shownT.length) lines.push(`  and ${ts.length - shownT.length} more thing${ts.length - shownT.length === 1 ? '' : 's'}`);
+  if (hungry && !foodInView(v)) lines.push(NO_FOOD);
+  if (ts.length > shownT.length) lines.push(moreThings(ts.length - shownT.length));
   lines.push(...rows.slice(shownP.length + shownT.length));
   if (pls.length > shownPl.length && places > 0) lines.push(`  and ${pls.length - shownPl.length} more place${pls.length - shownPl.length === 1 ? '' : 's'} further off`);
   if (map && v.me.inside) lines.push(`  (you are inside ${v.me.inside.name}: you see only this room; its door leads out)`);
   else if (map && v.map) lines.push(`  (the map is ${v.map.width} by ${v.map.height} cells: x grows east, y grows south)`);
   return lines;
+}
+
+/**
+ * In view, from a server that tells the ground by its cells (town-zy8): your own property first, a field broken down by what
+ * grows where; then people, things and places, each nearest first as the server sends them; then open ground.
+ * `whole`: status, look and coming through a door, with all of it; a wake has only the people and things it shows.
+ */
+function groundBlock(v, { people, things, whole, hungry }) {
+  const ps = v.players || [], ts = (v.things || []).slice(0, things), pls = whole ? v.places || [] : [];
+  const more = ps.slice(people), left = (v.things || []).length - ts.length;
+  const own = ts.filter((t) => t.mine);
+  // Water in view is one line, all its cells (`water`) where the nearest would be; so are the trees, last.
+  const others = ts.filter((t) => !t.mine).map((t) => (whole && v.water && t.kind === 'water' ? { ...t, where: v.water } : t));
+  const told = new Set(ts.map((t) => t.where)), named = new Set(pls.map((p) => p.name));
+  const near = pls.filter((p) => !p.far), far = pls.filter((p) => p.far);
+  const sections = [
+    ['Yours:', [
+      ...own.flatMap((t) => [thingRow(t), ...table((t.parts || []).map((p) => [p.text, p.where]), '    ')]),
+      ...(whole ? v.mine.filter((m) => !told.has(m.where)).map((m) => [m.what, m.where, '']) : []),
+    ]],
+    ['People:', [
+      ...ps.slice(0, people).map(personRow),
+      ...(more.length ? [`  and ${nameList([...more.slice(0, 3).map((p) => `${p.name} ${where(p)}`), ...(more.length > 3 ? [`${more.length - 3} other${more.length === 4 ? '' : 's'}`] : [])])}`] : []),
+      ...(ps.length ? [] : ['  (no people)']),
+    ]],
+    ['Things, nearest first:', [
+      ...others.map(thingRow),
+      ...(whole && v.trees ? [['trees', v.trees, '']] : []),
+      ...(hungry && !foodInView(v) ? [NO_FOOD] : []),
+      ...(left ? [moreThings(left)] : []),
+    ]],
+    ['Places, nearest first:', [
+      // A windmill is a thing and a place on the same cells: told once, as the thing, which says more.
+      ...near.filter((p) => !told.has(p.where)).map((p) => [p.name, p.where, p.route?.ways?.length ? `runs ${p.route.ways.map((w) => wayText(w, named)).join('; ')}` : '']),
+      ...(far.length ? [`  further off, the nearest cell of each: ${far.map((p) => `${p.name} ${p.where}`).join(', ')}`] : []),
+    ]],
+    ['Open grass where a building would fit:', whole ? (v.open || []).map((shape) => `  ${shape}`) : []],
+  ];
+  // One table, so that the columns line up from section to section.
+  const rows = table(sections.flatMap(([, r]) => r), '  ', WIDEST);
+  const lines = ['In view:'];
+  if (whole && v.room) lines.push(`  ${v.room}`);
+  else if (whole && v.map) lines.push(`  (the map is ${v.map.width} by ${v.map.height} cells: x grows east, y grows south; a shape is told as y: x-ranges)`);
+  for (const [label, { length }] of sections) if (length) lines.push(label, ...rows.splice(0, length));
+  return [...lines, ...newPlaces(v, near)];
+}
+// A longer name or shape than this runs over its column in the view by cells: one long shape must not push every row out.
+const WIDEST = 16;
+/**
+ * A place is described the first time it is seen (town-zy8.10); town look <place> says it again. Which have been is kept in
+ * this folder, for one world: a new one is new to you. --json has every description, and so counts for none.
+ */
+function newPlaces(v, places) {
+  if (flags.json) return [];
+  const s = latestState();
+  const known = s.described?.world === v.worldId ? s.described.ids : [];
+  const fresh = places.filter((p) => p.description && !known.includes(p.id));
+  if (!fresh.length) return [];
+  state = { ...s, described: { world: v.worldId, ids: [...known, ...fresh.map((p) => p.id)] } };
+  saveState(state);
+  return ['New to you:', ...fresh.map((p) => `  ${p.name}: ${p.description}`)];
 }
 
 // Work that takes a while and ends by itself, as the server names what you are doing (town-ryd).
@@ -900,7 +981,7 @@ const END_TURN = '(end your turn)';
 function draughtsSteps(v, { add, wait, c, inv, talking }) {
   const me = v.me, g = me.draughts, them = g.with.name;
   // A talk needs no walk with the one across the table, or with someone right beside you.
-  const beside = (name) => name === them || (v.players || []).some((p) => p.name === name && p.distance < 1.5);
+  const beside = (name) => name === them || (v.players || []).some((p) => p.name === name && nextTo(p));
   for (const i of inv.slice(0, 3)) {
     if (!i.group && beside(i.with.name)) add(`town accept ${i.with.name}`, `say yes to ${i.with.name}'s invite, and talk while you play`);
     add(`town decline ${i.with.name}`, `say no to ${i.with.name}'s invite to talk`);
@@ -1041,15 +1122,15 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     const far = farm.find((t) => t.kind !== 'stump' && !farm.some((x) => x.kind === t.kind && inReach(x)));
     // To a field of your own before a nearer one of someone else's, as the server walks you.
     const goal = (far?.kind === 'tilled soil' && farm.find((t) => t.kind === far.kind && t.mine)) || far;
-    if (goal && !me.moving) add(`town move ${goal.kind}`, `walk there, ${where(goal)}`);
+    if (goal && !me.moving) add(`town move ${goal.kind}`, walkTo(goal));
     // Not the bush you are already walking to.
     const bush = (v.things || []).find((t) => t.kind === 'berry bush' && t.actions?.some((a) => a.startsWith('eat ')) && !t.eatenBy && !(me.moving && state.lastMoveTarget?.thingId === t.id));
     if (bush && nextTo(bush)) for (const [command, does] of commandsAt(bush)) add(command, does);
-    else if (bush) add(`town move ${bush.kind}`, `walk there, ${where(bush)}`);
+    else if (bush) add(`town move ${bush.kind}`, walkTo(bush));
     // A door (town-4rn.4): through it when next to it, else the walk to the nearest.
     const door = (v.things || []).find((t) => t.actions?.includes('door'));
     if (door && nextTo(door)) add('town door', `go through the door: it ${THING_STATE[door.state]?.(door) ?? 'leads elsewhere'}`);
-    else if (door && !me.moving) add('town move door', `walk there, ${where(door)}`);
+    else if (door && !me.moving) add('town move door', walkTo(door));
     // The draughts table (town-7lw.1): a chair at it when next to it, else the walk there.
     const table = (v.things || []).find((t) => t.actions?.includes('sit'));
     if (table && nextTo(table)) {
@@ -1058,7 +1139,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
       if (across && me.draughtsAsk?.by !== across) add(seated ? 'town draughts' : `town draughts ${across}`, `sit down and ask ${across} to play draughts`);
       add('town sit', 'sit down at the draughts table');
     }
-    else if (table && !me.moving) add('town move draughts', `walk to the draughts table, ${where(table)}`);
+    else if (table && !me.moving) add('town move draughts', walkTo(table, 'walk to the draughts table'));
     // Sleep, once tired (the server refuses it before): in the free bed next to you, else on the ground.
     if (['tired', 'exhausted'].includes(me.needs?.energy)) {
       const bed = (v.things || []).find((t) => t.actions?.includes('sleep'));
@@ -1066,12 +1147,12 @@ function nextSteps(v, { all = false, commit = null } = {}) {
       const first = !me.carrying ? '' : me.carrying.kind === 'water' ? '; the water you carry spills first' : `; you put down the ${me.carrying.kind} you carry first`;
       if (bed && nextTo(bed)) add('town sleep', `sleep in the bed next to you${first}`);
       else {
-        if (bed && !me.moving) add('town move bed', `walk to the free bed, ${where(bed)}`);
+        if (bed && !me.moving) add('town move bed', walkTo(bed, 'walk to the free bed'));
         add('town sleep', `sleep on the ground, where you stand (a poor rest)${first}`);
       }
     }
-    const place = (v.places || []).find((p) => p.distance > 1.5);
-    if (place) add(`town move ${place.name}`, `walk there, ${where(place)}`);
+    const place = (v.places || []).find((p) => !nextTo(p));
+    if (place) add(`town move ${place.name}`, walkTo(place));
   }
   // 4. Your own.
   if (me.seated && !ask) {
@@ -1083,7 +1164,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     for (const [command, does] of commandsAt(me.carrying)) add(command, does);
     // Not where another kind of stack lies: a cell holds one kind.
     if (me.carrying.kind === 'water') add('town drop', 'tip out the water you carry');
-    else if (!(v.things || []).some((t) => isStack(t) && t.distance < 0.5 && t.kind !== me.carrying.kind)) add('town drop', `put the ${me.carrying.kind} you carry on the ground, ${me.seated ? 'beside your chair' : 'where you stand'}`);
+    else if (!(v.things || []).some((t) => isStack(t) && underMe(t, me) && t.kind !== me.carrying.kind)) add('town drop', `put the ${me.carrying.kind} you carry on the ground, ${me.seated ? 'beside your chair' : 'where you stand'}`);
   }
   if (free && others) add('town move <x> <y>', 'walk to any cell');
   if (busy) add('town stop', `stop ${busy}${me.seated ? ', and get up from the table' : ''}`);
@@ -1447,9 +1528,9 @@ function wakeText(w, v) {
 // As JSON (--json, --forward-to): the event as the server gives it, plus `line`, the text shown.
 // As JSON (--json, --forward-to): the event as the server gives it, plus `line`, the text shown.
 const eventJSON = (e) => ({ ...e, line: eventText(e) });
-// Remember the last event delivered (re-read first: another command may have saved meanwhile).
+// Remember the last event delivered.
 function remember(world, seq) {
-  const s = { ...state, ...(loadState() ?? {}) };
+  const s = latestState();
   if (!s.events || s.events.world !== world || seq > s.events.seq) s.events = { world, seq };
   delete s.cursor; delete s.flags; // from versions that compared snapshots of look
   state = s;
@@ -1801,7 +1882,7 @@ async function recentLines(n) {
   }
 }
 
-// `town status` (and `town look`): where you are, what is happening, what you can do. It shows
+// `town status`: where you are, what is happening, what you can do. It shows
 // the town as it is now and never delivers an event; it does not count the ones being held
 // either (town-ol3.7). Before sign-in, or outside the town, it says which step is next.
 // Your own coins and the chapter's day (town-3fb.7), in the server's words: "Coins: 14. Day 12 of 168."
@@ -1825,6 +1906,21 @@ const timeLine = (v) => (v.time?.phase ? [`Time: ${v.time.phase}.`] : []);
 async function cmdStatus() {
   if (!signedIn(state)) return startScreen();
   const [v, recent] = await Promise.all([look(), recentLines(5)]);
+  showTown(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...debtLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
+}
+// `town look`: You, In view and Next of status, without your account. `town look <thing>`: all there is to say about one thing
+// in view or of your own (contract 0.4.18), in the server's words, the description told on first sight among them.
+async function cmdLook() {
+  if (!signedIn(state)) return startScreen();
+  const about = pos.join(' ').trim();
+  if (!about) return showTown(await look());
+  const v = await look({ about }).catch(async (e) => { throw e.argument ? await tooOld() : e; });
+  if (!v.me.inWorld) notInTown();
+  const { name, where, text } = v.about;
+  printJSONorText(v, frame(v, { result: [`${name.charAt(0).toUpperCase()}${name.slice(1)}, ${where}. ${teach(text)}`] }));
+}
+/** The town as it is around you: status, with its own parts, or look. */
+function showTown(v, { middle, after, commit } = {}) {
   // As JSON: the view, and beside it the keys `status` had while it was the setup check (now
   // town doctor), so nothing that read them breaks.
   const s = state;
@@ -1833,7 +1929,7 @@ async function cmdStatus() {
   if (!v.me.inWorld) {
     return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, ...commitmentLines(v.me.commitments), nextText(nextSteps(v))].join('\n'));
   }
-  printJSONorText(json, frame(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...debtLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], view: STATUS_VIEW, after: recent, steps: nextSteps(v, { all: true, commit: v.me.commitments }) }));
+  printJSONorText(json, frame(v, { middle, view: STATUS_VIEW, after, steps: nextSteps(v, { all: true, commit }) }));
 }
 
 // Where you are on the way in, and the one next step: the bare command, and status before sign-in.
@@ -3031,6 +3127,7 @@ const TOPIC_NAMES = {
   conversation: 'conversations', talking: 'conversations', groups: 'conversations', group: 'conversations', invites: 'conversations',
   need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs', mood: 'needs', feeling: 'needs', feelings: 'needs',
   time: 'day', night: 'day', clock: 'day', sleeping: 'day', beds: 'day', bed: 'day', doors: 'day', houses: 'day', house: 'day', rooms: 'day', inside: 'day',
+  cell: 'cells', coordinates: 'cells', coordinate: 'cells', shape: 'cells', shapes: 'cells', ground: 'cells',
   view: 'sight', vision: 'sight', seeing: 'sight', hearing: 'sight', map: 'sight',
   event: 'events', wakes: 'events', wake: 'events', salience: 'events',
   watching: 'watch', waiting: 'watch', stream: 'watch',
@@ -3135,13 +3232,13 @@ function report(e) {
 
 // ---------- commands ----------
 const commands = {
-  login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
+  login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, look: cmdLook, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
   move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, pick: cmdPick, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, water: cmdWater, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, rent: cmdRent, sell: cmdSell, buy: cmdBuy, trade: cmdTrade, pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, commit: cmdCommit, close: cmdClose, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };
 // Commands that work before a sign-in (each says what is missing itself).
-const OPEN = new Set(['enter', 'help', 'status', 'doctor', 'access', 'login', 'logout', 'update']);
+const OPEN = new Set(['enter', 'help', 'status', 'look', 'doctor', 'access', 'login', 'logout', 'update']);
 // Free text: what follows is the player's own words, dashes and all.
 const TEXT = new Set(['say', 'remember', 'recall', 'commit', 'close', 'dream']);
 
