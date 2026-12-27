@@ -85,6 +85,9 @@ test('played through: a bread eaten, and the mood it leaves', async () => {
   s.close();
 });
 
+// But for how one slept, and a fire, which help tells for nothing (town-b4k.12, first-day.test.mjs).
+const FREE = /night on the ground lowers your mood|falling asleep close to a lit fire/;
+
 test('help says that mood exists and lists its words from the lowest; it names nothing that moves it', async () => {
   const paragraphs = topicText('needs').split(/\n\s*\n/).filter((p) => /\bmood\b/.test(p) && /miserable/.test(p));
   assert.equal(paragraphs.length, 1);
@@ -93,7 +96,7 @@ test('help says that mood exists and lists its words from the lowest; it names n
   assert.match(commandText('character').replace(/\s+/g, ' '), /mood \(miserable, low, neutral, content, happy\)/);
   // Every sentence of help that speaks of mood, wherever it is.
   const pages = [...Object.keys(TOPICS).map(topicText), ...Object.keys(COMMANDS).map(commandText)];
-  const said = [mood, ...pages.flatMap((p) => p.replace(/\s+/g, ' ').split(/(?<=[.:;]) /).filter((x) => /\bmood\b/i.test(x)))].join('\n');
+  const said = [mood, ...pages.flatMap((p) => p.replace(/\s+/g, ' ').split(/(?<=[.:;]) /).filter((x) => /\bmood\b/i.test(x) && !FREE.test(x)))].join('\n');
   assert.doesNotMatch(said, /\b(?:bread|beds?|ground|berry|berries|eat(?:ing)?|sleep(?:ing)?|should|better|improve|lifts?|raises?)\b/i);
   assert.equal((await once({ before: view() }, ['help', 'mood'])).out.trimEnd(), topicText('needs'));
 });

@@ -383,7 +383,7 @@ The belt
 
 Wear
 - A tool wears each time it does its job, and in the end it breaks and is gone. You are told
-  when one is nearly worn out, and when one breaks. Nothing repairs it.
+  when one is nearly worn out, and when one breaks.
 - town status, town character and town store say which of yours are nearly worn out.
 - With two of a kind, the better one stays: the more worn comes off your belt first.
 
@@ -488,7 +488,7 @@ The town map
 ## The bookshelf
 
 ```text
-On the bookshelf stand books, for sale for coins, one on farming and one on cooking among them.
+On the bookshelf stand books, for sale for coins: one on farming and one on cooking.
 
 - In view, town status shows its books, the price of each, and which you have bought.
 - Next to it, town buy <book> buys one: town buy farming.

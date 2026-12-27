@@ -794,7 +794,8 @@ export function farm(over = {}) {
       const n = Math.min(count ?? 2, s.barrel, room('water')); s.barrel -= n; take('water', n);
       return { kind, taken: n, holding: s.carrying, from: 'barrel', state: inBarrel() };
     },
-    drop: ({ count }) => {
+    drop: ({ count, tool }) => {
+      if (tool && s.carrying?.kind !== tool) return no(`You're not carrying any ${tool}.`);
       if (!s.carrying) return no("You're not carrying anything.");
       const { kind } = s.carrying, n = count ?? s.carrying.count;
       if (kind === 'water') { const all = s.carrying.count; s.carrying = null; return { kind, put: all, onTile: 0, holding: null, spilled: true, text: `You tipped out ${all} water: it is gone.` }; }

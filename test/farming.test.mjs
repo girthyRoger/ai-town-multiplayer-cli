@@ -127,9 +127,12 @@ test('a refusal is in the CLI\'s words, with a command that works for each way o
   assert.deepEqual((await refused(['till', 'up'], '"up" is no direction. Directions: east, west; none for the cell you stand on.')).slice(1), ['hint: town till --help    names the directions']);
   assert.deepEqual((await refused(['bake'], "You can't bake while you're in a conversation. Leave it first.")).slice(1), ['hint: town leave']);
 
+  // What is dropped may be named (contract 0.4.18), and the server refuses what they do not carry.
+  assert.equal((await refused(['drop', 'wheat', '5'], "You're not carrying any wheat."))[0], "error: You're not carrying any wheat.");
+
   // Not understood: nothing is sent, and the hint is what was meant.
   const s = await standin({ before: view() });
-  for (const [argv, hint] of [[['drop', 'wheat', '5'], 'town drop 5'], [['put', '2', 'flour', 'in', 'the', 'oven'], 'town put oven 2'], [['mill', '5'], 'town mill'], [['harvest', 'soil'], 'town harvest'],
+  for (const [argv, hint] of [[['put', '2', 'flour', 'in', 'the', 'oven'], 'town put oven 2'], [['mill', '5'], 'town mill'], [['harvest', 'soil'], 'town harvest'],
     [['farm', 'help'], 'town help farming']]) {
     const r = await run(town, s.home, argv);
     assert.equal(r.code, 2, argv.join(' '));
@@ -310,7 +313,7 @@ test('help teaches the way from soil to bread, as rules: no numbers that cannot 
   const at = chain.map((c) => topic.indexOf(`\n  ${c} `));
   assert.ok(at.every((i) => i > 0), chain.filter((c, i) => at[i] < 0).join(', '));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
-  assert.match(indexText(), /grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook \(town help farming\)/);
+  assert.match(indexText(), /grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook, make, equip, unequip \(town help farming\|tools\)/);
   for (const word of ['farm', 'wheat', 'bread', 'oven']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topic);
   const pages = [topic, ...['grab', 'drop', 'put', 'till', 'plant', 'harvest', 'mill', 'bake', 'eat'].map(commandText)].join('\n');
   // No times, yields, meter points or what a barrel or an oven holds.

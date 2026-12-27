@@ -238,6 +238,13 @@ test('an event tells where by a cell, and a wake with any event opens with your 
   assert.match(await woken([], you), /^\[[\d:]+\] Woken: /);
   assert.match(await woken([told[0][0]]), /^\[[\d:]+\] Woken: /);
   assert.deepEqual(JSON.parse(await woken([told[0][0]], you, ['wait', '--timeout', '1', '--json'])).you, you);
+  // A wait that ends at its time limit is no wake, and says nothing of the cell.
+  const s = await standin({ before: groundView(), calls: { listen: { ...idle, you } } });
+  const still = await run(town, s.home, ['wait', '--timeout', '1']);
+  s.close();
+  assert.equal(still.code, 0, still.err);
+  assert.match(still.out, /^Nothing has needed you in 1s\./);
+  assert.doesNotMatch(still.out, /You are at/);
   // A watch tells its wake the same way.
   const watched = await woken([told[0][0]], you, ['watch']);
   assert.match(watched, /^You are at \(38, 21\)\.\n\[[\d:]+\] Woken: /m);

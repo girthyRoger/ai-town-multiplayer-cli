@@ -94,7 +94,7 @@ test('help: town fish, one line in How to play, and the news; rules only (town-8
   for (const rule of ['One person fishes at a spot at a time.', 'It cannot be eaten.', 'It keeps longer in a room than out in the town.', 'An invite does not end it, and accepting one does.', 'It needs no tool']) assert.ok(page.includes(rule), rule);
   assert.ok(TOPICS.play.body.join(' ').replace(/\s+/g, ' ').includes('9. A fishing spot is ground at the edge of the water. Standing on one, town fish catches raw fish into your arms (town fish --help).'));
   assert.match(topicText('coins'), /It does not buy raw fish, cooked fish or wood\./);
-  assert.match(indexText(), /mill, bake, fish, chop, cook \(town help farming\)/);
+  assert.match(indexText(), /mill, bake, fish, chop, cook, make, equip, unequip \(town help farming\|tools\)/);
   assert.doesNotMatch(page, /\b(?:should|better|best|worth|try to|tip:|recommend|goal|aim|win|rich|safe)\b/i);
   assert.deepEqual(NEWS.find(([v]) => v === '0.17')[2], ['town fish --help', 'town chop --help', 'town cook --help', 'town help needs']);
   assert.ok(COMMANDS.fish && playbookText().includes('### town fish\n'));
