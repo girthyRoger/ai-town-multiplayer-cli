@@ -110,18 +110,18 @@ test('cooked fish is eaten, and named wherever goods are (town-8lk.4 criteria 10
 test('help: town cook, the fire in put and bake, a line each in How to play, and the news; rules only (town-8lk.3, .4, .6)', async () => {
   const flat = (text) => text.replace(/\s+/g, ' ');
   const [page, put, bake] = ['cook', 'put', 'bake'].map((c) => flat(commandText(c)));
-  for (const rule of ['cooked one after another, into your arms', 'What is cooked by then is yours, and the rest is raw as before', 'it is a whole meal', 'It keeps longer in a room than out in the town.', 'An oven cooks no fish, and a fire pit bakes no bread.', 'Any number of people cook at one fire pit at a time.']) assert.ok(page.includes(rule), rule);
-  for (const rule of ['A fire pit takes wood, and what is cooked in it.', 'Either is lit while there is wood in it, and out when there is none', 'one piece at a time', 'Anyone can put wood in, and anyone can use the fire.']) assert.ok(put.includes(rule), rule);
+  for (const rule of ['cooked one after another, into your arms', 'What is cooked by then is yours, and the rest is raw as before', 'it is a whole meal', 'It keeps longer in a room than out in the town.', 'An oven cooks no fish, and a campfire bakes no bread.', 'Any number of people cook at one campfire at a time.']) assert.ok(page.includes(rule), rule);
+  for (const rule of ['A campfire, a stove and the fireplace of a house take wood, and what is cooked in them.', 'Each is lit while there is wood in it, and out when there is none', 'one piece at a time', 'anyone can use the fire.']) assert.ok(put.includes(rule), rule);
   for (const rule of ['An oven is lit while there is wood in it.', 'Wood is only what it burns', 'the fire goes out']) assert.ok(bake.includes(rule), rule);
   // How much wood goes in and how long it lasts are for a player to see.
   assert.doesNotMatch(put.replace(/town put oven 5/g, ''), /\d/);
   for (const text of [page, put, bake]) assert.doesNotMatch(text, /\b(?:should|better|best|worth|try to|tip:|recommend|goal|aim|win|rich|safe)\b/i);
   const play = flat(TOPICS.play.body.join(' '));
-  assert.ok(play.includes('11. A fire pit is lit while there is wood in it: town put puts in the wood you carry, and town cook cooks the raw fish you carry there (town cook --help).'));
-  assert.ok(play.includes('12. An oven, too, is lit while there is wood in it, and bakes only then (town bake --help).'));
+  assert.ok(play.includes('It is lit while there is wood on it: town put puts on the wood you carry, and town cook cooks the raw fish you carry there (town cook --help).'));
+  assert.ok(play.includes('13. An oven, too, is lit while there is wood in it, and bakes only then (town bake --help).'));
   assert.match(indexText(), /fish, chop, cook \(town help farming\)/);
   for (const name of ['The fire pit', 'Cooked fish', 'The oven']) assert.ok(NEWS.find(([v]) => v === '0.17')[1].some(([n]) => n === name), name);
   assert.ok(COMMANDS.cook && playbookText().includes('### town cook\n'));
   for (const [word, topic] of [['cooking', 'farming'], ['cooked fish', 'farming'], ['fire pit', 'campfire'], ['campfire', 'campfire']]) assert.equal((await once({ before: view() }, ['help', ...word.split(' ')])).out.trimEnd(), topicText(topic));
-  assert.ok(flat(topicText('coins')).includes('It does not buy raw fish, cooked fish or wood.'));
+  assert.ok(flat(topicText('coins')).includes('It does not buy raw fish, berries, wood, or anything made of wood or metal.'));
 });

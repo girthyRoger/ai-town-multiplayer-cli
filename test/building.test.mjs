@@ -183,14 +183,14 @@ test('help teaches the dry run, the gap, raising together, taking down, metal, h
   const build = flat(commandText('build')), building = flat(topicText('building')), down = flat(commandText('take down'));
   assert.match(build, /Always run it without --confirm first/);
   assert.ok(build.indexOf('town build smithy 12 20 ') < build.indexOf('town build smithy 12 20 --confirm'));
-  for (const says of [/a gap one cell wide that can be walked/, /two at work are done in half the time/, /First town build smithy <x> <y>, without --confirm/, /must be empty first/, /What is still in it then is lost/, /in the book on building/]) assert.match(building, says);
-  for (const says of [/has to be empty first/, /half of what it was built of lies there/, /what is still in it then is lost/]) assert.match(down, says);
+  for (const says of [/a gap one cell wide that can be walked/, /two at work are done in half the time/, /First town build smithy <x> <y>, without --confirm/, /must be empty first/, /What is still in it then is lost/, /in the book on building/, /nobody has used for 7 town days is abandoned, and a workbench is anyone's after 3/, /keeps a building yours is that you are in it, or that anyone uses what is in it/, /Whoever paid today to use something in it has those coins back/]) assert.match(building, says);
+  for (const says of [/has to be empty first/, /half of what it was built of lies there/, /what is still in it then is lost/, /Whoever paid today to use something in it has those coins back/]) assert.match(down, says);
   for (const topic of ['building', 'metal', 'homes', 'counters']) {
     assert.ok(TOPICS[topic].body.every((l) => l.length <= 100), topic);
     assert.doesNotMatch(topicText(topic), /\d+ (wood|logs?|copper|iron|ore|planks?|nails)/, topic);
   }
   for (const [word, topic] of [['smithy', 'building'], ['building site', 'building'], ['anvil', 'metal'], ['ore', 'metal'], ['house', 'homes'], ['bed', 'homes'], ['counter', 'counters']]) assert.equal((await played(SCENES.look, ['help', ...word.split(' ')])).out.trimEnd(), topicText(topic), word);
-  for (const name of ['build', 'repair', 'take down', 'mine', 'smelt', 'saw', 'gut', 'price', 'stock', 'want', 'rent', 'buy']) assert.ok(COMMANDS[name].happens.every((l) => l.length <= 100), name);
+  for (const name of ['build', 'repair', 'take down', 'mine', 'smelt', 'saw', 'gut', 'price', 'stock', 'want', 'rent', 'buy', 'grab', 'put', 'cook', 'bake', 'mill', 'move', 'invite']) assert.ok(COMMANDS[name].happens.every((l) => l.length <= 100), name);
 });
 
 /** Commands one after another in one folder, each in the scene as it is by then: what each sent, and its error. */
@@ -205,6 +205,14 @@ async function inTurn(scene, ...commands) {
 }
 const toLet = (kind, price) => byThing(kind, { rent: { price, paid: false, text: `${price} coins a day, not paid for today` }, actions: ['rent'] });
 const onSale = (kind, told, price, own = {}) => ({ kind, count: 5, told, price, who: 'Bram', ...own });
+
+test('help knows the town as it is: none of what it had before, and what was put in can be taken back', () => {
+  const pages = [...Object.keys(TOPICS).filter((t) => t !== 'campfire').map(topicText), ...Object.keys(COMMANDS).map(commandText)].map(flat);
+  for (const page of pages) assert.doesNotMatch(page, /windmill|barrel|fire pit|the town's (?:oven|fee)|fee of the town/i, page.slice(0, 60));
+  assert.doesNotMatch(pages.join('\n'), /can ?not be taken out (?:of|again, nor)|can not be taken/);
+  assert.match(flat(commandText('grab')), /what you put into an oven, a fire, a furnace or an anvil yourself and is still in there you can take back/);
+  for (const command of ['rent', 'buy']) assert.match(flat(commandText(command)), /never pay more .*The same command again then pays it/);
+});
 
 test('rent and buy pay at most the price that was told; a dearer one is told, and the same command again agrees to it', async () => {
   let ovenCosts = 4, planksCost = 2;
