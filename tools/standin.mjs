@@ -81,7 +81,7 @@ export const tree = (own = {}) => ({ id: 'tree:4,3', kind: 'tree', distance: 1, 
 /** The fire pit next to Ada (town-8lk.3): lit, or out with `state: 'out', burns: undefined`. */
 export const pit = (own = {}) => ({ id: 'fire-pit:1', kind: 'fire pit', distance: 1, direction: 'east', nearest: { x: 5, y: 4 }, near: { id: 'copse', name: 'the copse' }, cells: [[5, 4]], state: 'lit', burns: 'up to half a day', actions: [], ...own });
 export const stump = (own = {}) => ({ ...tree(own), kind: 'stump', state: undefined });
-/** A field of someone else's in reach with a cell that waits for water, an oven whose fee is paid or not, and the bookshelf with one book bought or not (contract 0.4.17). */
+/** A field of someone else's in reach with a cell that waits for water, an oven whose fee is paid or not, and the bookshelf with one book bought or not (contract 0.4.18). */
 const field = (own = {}) => ({ ...chest(), id: 'soil:4,5', kind: 'tilled soil', state: 'tilled', owner: 'Moss', mine: false, tiles: 1, states: { growing: 1 }, waiting: 1, text: "Moss's field, 1 cell: 1 waiting for water.",
   plots: [{ x: 4, y: 5, state: 'growing', crop: 'wheat', waiting: true }], ...own });
 const rented = (paid) => ({ ...chest(paid ? [] : ['rent']), id: 'oven:1', kind: 'oven', state: 'free', fire: 'out', holds: [], rent: { price: 4, paid, text: `4 coins a day, ${paid ? '' : 'not '}paid for today` } });
@@ -892,7 +892,7 @@ export async function standin(scene) {
       return reply(typeof v === 'function' ? v() : v);
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.17'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.18'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

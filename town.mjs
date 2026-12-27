@@ -141,7 +141,9 @@ function needState() {
 // that are someone's, tilling several cells, the crops after wheat and town water; the fees of the windmill and the oven, and town
 // rent; the bookshelf, town buy, and the book of town read; how mood changes the speed of work; and the foods (town-eno.9): town pick,
 // the food that town bake and town cook make, and `told`, a count of goods in the server's words.
-const CLI = { version: '0.19.1', build: 'dev', contract: '0.4.17' };
+// Contract 0.4.18 (epic town-zy8) tells the ground by its cells: `where` on people, things, places and events, what is in
+// reach, your own property, water, trees and open ground in look, and all about one thing: town look <thing>.
+const CLI = { version: '0.19.1', build: 'dev', contract: '0.4.18' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that

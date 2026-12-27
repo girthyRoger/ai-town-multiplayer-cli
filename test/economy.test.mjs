@@ -165,7 +165,7 @@ test('a server at this contract from before the addition is a mismatch that says
   for (const [argv, calls] of [[['water'], {}], [['bake', 'pumpkin', 'pie'], { bake: { extra: 'food' } }]]) {
     const r = await once({ before: view(), calls }, argv);
     assert.equal(r.code, 3);
-    assert.match(r.err, /^error: This town's server does not have this yet, though it serves the player contract this CLI needs \(0\.4\.17\)\. The host needs to update the server/);
+    assert.match(r.err, /^error: This town's server does not have this yet, though it serves the player contract this CLI needs \(0\.4\.18\)\. The host needs to update the server/);
   }
 });
 
