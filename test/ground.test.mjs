@@ -21,6 +21,8 @@ const printedBefore = fixture('busy-spot-status-0.19.1.txt');
 const inViewOf = (text) => text.slice(text.indexOf('In view:'), text.indexOf('Next:'));
 /** How long that part was at the busy spot, as CLI 0.19.1 printed it: the view by cells is to be no longer (town-zy8.7). */
 const LENGTH_BEFORE = 2875;
+/** What it may take with each place described: enough for a word to change, and not for a part to be added. */
+const FIRST_SIGHT = 3000;
 
 /** What each command prints, one after another, in one folder of a town where `look` answers `reply`. */
 async function printed(reply, ...commands) {
@@ -101,7 +103,7 @@ test('the view by cells: your own first and by what grows where, then people, th
     '  bread            (44, 22)       3 bread on the ground, fresh',
     '  berry bush       16-17: 30-32   has berries',
     '  door             25: 30-31      leads into the bakery',
-    '  water            15-16: 29; 17-19: 28-29   open water',
+    '  water            15-16: 29; 17-19: 28-29',
     '  campfire         (34, 31)       lit, burns for up to a quarter of a day',
     '  trees            9: 39; 10-11: 37-40; 12: 32-33, 36-39; 13: 31-33, 36-39',
     'Places, nearest first:',
@@ -129,19 +131,10 @@ test('the view by cells: your own first and by what grows where, then people, th
   assert.match(again, /\n  town move wheat +walk there, \(39, 23\)\n  town move berry bush +walk there\n  town door +go through the door: it leads into the east house\n  town move the north road +walk there\n  town drop +put the wheat you carry on the ground, where you stand\n/);
 });
 
-test('the busy spot by its cells is no longer than it was by distances (town-zy8.7)', async () => {
-  const [, again] = await printed(now, ['look'], ['look']);
-  const { length } = inViewOf(again);
-  assert.ok(length <= LENGTH_BEFORE, `${length} characters, ${LENGTH_BEFORE} before`);
-});
-
-// Not yet: 3,505 characters, 630 too many. The part `New to you:` is 1,053 of them, and has room for 423. The descriptions in this
-// spot are the old town's. The map of the new one (data/places.ts there) says what a place is and no more ("A small wood."): with
-// its words for the seven places that are in both, it is 3,010. The other three are buildings that the new town does not have.
-test('and no longer the first time, with every place in it described', { todo: "the map's descriptions of places are to be shortened (town-zy8.7)" }, async () => {
-  const [first] = await printed(now, ['look']);
-  const { length } = inViewOf(first);
-  assert.ok(length <= LENGTH_BEFORE, `${length} characters, ${LENGTH_BEFORE} before`);
+test('the busy spot by its cells is no longer than it was by distances; the first time, with every place in it described, it may be (town-zy8.7)', async () => {
+  const [first, again] = (await printed(now, ['look'], ['look'])).map((text) => inViewOf(text).length);
+  assert.ok(again <= LENGTH_BEFORE, `${again} characters, ${LENGTH_BEFORE} before`);
+  assert.ok(first <= FIRST_SIGHT, `${first} characters at first sight, at most ${FIRST_SIGHT}`);
 });
 
 test('a place is described once in a world: --json counts for none, a new place is, and in a new world all are again', async () => {

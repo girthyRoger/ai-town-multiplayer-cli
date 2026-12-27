@@ -855,7 +855,7 @@ const thingState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.sta
   : t.fisher ? `${t.state}: ${t.fisher === 'you' ? 'you are' : `${t.fisher} is`} fishing there`
   : t.chopper ? `${t.chopper === 'you' ? 'you are' : `${t.chopper} is`} cutting it down`
   : t.fire ? `${t.state}; ${t.fire === 'lit' ? 'lit' : 'not lit'}${burnsFor(t)}`
-  : t.state ? `${t.state}${burnsFor(t)}` : t.kind === 'water' ? 'open water' : '');
+  : t.state ? `${t.state}${burnsFor(t)}` : t.kind === 'water' && !t.where ? 'open water' : '');
 // Goods that can be eaten: bread, cooked fish (town-8lk.4), and picked berries and the other foods (town-eno.9).
 const FOODS = ['bread', 'cooked fish', 'berries', 'baked potato', 'pumpkin soup', 'fish stew', 'fish tacos', 'blueberry muffin', 'pumpkin pie'];
 // "some berries", "some fish tacos": a name of more than one.
