@@ -235,3 +235,23 @@ test('a wake keeps its view short: six people and then names with cells, and onl
   assert.match(view, /\n  P5 [^\n]*\n  and P6 \(11, 4\), P7 \(12, 4\), P8 \(13, 4\) and 1 other\nThings, nearest first:\n  berry bush +4: 12-13 +has berries\n$/);
   assert.doesNotMatch(view, /Yours|Places|Open grass|New to you|the map is/);
 });
+
+test('a refusal that names the nearest by its cells is answered with the walk there, as one with a distance is', async () => {
+  const cases = [
+    ["There's nothing to eat within reach. Nearest: a stack of 3 bread at (44, 22).", 'bread'],
+    ["There's no berry bush within reach. Nearest: a berry bush at 16-17: 30-32.", 'berry bush'],
+    ["There's no windmill within reach. Nearest: the windmill at 25-29: 41-43.", 'windmill'],
+    ["There's no water within reach. Nearest: water at (29, 19).", 'water'],
+    ["There's no ripe crop within reach. Nearest: a ripe crop at 20: 38, 41-42.", 'ripe crop'],
+    ["There's no field within reach. Your field is at 20: 38, 41-42; 21: 38-42.", 'field'],
+    ["You're not at a fishing spot. Nearest: a fishing spot at 37: 38-39. One fishes standing on it.", 'fishing spot'],
+    ["There's nothing to eat within reach. Nearest: a stack of 3 bread 5 cells east, by the meadow.", 'bread'],
+    ["There's no field within reach. Your field is 4 cells east, by the meadow.", 'field'],
+  ];
+  for (const [refuse, name] of cases) {
+    const s = await standin({ before: groundView(), calls: { harvest: { refuse } } });
+    const r = await run(town, s.home, ['harvest']);
+    s.close();
+    assert.equal(r.err, `error: ${refuse.replace('within reach', 'in reach')}\nhint: town move ${name}    walks to it\n`);
+  }
+});

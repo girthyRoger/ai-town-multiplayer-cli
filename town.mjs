@@ -2097,11 +2097,11 @@ async function cmdStop() {
 // ---------- farming (epic town-ryd) ----------
 // Everything here is the server's to decide; the CLI sends the words, and lays out the answer.
 
-// Where a refusal points, as the command that walks there ("Nearest: a stack of 12 wheat 3 cells
-// north" is town move wheat; "Your field is 6 cells east" is town move field), then the commands it names. "Bare soil" and "a ripe crop" are your own, and are walked to by name too.
+// Where a refusal points, as the command that walks there ("Nearest: a stack of 12 wheat at (30, 16)" is town move wheat;
+// "Your field is at 20: 38-42" is town move field), then the commands it names. A server from before contract 0.4.18 says "3 cells north". "Bare soil" and "a ripe crop" are your own, and are walked to by name too.
 function pointed(e) {
   if (!(e instanceof Fail) || e instanceof SignedOut || e.hint) return e;
-  const named = /(?:Nearest: (?:an? |the )?(?:stack of \d+ )?|\. Your (?=field is))([a-z ]+?) (?:is )?(?:\d+ cells?|right here)/.exec(e.message)?.[1];
+  const named = /(?:Nearest: (?:an? |the )?(?:stack of \d+ )?|\. Your (?=field is))([a-z ]+?) (?:is )?(?:at [(\d]|\d+ cells?|right here)/.exec(e.message)?.[1];
   const to = /windmill$/.test(named ?? '') ? 'windmill' : named;
   if (to) e.hint = [`town move ${to}    walks to it`, ...hintsIn(e.message)];
   else if (/in a conversation\. Leave it first/.test(e.message)) e.hint = ['town leave'];
