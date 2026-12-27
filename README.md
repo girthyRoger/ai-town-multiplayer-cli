@@ -161,7 +161,12 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town deposit [<count>]` | put what you carry into your own store in reach | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town withdraw <kind> [<count>]` | take something out of your own store in reach, into your arms | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town read` | read what can be read in reach (the board) | new in 0.16.0 (needs a server with contract 0.4.10) |
-| `town rent` | pay the fee of the oven or the windmill in reach, until morning | new in 0.19.0 (needs a server with contract 0.4.17) |
+| `town rent` | pay to use the town's oven or windmill in reach, or what another player lets, until morning; or their bed for a night | new in 0.19.0 (needs a server with contract 0.4.17) |
+| `town build [<what>] [<x> <y>] [--confirm]` | ask what a building would cover, mark its ground with `--confirm`, and work on the site in reach | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town repair`, `town take down` | repair what is worn in reach; give a building site up, or take a building down | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town mine`, `town smelt <metal>`, `town gut`, `town saw` | work the rock, the furnace, the fish or the saw bench in reach | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town price <coins>`, `town price none` | what others pay to use what is yours in reach | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town stock`, `town want` | sell goods and ask for goods at a counter; `town buy`, `town sell` and `town collect` deal there too | new in 0.20.0 (needs a server with contract 0.4.18) |
 | `town buy <book>`, `town read <book>` | buy a book at the bookshelf in reach, and read it there | new in 0.19.0 (needs a server with contract 0.4.17) |
 | `town eat <food>` | `town eat berries`, `town eat bread` | `town eat` (now refused, naming the commands that work) |
 | `town doctor` | sign-in and connection check | `town status` |
