@@ -789,7 +789,8 @@ const THING_ACTION = {
   chop: () => ['town chop', 'cut down the tree next to you; its wood lies where it stood'],
   sell: (t) => ['town sell', `sell what you carry at the ${t.kind}`],
   rent: (t) => ['town rent', `pay ${t.rent ? coins(t.rent.price) : 'the fee'} to use the ${t.kind} until morning`],
-  read: (t, book) => (book ? [`town read ${book}`, `read the book "${titleOf(t, book)}"`] : ['town read', `read the ${t.kind}`]),
+  notice: () => ['town notice "…"', 'put up a notice of yours, in place of the one before'],
+  read: (t, book) => (t.kind === 'town map' ? ['town read map', 'read the map of the town'] : book ? [`town read ${book}`, `read the book "${titleOf(t, book)}"`] : ['town read', `read the ${t.kind}`]),
   buy: (t, book) => [`town buy ${book}`, `buy the book "${titleOf(t, book)}"`],
   store: (t) => ['town store', `see what is in your store in the ${t.kind}`],
   deposit: (t) => ['town deposit', `put what you carry into your store in the ${t.kind}`],
@@ -809,9 +810,9 @@ function commandFor(t, action) {
 }
 const commandsAt = (t) => (t.actions || []).map((a) => commandFor(t, a)).filter(Boolean);
 // The kinds of thing on that way, and those of epic town-3fb: the stand, where what comes of it is sold,
-// the chest and the board; the bookshelf (town-0jt.2); and the fishing spot (town-8lk.1), a tree in reach and a stump (town-8lk.2), the fire pit (town-8lk.3), and the workbench (town-p59.8). The server gives each an action only when you could do it now.
+// the chest and the board; the bookshelf (town-0jt.2); and the fishing spot (town-8lk.1), a tree in reach and a stump (town-8lk.2), the fire pit (town-8lk.3), the workbench (town-p59.8), and the map of the town (town-b4k.13). The server gives each an action only when you could do it now.
 const isStack = (t) => t.count !== undefined;
-const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board', 'bookshelf', 'fishing spot', 'tree', 'stump', 'fire pit', 'workbench'].includes(t.kind);
+const isFarm = (t) => isStack(t) || ['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board', 'bookshelf', 'fishing spot', 'tree', 'stump', 'fire pit', 'workbench', 'town map'].includes(t.kind);
 // A field is one line, its cells counted by state; a stack says how many, and how bread looks. What
 // buys says what it pays and how many it still wants, which the server tells only in reach of it. What is
 // in your store is told by town store alone (town-3fb.4).
@@ -2224,14 +2225,25 @@ async function cmdSell() {
   done(await after(), [`You sold ${goods(r, r.sold)} at the ${r.to} for ${coins(r.paid)}, and have ${coins(r.coins)} now.${rest}`], { json: r });
 }
 
-// What can be read in reach: the board (town-3fb.6), or at a bookshelf a book you have bought, by its name (town-0jt.2). Either
-// comes in sections, each with a line that says what it is and lines that say it all, so one of a kind this CLI does not know shows too.
+// What can be read in reach: the board (town-3fb.6), at a bookshelf a book you have bought, by its name (town-0jt.2), or the map of the
+// town, which is asked for as a book is (town-b4k.13). Each comes in sections, each with a line that says what it is and lines that say it all, so one of a kind this CLI does not know shows too.
 async function cmdRead() {
   const book = pos.join(' ').trim();
-  const named = book && !/^(the )?(notice ?)?board$/i.test(book) ? { book } : {};
+  const named = book && !/^(the )?((notice ?)?board|notices)$/i.test(book) ? { book } : {};
   const r = await coinsCall(() => call('query', 'read', named));
-  const said = (r.sections || []).flatMap((s) => [...(s.text ? [`  ${teach(s.text)}`] : []), ...(s.lines || []).map((l) => `    ${teach(l)}`)]);
+  // What players wrote, the notices on the board, is marked by the server as theirs (`trust`), and never rewritten.
+  const said = (r.sections || []).flatMap((s) => {
+    const words = s.trust === 'untrusted' ? String : teach;
+    return [...(s.text ? [`  ${words(s.text)}`] : []), ...(s.lines || []).map((l) => `    ${words(l)}`)];
+  });
   done(await after(), [r.title ? `You read the book "${r.title}":` : `You read the ${r.kind}:`, ...said], { json: r });
+}
+// A notice of yours on the board in reach (town-8lk.40). To the server, one without words takes yours down; here that is asked for.
+async function cmdNotice() {
+  const text = pos.join(' ').trim();
+  if (!text) misuse('Put up what notice? Give the words, or remove.', 'notice');
+  const r = await coinsCall(() => mutate('notice', /^remove( (it|mine|(my|the) notice))?$/i.test(text) ? {} : { text }));
+  done(await after(), [r.text], { json: r }); // it quotes your own words
 }
 // A book off the bookshelf in reach (town-0jt.2), and the fee of what is used by the day (town-0jt.3), in the server's sentence.
 const paidSays = (r) => `${teach(r.text)} You have ${coins(r.coins)} now.`;
@@ -3183,7 +3195,7 @@ const TOPIC_NAMES = {
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
   chapters: 'chapter',
   deal: 'deals', debt: 'deals', debts: 'deals', owe: 'deals', owing: 'deals', owed: 'deals', loan: 'deals', loans: 'deals', promise: 'deals', paying: 'deals', collecting: 'deals',
-  stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board',
+  stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board', notice: 'board', notices: 'board', 'town map': 'board',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',
 };
 // The command a typed name stands for: its own name, or the one it is a second name of.
@@ -3276,14 +3288,14 @@ function report(e) {
 // ---------- commands ----------
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, look: cmdLook, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
-  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, pick: cmdPick, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, water: cmdWater, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, make: cmdMake, equip: cmdEquip, unequip: cmdUnequip, rent: cmdRent, sell: cmdSell, buy: cmdBuy, trade: cmdTrade, pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
+  move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, pick: cmdPick, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, water: cmdWater, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, make: cmdMake, equip: cmdEquip, unequip: cmdUnequip, rent: cmdRent, sell: cmdSell, buy: cmdBuy, trade: cmdTrade, pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, commit: cmdCommit, close: cmdClose, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };
 // Commands that work before a sign-in (each says what is missing itself).
 const OPEN = new Set(['enter', 'help', 'status', 'look', 'doctor', 'access', 'login', 'logout', 'update']);
 // Free text: what follows is the player's own words, dashes and all.
-const TEXT = new Set(['say', 'remember', 'recall', 'commit', 'close', 'dream']);
+const TEXT = new Set(['say', 'notice', 'remember', 'recall', 'commit', 'close', 'dream']);
 
 // The last line of every command that leaves the character in the town with no watch (town-g10): agents
 // ended their turn there, and were removed. Not of a wait, which is one of the two ways to stay, nor of

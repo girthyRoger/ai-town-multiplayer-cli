@@ -146,7 +146,7 @@ test('a tool that wears out, one that breaks, the end of the work, and a death w
 });
 
 test('a server from before tools: the new commands say that it has none, and nothing else has changed', async () => {
-  for (const argv of [['make', 'wooden', 'axe'], ['equip', 'wooden', 'axe'], ['unequip', 'wooden', 'axe']]) {
+  for (const argv of [['make', 'wooden', 'axe'], ['equip', 'wooden', 'axe'], ['unequip', 'wooden', 'axe'], ['notice', 'Hello']]) {
     const r = await played({ before: view() }, argv);
     assert.equal(r.code, 3, `${argv.join(' ')}: ${r.err}`);
     assert.match(r.err, /^error: This town's server does not have this yet/);
