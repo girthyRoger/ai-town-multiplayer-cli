@@ -73,6 +73,38 @@ test('status has your jobs with what can be done about each, and Next those that
   assert.match((await played({ ...SCENES['status, jobs'], before: SCENES.hire.before })).out, /\n {2}town hire Moss to <work> <day> for <pay> +offer Moss a job\n/);
 });
 
+test('a job for anyone is put up on the board, taken from it and taken off it by its number (town-g8u.23)', async () => {
+  const up = await played(SCENES['hire, anyone']);
+  assert.deepEqual(up.sent, [{ fn: 'hire', args: { name: 'anyone', doing: 'harvest', crop: 'wheat', count: 50, by: 20, now: coins(4), after: coins(6) } }]);
+  assert.deepEqual(above(up), [SCENES['hire, anyone'].calls.hire.text]);
+  assert.match((await played({ before: SCENES['hire, anyone'].after }, ['status'])).out, /\nJobs:\n {2}Job 7: On the board for anyone: harvest 50 wheat [^\n]* \(town hire cancel 7\)\n/);
+  assert.deepEqual((await played(SCENES['hire cancel, a job on the board'])).sent, [{ fn: 'hire', args: { cancel: true, job: 7 } }]);
+  assert.deepEqual((await played(SCENES['job, take, on the board'])).sent, [{ fn: 'job', args: { what: 'take', job: 7 } }]);
+  assert.equal((await played(SCENES['hire cancel'], ['hire', 'cancel', 'Moss'])).code, 2);
+  const which = await played({ before: view(), calls: { hire: { refuse: 'You have more than one job on the board. Say which: town hire cancel 1, town hire cancel 2.' } } }, ['hire', 'cancel']);
+  assert.match(which.err, /\nhint: town hire cancel 1\n {6}town hire cancel 2\n/);
+  const own = await played({ before: view(), calls: { job: { refuse: 'Job 7 is your own. town hire cancel 7 takes it down.' } } }, ['job', 'take', '7']);
+  assert.match(own.err, /\nhint: town hire cancel 7\b/);
+  const far = await played({ before: view(), calls: { job: { refuse: "There's no board within reach. Jobs for anyone are put up and taken there: town move board walks to it once it is in view." } } }, ['job', 'take', '7']);
+  assert.match(far.err, /\nhint: town move board\b/);
+});
+
+test('next to the board Next says when jobs are there to take', async () => {
+  const at = (jobsToTake) => played({ before: view({ things: [{ id: 'board:1', kind: 'board', where: '(4, 5)', distance: 1, inReach: true, actions: ['read'] }], me: { jobsToTake } }) }, ['status']);
+  assert.match((await at(2)).out, /\n {2}town read +read the board: 2 jobs are there for anyone to take\n/);
+  assert.match((await at(undefined)).out, /\n {2}town read +read the board\n/);
+});
+
+test('a town from before jobs on the board is sent nothing that it would take for something else', async () => {
+  for (const argv of [['hire', ...typed('anyone to water 3 today for nothing')], ['hire', 'cancel', '7'], ['job', 'take', '7']]) {
+    const r = await played({ before: view(), served: ['0.4.21'], calls: { hire: {}, job: {} } }, argv);
+    assert.equal(r.code, 1, argv.join(' '));
+    assert.match(r.err, /has no jobs on the board yet/);
+  }
+  const face = await played({ ...SCENES['job, take'], served: ['0.4.21'] });
+  assert.equal(face.code, 0, face.err);
+});
+
 test('town allow and town disallow name who and what', async () => {
   for (const command of ['allow', 'disallow']) {
     const r = await played(SCENES[command], [command, 'Old', 'Tom', 'field']);
