@@ -69,7 +69,7 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
-  ['0.33', [
+  ['0.35', [
     ['Workshops', 'upstairs in a smithy, bakery or mill of yours are places for furniture'],
     ['', 'it is a home as a house is, comfortable at most; town price lets its bed'],
   ], ['town help homes', 'town place --help']],
