@@ -162,8 +162,9 @@ function needState() {
 // in look, and the debts for them, which have no day.
 // Contract 0.4.22 (town-eno.20) tells what life you are used to (`usedTo`): in look and character, and as an event when it changes.
 // Contract 0.4.23 (town-eno.24) adds furniture: made at a workbench or an anvil, carried and dealt in as goods, and set in its place in one's own house with town place.
+// Contract 0.4.24 (town-1cf.1) adds the stairs in a smithy, a bakery and a mill, town stairs, and on which floor of a building you are.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.26.0', build: 'dev', contract: '0.4.19', asks: '0.4.23' };
+const CLI = { version: '0.26.0', build: 'dev', contract: '0.4.19', asks: '0.4.24' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -845,8 +846,8 @@ function youLine(v, needs = v.me.needs) {
   const d = v.me.doing;
   const what = v.me.fainted ? 'fainted from hunger' : d ? d.text : v.me.moving ? `walking to ${xy(v.me.destination)}` : 'doing nothing';
   const n = needWords(needs);
-  // In a room (town-4rn.4): which building's. Positions are the grid's own everywhere.
-  const room = v.me.inside ? ` inside ${v.me.inside.name}` : '';
+  // In a room (town-4rn.4): which building's, and whether on the floor above (town-1cf.1). Positions are the grid's own everywhere.
+  const room = v.me.inside ? (v.me.inside.floor === 'upstairs' ? ` upstairs in ${v.me.inside.building}` : ` inside ${v.me.inside.name}`) : '';
   return `You: ${v.me.name}, at ${xy(v.me.position)}${room}, ${what}${d?.because ? ` (because: ${d.because})` : ''}${carryingText(v.me)}${myBeltText(v.me)}${n.length ? `; ${n.join(', ')}` : ''}.`;
 }
 // What you feel (town-eno.6): the server's sentences in its order, as rows like those of In view
@@ -880,6 +881,9 @@ const THING_STATE = {
   // A door: into a building's room, or back out.
   in: (t) => `leads into ${t.leadsTo ?? 'the building'}`,
   out: (t) => `leads out to ${t.leadsTo ?? 'the town'}`,
+  // Stairs, to the other floor of the building.
+  up: (t) => `lead up to ${t.leadsTo ?? 'the floor above'}`,
+  down: (t) => `lead down to ${t.leadsTo ?? 'the floor below'}`,
 };
 // What the server says can be done with a thing on the way from soil to bread (town-ryd), or with
 // a berry bush, as the whole command and what it does. `put` names the thing it goes into, so the
@@ -1380,6 +1384,9 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     const door = (v.things || []).find((t) => t.actions?.includes('door'));
     if (door && nextTo(door)) add('town door', `go through the door: it ${THING_STATE[door.state]?.(door) ?? 'leads elsewhere'}`);
     else if (door && !me.moving) add('town move door', walkTo(door));
+    const stairs = (v.things || []).find((t) => t.actions?.includes('stairs'));
+    if (stairs && nextTo(stairs)) add('town stairs', `go ${stairs.state === 'up' ? 'upstairs' : 'downstairs'}`);
+    else if (stairs && !me.moving) add('town move stairs', walkTo(stairs));
     // What could be built into the room you are in, your own house (town-mzt.2).
     for (const [command, does] of commandsAt(me.inside ?? {})) add(command, does);
     // The draughts table (town-7lw.1): a chair at it when next to it, else the walk there.
@@ -1755,7 +1762,7 @@ const MORE_TEXT = {
   thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
   memberLeft: 'left the conversation', accepted: 'accepted your invite', talking: 'began to talk with you', quiet: "hasn't said anything yet", joining: 'is joining your conversation', joined: 'joined your conversation',
   joinEnded: 'was joining a conversation, and that is over', ended: 'had an invite or a conversation with you that is over', seen: 'came into view', notThere: 'is not in view where you went',
-  deathSeen: 'died', door: 'went through a door', draughtsNews: 'started or ended a game of draughts',
+  deathSeen: 'died', door: 'went through a door or took the stairs', draughtsNews: 'started or ended a game of draughts',
   tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed', job: 'had a job with you that changed', allowed: 'changed whether you may work their fields',
 };
 // And news of your own, about nobody else: a sentence without a name.
@@ -3053,6 +3060,16 @@ async function cmdDoor() {
   printJSONorText({ ok: true, ...r, look: view }, frame(view, { result, middle: timeLine(view), view: DOOR_VIEW, steps: nextSteps(view, { all: true }) }));
 }
 
+// Up or down the stairs next to you (town-1cf.1), told as going through a door is.
+async function cmdStairs() {
+  const r = await mutate('stairs');
+  const up = r.way === 'up';
+  const { view, ok } = await confirm((v) => v.me.inside?.floor === (up ? 'upstairs' : 'downstairs'));
+  if (!ok) fail(`You did not get ${r.way} the stairs: the other floor is crowded.`, { hint: ['town stairs    tries again'] });
+  const result = [`You go ${r.way}stairs in ${r.place}.`];
+  printJSONorText({ ok: true, ...r, look: view }, frame(view, { result, middle: timeLine(view), view: DOOR_VIEW, steps: nextSteps(view, { all: true }) }));
+}
+
 async function cmdInvite() {
   const name = pos.join(' ').trim();
   if (!name) misuse('Invite whom? Name someone in view.', 'invite', { hint: ['town status    lists who is in view'] });
@@ -3824,7 +3841,7 @@ function report(e) {
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, look: cmdLook, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
   move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, pick: cmdPick, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, water: cmdWater, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, make: cmdMake, place: cmdPlace, equip: cmdEquip, unequip: cmdUnequip,
-  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, trade: cmdTrade, hire: cmdHire, job: cmdJob, allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
+  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, trade: cmdTrade, hire: cmdHire, job: cmdJob, allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, stairs: cmdStairs, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, commit: cmdCommit, close: cmdClose, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };

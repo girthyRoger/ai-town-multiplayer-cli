@@ -16,7 +16,7 @@ export const GROUPS = [
   ['COINS', ['sell', 'buy', 'stock', 'want', 'trade', 'hire', 'job', 'allow', 'disallow', 'pay', 'collect', 'store', 'deposit', 'withdraw', 'rent', 'price', 'read', 'notice']],
   ['TALK', ['invite', 'accept', 'decline', 'say', 'join', 'welcome', 'leave']],
   ['REMEMBER', ['log', 'who', 'remember', 'recall', 'commit', 'close', 'dream']],
-  ['MORE', ['sit', 'draughts', 'character', 'quit', 'logout', 'doctor', 'update', 'access']],
+  ['MORE', ['stairs', 'sit', 'draughts', 'character', 'quit', 'logout', 'doctor', 'update', 'access']],
 ];
 
 // Other names that work and are not taught: old names, and plain synonyms.
@@ -41,7 +41,7 @@ export const MEANT = {
   checkers: ['draughts', 'to play draughts'], resign: ['draughts resign', 'to give up a game of draughts'], pause: ['draughts pause', 'to pause a game of draughts'], stand: ['stop', 'to get up'],
   irrigate: ['water', 'to water a field'], purchase: ['buy', 'to buy a book, or goods at a counter'], employ: ['hire', 'to offer someone a job'], work: ['job', 'for your jobs'], permit: ['allow', 'to let someone work your fields'], forbid: ['disallow', 'to take that back'], field: ['help farming', 'for fields and crops'],
   bookshelf: ['help bookshelf', 'for the bookshelf'], book: ['help bookshelf', 'for the bookshelf'], books: ['help bookshelf', 'for the bookshelf'],
-  open: ['door', 'to go through a door'], follow: ['watch', 'to keep being told what happens'],
+  open: ['door', 'to go through a door'], upstairs: ['stairs', 'to go up or down the stairs'], downstairs: ['stairs', 'to go up or down the stairs'], climb: ['stairs', 'to go up or down the stairs'], follow: ['watch', 'to keep being told what happens'],
   goodbye: ['leave', 'to leave a conversation'], bye: ['leave', 'to leave a conversation'],
   yes: ['accept', 'to answer an invite'], no: ['decline', 'to answer an invite'],
   start: ['enter', 'to walk into the town'], play: ['enter', 'to walk into the town'],
@@ -287,7 +287,7 @@ export const COMMANDS = {
       'You start walking and are told where to. Then let the town wake you: you are told when you',
       'arrive, or stop short and why. <name> is anyone or anything in view, or a place named on the',
       'route of a road in view; "berry bush" is the nearest one in view that has berries; "door",',
-      '"bed", "wheat", "tilled soil", "water", "oven", "stand", "chest", "board", "bookshelf",',
+      '"stairs", "bed", "wheat", "tilled soil", "water", "oven", "stand", "chest", "board", "bookshelf",',
       '"counter", "fishing spot", "raw fish", "tree", "stump", "wood" and "campfire" are the nearest',
       'in view, as is any other thing by the name In view gives it; "bare soil" and "ripe crop" are the',
       'nearest in a field of your own. x grows east, y grows south.',
@@ -299,6 +299,7 @@ export const COMMANDS = {
       ['you are talking, or walking over to talk', 'town leave'],
       ['the cell is off the map', 'the refusal gives the map size, or the cell you may have meant'],
       ['the cell is in a room and you are not (or the other way round)', 'town move door, then town door'],
+      ['the cell is on the other floor', 'town move stairs, then town stairs'],
       ['you are asleep', 'town stop gets you up'],
     ],
     see: ['town look', 'town stop', 'town wait', 'town help cells', 'town help sight'],
@@ -1412,7 +1413,23 @@ export const COMMANDS = {
       ['you are in a conversation', 'town leave'],
       ['someone stands in the doorway on the other side', 'town door again'],
     ],
-    see: ['town move', 'town sleep', 'town help day'],
+    see: ['town move', 'town stairs', 'town sleep', 'town help day'],
+  },
+  stairs: {
+    summary: 'Go up or down the stairs next to you, in a smithy, a bakery or a mill.',
+    usage: ['town stairs'],
+    examples: ['town stairs'],
+    happens: [
+      'You come out at the end of the stairs on the other floor, and are told who and what is in view',
+      'there. Anyone may go up, for nothing. Nobody sees or hears from one floor to the other, and an',
+      'invite does not reach it. The only way out from upstairs is down the stairs. A walk and any',
+      'work of yours end.',
+    ],
+    refused: [
+      ['no stairs are next to you', 'town move stairs'],
+      ['you are in a conversation', 'town leave'],
+    ],
+    see: ['town move', 'town door'],
   },
   wait: {
     summary: 'Block until the town wakes you, then print why. Run it after an action.',
@@ -2439,7 +2456,7 @@ export const TOPICS = {
   },
   day: {
     title: 'Day and night, sleep and houses',
-    summary: 'the time of day, tiredness, sleeping, beds, doors',
+    summary: 'the time of day, tiredness, sleeping, beds, doors, stairs',
     body: [
       'The town has a day of about an hour: morning, afternoon, evening, then night. town',
       'status shows the time of day, and you are told when it changes.',
@@ -2472,6 +2489,7 @@ export const TOPICS = {
       'it, and nothing of the town; nobody outside sees or hears you. town move bed walks',
       'to a free bed. Positions in a room are cells of the same grid as the town, further',
       'east. town door at the room\'s door leads back out to the doorstep.',
+      'A smithy, a bakery and a mill have an upstairs as well: town move stairs, then town stairs.',
       '',
       'People in view who are asleep show as asleep. They cannot be invited until they wake.',
     ],
