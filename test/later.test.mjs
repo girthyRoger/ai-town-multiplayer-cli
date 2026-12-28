@@ -46,6 +46,35 @@ test('a book is bought at no more than it was told to cost; a dearer one is told
   s.close();
 });
 
+test('a watch waits through a town being made anew: said once in the town\'s words, then that it is back, and that you are not in it', async () => {
+  for (const [text, inNew] of [['The town has not been set up yet', false], ['The town is being made anew for a new edition: try again in a minute.', false], ['The town is being made anew for a new edition: try again in a minute.', true]]) {
+    let reads = 0;
+    const listen = (args) => {
+      if (args.done) return idle;
+      reads++;
+      if (reads === 1) return idle;
+      if (reads <= 3) return { refuse: text };
+      // The new town knows nothing of this watch: a renewed lease would be answered as taken over.
+      if (reads === 4) return args.renew ? { status: 'replaced', by: 'follower' } : { ...idle, worldId: 'w2', cursor: 0, upTo: 0, inWorld: inNew };
+      return { ...idle, worldId: 'w2', inWorld: false };
+    };
+    const { code, out, err } = await once({ before: groundView(), calls: { listen } }, 'watch');
+    assert.equal(code, 0, err);
+    assert.equal(err, '');
+    const lines = out.trimEnd().split('\n').slice(1);
+    assert.deepEqual(lines, [`${text.replace(/\.$/, '')}. Waiting until the town is back.`, 'The town is back.', 'You are not in the town as it is now: town enter walks in. The watch has stopped.']);
+  }
+});
+
+test('started while there is no town, a watch waits as well, and then says that you are not in it', async () => {
+  let reads = 0;
+  const listen = () => (++reads <= 2 ? { refuse: 'The town has not been set up yet' } : { ...idle, inWorld: false });
+  const { code, out, err } = await once({ before: groundView(), calls: { listen } }, 'watch');
+  assert.equal(code, 1);
+  assert.equal(out, 'The town has not been set up yet. Waiting until the town is back.\nThe town is back.\n');
+  assert.match(err, /^error: You are not in the town, so there is nothing to watch\.\nhint: town enter /);
+});
+
 test('a reader that closes early ends the command quietly', async () => {
   const child = spawn(process.execPath, [town, 'help', '--all'], { stdio: ['ignore', 'pipe', 'pipe'] });
   let err = '';

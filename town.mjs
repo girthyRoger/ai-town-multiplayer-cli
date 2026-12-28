@@ -1727,10 +1727,11 @@ function remember(world, seq) {
 // A second watch is refused (town-6lf): an agent re-arming its watcher would get two.
 const alreadyWatching = (r) => fail(
   `Already watching (since ${hhmmss(r.since)}, last event #${r.delivered}): wakes keep arriving there, so there is nothing to start.`,
-  { context: ['If you can no longer see that output, take over with --replace, started where its lines wake you (with Claude Code, the Monitor tool), never as a background Bash command.'],
+  { context: ['If you can no longer see that output, take over with --replace, started where its lines wake you (with Claude Code, the Monitor tool), never as a background Bash command. If no line of a running command wakes you, use town wait.'],
     hint: ['town watch --replace    carries on after the last event delivered', 'town wait               blocks once; the watch waits meanwhile'] });
 // The watcher's player is no longer in the town (town-bdq).
 const LEFT_TOWN = 'You left the town; the watch has stopped.';
+const REMADE_TOWN = 'You are not in the town as it is now: town enter walks in. The watch has stopped.';
 
 // The connection to the server for events: everything about how events reach the CLI is in here,
 // so a push gateway (town-wdt) can replace the polling. A listener reads the events after the last
@@ -1753,6 +1754,8 @@ function listener(follow) {
       if (r.status === 'ok') held = true;
       return r;
     },
+    /** The town that knew this listener is gone: the next read is its first. */
+    startOver() { held = false; },
     async release(after, { timedOut } = {}) {
       if (held) { held = false; await mutate('listen', { listener: id, follow, done: true, ...(timedOut ? { timedOut: true } : {}), ...cursor(after) }); }
     },
@@ -3342,6 +3345,10 @@ async function cmdWait() {
 // one-shot `town wait` makes it step aside and hands back. It stops when its player leaves the
 // town (quit, removed, signed out: town-bdq). After a dropped connection or a restart it resumes
 // after the last event delivered.
+/** What the town answers everything with while there is none: being made anew, or not set up. */
+const NO_TOWN = /has not been set up yet|is being made anew/;
+const NO_TOWN_RETRY_MS = 2000;
+
 async function cmdWatch() {
   needState();
   if (pos.length) misuse(`town watch takes no arguments ("${pos.join(' ')}").`, 'watch');
@@ -3349,15 +3356,31 @@ async function cmdWatch() {
   if (forward !== undefined && !/^https?:\/\/\S+$/.test(String(forward))) misuse('--forward-to is a web address, such as http://127.0.0.1:8080/town.', 'watch');
   const l = listener(true);
   const beat = heartbeats();
-  let r = await reading(() => l.read({ replace: flags.replace, observe: true }), 10000);
+  const note = (s) => (flags.json ? process.stderr.write(s + '\n') : out(s));
+  let remade = false;
+  // One read. While there is no town, it is waited for: said once, in the town's words, and once more when there is one again.
+  const read = async (args, ...rest) => {
+    for (let away = false; ; await sleep(NO_TOWN_RETRY_MS)) {
+      try {
+        const got = await reading(() => l.read({ ...(away ? { replace: true } : args), observe: true }), ...rest);
+        if (away) { remade = true; note('The town is back.'); }
+        return got;
+      } catch (e) {
+        if (!(e instanceof Fail) || !NO_TOWN.test(e.message)) throw e;
+        if (!away) note(`${e.message.replace(/\.?$/, '.')} Waiting until the town is back.`);
+        away = true;
+        l.startOver();
+      }
+    }
+  };
+  let r = await read({ replace: flags.replace }, 10000);
   if (r.status === 'busy') alreadyWatching(r);
   let after = r.cursor;
   let world = r.worldId;
   const stop = async () => { try { await l.release(after); } catch {} process.exit(0); };
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, stop);
-  const note = (s) => (flags.json ? process.stderr.write(s + '\n') : out(s));
   const startedInTown = r.inWorld;
-  if (startedInTown) note(`${r.tookOver ? `Took over from the watch started at ${hhmmss(r.tookOver.since)}. ` : ''}Watching after #${after}: each time the town wakes you, what happened and how things stand. Act on a wake, then end your turn. Stop with Ctrl-C.`);
+  if (startedInTown) note(`${r.tookOver ? `Took over from the watch started at ${hhmmss(r.tookOver.since)}. ` : ''}Watching after #${after}: each time the town wakes you, what happened and how things stand. Act on a wake, then end your turn. This goes on until you leave the town or stop it (Ctrl-C); if its lines do not wake you, stop it and use town wait.`);
   let trouble = false;
   for (;;) {
     if (r.status === 'replaced') {
@@ -3370,7 +3393,7 @@ async function cmdWatch() {
     if (r.status === 'paused') {
       beat();
       await sleep(1000);
-      try { r = await reading(() => l.read({ after, observe: true }), null); } catch (e) { if (e instanceof SignedOut) { note(`${e.message} The watch has stopped.`); process.exit(EXIT_HUMAN); } throw e; }
+      try { r = await read({ after }, null); } catch (e) { if (e instanceof SignedOut) { note(`${e.message} The watch has stopped.`); process.exit(EXIT_HUMAN); } throw e; }
       if (r.worldId) world = r.worldId;
       continue;
     }
@@ -3388,14 +3411,14 @@ async function cmdWatch() {
     // the lease go (town-bdq).
     if (!r.inWorld && !r.more) {
       try { await l.release(after); } catch {}
-      if (startedInTown) { note(LEFT_TOWN); process.exit(0); }
+      if (startedInTown) { note(remade ? REMADE_TOWN : LEFT_TOWN); process.exit(0); }
       fail('You are not in the town, so there is nothing to watch.', { hint: ['town enter    then: town watch'] });
     }
     beat();
     // Delivered events are acknowledged by the next read, at once; otherwise read once a second.
     if (!r.wake) await sleep(1000);
     try {
-      r = await reading(() => l.read({ after, observe: true }), null, (e) => {
+      r = await read({ after }, null, (e) => {
         if (!trouble) process.stderr.write(`Connection lost (${e.message}); retrying. Nothing will be missed.\n`);
         trouble = true;
       });
@@ -3409,7 +3432,7 @@ async function cmdWatch() {
       throw e;
     }
     if (trouble && r.status !== undefined) { process.stderr.write('Connection back.\n'); trouble = false; }
-    if (r.worldId) world = r.worldId;
+    if (r.worldId && r.worldId !== world) [world, after] = [r.worldId, r.cursor ?? after];
   }
 }
 // POST one event to the agent's local URL; retried until it is taken (2xx), so none is lost.
@@ -3587,14 +3610,12 @@ const OPEN = new Set(['enter', 'help', 'status', 'look', 'doctor', 'access', 'lo
 // What takes words of the player's own, so that a word with dashes that is no flag is one of them.
 const TEXT = new Set([...SAYS, 'recall']);
 
-// The last line of every command that leaves the character in the town with no watch (town-g10): agents
-// ended their turn there, and were removed. Not of a wait, which is one of the two ways to stay, nor of
-// what is not about playing. A command that did not look does so for this.
-const NOT_PLAYING = new Set(['wait', 'watch', 'help', 'doctor', 'access', 'login', 'logout', 'update', 'quit']);
-async function sayUnwatched(name) {
-  if (flags.json || NOT_PLAYING.has(name)) return;
-  if (inTown === undefined) await look().catch(() => {});
-  if (inTown && !streaming) out(UNWATCHED);
+// How to be woken, for one in the town with no watch (town-g10): agents ended their turn there, and were removed. Said on
+// entering and by town status, and by no other command: at the end of every reply it was taken for the next step, and an agent
+// that is finished when it stops started a watch and played no more (the end-to-end run, F-6).
+const SAYS_HOW_TO_WAIT = new Set(['enter', 'status']);
+function sayUnwatched(name) {
+  if (!flags.json && SAYS_HOW_TO_WAIT.has(name) && inTown && !streaming) out(UNWATCHED);
 }
 
 async function main() {
@@ -3619,7 +3640,7 @@ async function main() {
   if (unknownFlags.length && !TEXT.has(name)) misuse(`town ${name} has no flag ${unknownFlags[0].split('=')[0]}.`, name);
   if (!OPEN.has(name)) needState();
   await fn();
-  if (state?.refreshToken) await sayUnwatched(name);
+  if (state?.refreshToken) sayUnwatched(name);
 }
 
 try { await main(); } catch (e) { report(e); }
