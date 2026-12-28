@@ -978,8 +978,8 @@ const burnsFor = (t) => (t.burns ? `, burns for ${t.burns}` : '');
 const holdsText = (t) => (t.holds?.length ? `holds ${t.holds.join(', ')}` : '');
 // What is used for a fee says it, and whether you have paid, in the server's words (town-0jt.3).
 // What the server says of it in a sentence (`text`) stands for its state: whose it is, or how far a building site is. An oven's says
-// nothing of its fire, nor a bed's of who is in it. One that has the price in it, as a bed's has, needs no other word of it.
-const stateOf = (t) => (isBed(t) ? THING_STATE[t.state]?.(t) : t.text && !t.fire ? '' : thingState(t));
+// nothing of its fire, nor a furnace's, nor a bed's of who is in it. One that has the price in it, as a bed's has, needs no other word of it.
+const stateOf = (t) => (isBed(t) ? THING_STATE[t.state]?.(t) : t.text && !t.fire && t.state !== 'lit' ? '' : thingState(t));
 const farmState = (t) => [stateOf(t), t.text?.replace(/\.$/, ''), holdsText(t), isStack(t) ? '' : t.wear, t.text?.includes(coins(t.rent?.price)) ? '' : t.rent?.text].filter(Boolean).join('; ');
 const thingState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
   : isStack(t) ? `${t.told ?? t.count} ${t.state}${looksOf(t) ? `, ${looksOf(t)}` : ''}`

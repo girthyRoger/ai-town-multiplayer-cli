@@ -65,3 +65,10 @@ test('help tells how one is made, placed and taken up, and not that beds are bui
   assert.match(topicText('homes').replace(/\s+/g, ' '), /town put workbench puts in what you carry, and town make <piece> makes one/);
   for (const text of [topicText('homes'), topicText('building'), commandText('build')]) assert.doesNotMatch(text, /town build (bed|chest)/);
 });
+
+test('a furnace that is still hot says so, beside whose it is', async () => {
+  const furnace = { id: 'furnace:3,6', kind: 'furnace', text: 'It is yours. Nobody else may use it.', holds: ['2 copper ore'], ...at };
+  const seen = async (more) => (await played({ before: groundView({ things: [{ ...furnace, ...more }] }) }, ['status'])).out.match(/^ +furnace .*$/m)[0];
+  assert.match(await seen({ state: 'lit', burns: 'up to a quarter of a day' }), /lit, burns for up to a quarter of a day; It is yours\. Nobody else may use it; holds 2 copper ore/);
+  assert.doesNotMatch(await seen({}), /lit/);
+});
