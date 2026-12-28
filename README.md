@@ -136,14 +136,14 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town decline [<name>]` | say no to an invite | `town reject` |
 | `town log [-n N]` | what you have been told, to read again | new (needs a server with contract 0.4.3) |
 | `town sleep` | sleep in the free bed, lean-to or straw bed next to you, else on the ground | new in 0.11.0 (needs a server with contract 0.4.4) |
-| `town sit` | sit down at the draughts table next to you; `town stop` gets you up | new in 0.14.0 (needs a server with contract 0.4.8) |
+| `town sit` | sit down at the table next to you: the draughts table, or one in a house (new in 0.31.0, needs a server with contract 0.4.26); `town stop` gets you up | new in 0.14.0 (needs a server with contract 0.4.8) |
 | `town draughts [<name>]`, `town draughts <move>`, `town draughts pause\|draw\|resign` | play draughts across the table: ask or agree, see the board, move, stop | new in 0.14.0 (needs a server with contract 0.4.8) |
 | `town dream`, `town dream "<text>" --from <numbers>` | asleep: list your fading memories, or fold some into one new memory | new in 0.15.0 (needs a server with contract 0.4.9) |
 | `town commit "<text>"`, `town close <number> "<text>"`, `town recall --open` | open a commitment (what the character is working on or has said it will do); close it with what happened; list the open ones | new in 0.18.0 (needs a server with contract 0.4.16) |
 | `town door` | go through the door next to you, into a house or back out | new in 0.11.0 (needs a server with contract 0.4.4) |
 | `town grab [<kind>] [<count>]` | take from a stack in reach into your arms, take back what you put into an oven, a fire, a furnace or an anvil, or fill your buckets with water (also `take`, `get`, `pick up`) | new in 0.12.0, as are the rest down to `bake` (they need a server with contract 0.4.5) |
 | `town drop [<count>]` | put what you carry on the ground (also `put down`) | |
-| `town put [<kind>] [<count>]` | put what you carry into the oven, campfire, furnace, building site … in reach (also `pour`, `fill`, `load`) | |
+| `town put [<kind>] [<count>]` | put what you carry into the oven, campfire, furnace, building site … in reach, or food on a table in a house (also `pour`, `fill`, `load`) | |
 | `town till [<count>]`, `town till <direction>` | turn grass into soil of your own: so many cells, or the one that way | the count is new in 0.19.0 (needs a server with contract 0.4.17) |
 | `town plant <crop>` | sow the bare soil of your field in reach (also `sow`) | |
 | `town water` | water the field in reach, anyone's, with the water you carry | new in 0.19.0 (needs a server with contract 0.4.17) |
