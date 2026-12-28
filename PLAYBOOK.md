@@ -482,7 +482,8 @@ Whose it is
 
 Wear
 - Buildings, and what one works at, wear with use. Worn out, they are of no use until someone
-  repairs them: town repair, with what the thing is repaired with in your arms.
+  repairs them: town repair, with what the thing is repaired with in your arms. Furniture wears by
+  the nights slept in its house (town help homes).
 - A building nobody has used for 7 town days is abandoned, and a workbench is anyone's after 3.
   So it is with a lean-to, as a building, and with a straw bed, as a workbench.
   An abandoned building says so in view. Its chests and the rest are open to anyone.
@@ -533,21 +534,36 @@ chairs, a candlestick and a potted plant.
 
 Furniture
 - Making it: next to a workbench, anybody's, with a hammer or a mallet on your belt. town put
-  workbench puts in what you carry, and town make <piece> makes one of what is in it. A candlestick
-  is metal, and made at an anvil. What each takes is in the books on building and on smithing.
+  workbench puts in what you carry, and town make <piece> makes one of what is in it. What each
+  takes is in the books on building and on smithing.
+- Better pieces: an iron bed, an iron chest, an iron lantern, a copper hen and a cushioned chair.
+  Each goes where the plain one for its place would. These and a candlestick are made at an anvil,
+  but for the chair.
 - A piece fills your arms. You walk, talk and eat with it as ever. Dropped, it is anyone's.
 - It is goods: sell it with town trade, or at a counter with town stock. The stand buys none.
 - Placing it: inside your own house, town place sets it in the next free place for one. Only there
   is it of any use. Next to it, town grab <piece> takes it up again: a chest once it is empty, a bed
-  while nobody sleeps in it or has paid for the night.
+  while nobody sleeps in it or has paid for the night, a table or a chair while nobody sits there.
+- It wears by the nights that someone sleeps in that house, a better piece half as fast. town
+  status says when one is nearly worn out, and when it is worn out. It then no longer counts for
+  how good the home is, until it is repaired: town repair, next to it, with a hammer or a mallet
+  on your belt and what it is made of in your arms. A worn-out bed can still be slept in. How
+  worn a piece is goes along with it when it is carried or sold.
+
+At the table
+- A table seats as many as it has chairs, four at most. Anyone in the house may sit: town sit.
+- town put table sets out the food you carry, up to ten pieces in all. Whoever sits there or stands
+  beside it can eat it (town eat <food>) or take it (town grab <food>).
+- All at one table can talk without getting up, those who stand beside it too, up to six.
 
 How good a home it is
 - There are six kinds of comfort: a bed, warmth (a lit fire), a table with a chair, light (a
-  candlestick), decoration (a potted plant) and storage (a chest). Each counts once, however many
-  there are.
+  candlestick or an iron lantern), decoration (a potted plant or a copper hen) and storage (a
+  chest). Each counts once, however many there are; of two, the better one counts.
 - By these a home is bare, plain, comfortable or fine. Bare: no bed. Plain: a bed. Comfortable: a
-  bed and two other kinds. Fine: all six, three of them with better pieces, which nobody can
-  make yet. town status says which it is while you are inside.
+  bed and two other kinds. Fine: all six, three of them with better pieces.
+  A house that is worn out is bare until it is repaired. town status says which it is while you are
+  inside.
 - It counts for whoever sleeps in its bed, a guest who rents it as much as the owner, and you are
   told of it as you wake. It goes by how the home is as you fall asleep, so a fire has to be lit
   then, and by the home you sleep in: another of yours adds nothing. On its floor you sleep on the
@@ -696,7 +712,8 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 ```text
 On the board the town writes up how many coins each character has, most first, or, in a
 chapter where good days count, how many of those (town help chapter). Characters with as many
-as each other share a place.
+as each other share a place. In such a chapter it lists everyone's trade too, for whoever wants
+to buy or hire (town help practice).
 
 - Next to it, town read reads it. It is shown nowhere else, and nobody is told that you read
   it.
@@ -988,7 +1005,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|jobs|chapter|day|sight|cells|events|watch|memory|setup
+  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|setup
 ```
 
 ### town login
@@ -1199,7 +1216,7 @@ WHAT HAPPENS
   town eat berries: you eat at the berry bush next to you until you are full, the bush is
   bare, or you move or town stop. A bush with all its berries is half a meal; eaten
   bare, it grows them back after a while. One person eats at a bush at a time.
-  town eat bread: you eat one bread, of those you carry, else from a stack in reach. A
+  town eat bread: you eat one bread, of those you carry, else off a table or a stack in reach. A
   bread is a whole meal and is eaten whole: if you move or town stop before it is
   eaten, it is untouched.
   town eat cooked fish, and any other food: the same, with that food.
@@ -1378,6 +1395,7 @@ WHAT HAPPENS
   With none of that kind on the ground in reach, you take it back out of a thing in reach: what you
   put into an oven, a fire, a furnace or an anvil yourself and is still in there you can take back,
   and out of those in a building of your own, or in one that is nobody's any more, all there is.
+  Food on a table in a house is there for anyone to take.
   Wood on a fire stays there, and water is not taken back.
   A piece of furniture that stands in its place in your house you take up by its name, into empty
   arms: town grab bed. In a building that is nobody's any more, anyone can.
@@ -1394,7 +1412,7 @@ REFUSED WHEN
                                                 town drop
   your arms are full, or there are fewer than you said
                                                 the refusal says how many
-  it is a bed that someone sleeps in or has paid for
+  it is a bed that someone sleeps in or has paid for, a chair or a table that someone sits at, or a table with food on it
                                                 the refusal says so
 
 ALSO WORKS AS
@@ -1439,7 +1457,7 @@ SEE ALSO
 ### town put
 
 ```text
-Put what you carry into an oven, a fire, a furnace, a building site … in reach.
+Put what you carry into an oven, a fire, a furnace, a building site … in reach, or food on a table.
 
 USAGE
   town put [<kind>] [<count>]
@@ -1449,6 +1467,7 @@ EXAMPLES
   town put oven
   town put oven 5
   town put campfire
+  town put table
   town put building site
 
 WHAT HAPPENS
@@ -1460,6 +1479,9 @@ WHAT HAPPENS
   in it then. It takes no time.
   What you put in can be used by whoever makes something there. While it is still in there you can
   take it back (town grab <kind>), but for wood on a fire, water, and what is at a building site.
+  
+  On a table in a house you set out food, up to ten pieces in all, for everyone: whoever is there
+  can eat it or take it. It goes stale there as on the floor of a room.
   
   Wood is what an oven, a campfire, a stove and a fireplace burn. Each is lit while there is wood
   in it, and out when there is none: putting wood in lights it. The wood burns away one piece at a
@@ -1913,7 +1935,7 @@ WHAT HAPPENS
   pieces as you say are used. town status says in words how worn a thing is. You are woken when
   you stop, with why. What is used by then stays used, and the rest is still in your arms.
   
-  Buildings and what is fitted in them take a hammer on your belt; a workbench does not. The
+  Buildings, furniture and what else is in them take a hammer on your belt; a workbench does not. The
   stove in the public house is repaired by anyone, with logs and bare hands. What the others
   are repaired with is in a book (town help bookshelf). A tool is not repaired: it wears out and
   breaks.
@@ -2107,7 +2129,7 @@ WHAT HAPPENS
   
   Furniture is made of what is in the workbench: town put workbench puts in what you carry, and you
   need a hammer or a mallet on your belt. Make one piece at a time: it fills your arms, so have
-  them empty by the end, or it lies on the ground beside you. A candlestick is made at an anvil.
+  them empty by the end, or it lies on the ground beside you. What is of metal is made at an anvil.
   
   At an anvil it is made of what is in the anvil (town put anvil puts in what you carry), with a
   hammer on your belt. An anvil is its owner's to use, or whoever's pays for it (town help metal).
@@ -2376,15 +2398,15 @@ WHAT HAPPENS
   as "today". town help deals has the rules of what is owed.
   
   An offer moves nothing yet. The other is told of it at once, and whether bread or fish
-  you offer is fresh or stale, and that a tool is nearly worn out if it is; of what you ask for,
+  you offer is fresh or stale, and that a tool or furniture is worn, if it is; of what you ask for,
   an offer does not say either. They agree with town trade accept or refuse with town trade
   decline, with a name when more than one character has made them an offer. town trade cancel takes
   yours back. You have one offer out at a time: a new one takes the place of the one before it, and
   an offer back takes the place of the one it answers.
   
   When it is accepted, the town looks at both of you as you are then. Each must still have what
-  they give now (what was offered as fresh must still be fresh, and a tool that was not offered
-  as nearly worn out must not have become so), be in reach of the other,
+  they give now (what was offered as fresh must still be fresh, and a tool or furniture
+  must not be more worn than it was offered), be in reach of the other,
   and have room for what they get once what they give has left them: in their arms, and for what
   those cannot take, in their store. Then what is given now changes hands at once, and both of
   you are told what did, and the coins you now hold or what is owed. What is owed by a day is not
@@ -3122,7 +3144,8 @@ EXAMPLES
   town join Rosa
 
 WHAT HAPPENS
-  You walk over, and everyone in it is told you are joining. Anyone in it can welcome
+  You walk over, or stay on your chair when they are at your table, and everyone in it is told
+  you are joining. Anyone in it can welcome
   you; once welcomed, you are in on arriving. Not welcomed within a minute of arriving,
   you stop joining. town leave stops joining at any time.
 
@@ -3385,7 +3408,7 @@ SEE ALSO
 ### town sit
 
 ```text
-Sit down at the draughts table next to you.
+Sit down at the table next to you: one in a house, or the draughts table.
 
 USAGE
   town sit
@@ -3394,19 +3417,20 @@ EXAMPLES
   town sit
 
 WHAT HAPPENS
-  You sit on the nearest free chair, facing whoever has the other one. The two of you can talk
-  across the table: an invite there needs no walk. You can eat bread or cooked fish you carry;
-  what you drop lies beside your chair.
+  You sit on the nearest free chair. Anyone may sit at a table in a house, whoever's it is. All who
+  sit at one table can talk across it: nobody gets up to invite, join or welcome, and whoever
+  finds no chair can stand beside it and join in. You can eat what you carry, and what is on the
+  table (town help homes); what you drop lies beside your chair.
   Walking, a door, sleep or town stop gets you up, and so does going over to talk with
   someone who is not next to you. In a game of draughts, getting up loses it.
 
 REFUSED WHEN
-  no table is next to you                     town move draughts
-  both chairs are taken                       town status shows who sits there
+  no table with chairs is next to you         town move table, or town move draughts
+  all chairs are taken                        town status shows who sits there; stand beside a table in a house instead
   you are walking over to talk with someone   town leave
 
 SEE ALSO
-  town draughts, town stop, town invite
+  town draughts, town stop, town invite, town put, town help homes
 ```
 
 ### town draughts
@@ -3476,7 +3500,8 @@ WHAT HAPPENS
   words, and under your mood the life you are used to and the feelings it is made of, except
   during a conversation.
   Only you are told this; nobody else sees your needs, your health, your mood or your
-  feelings. Also what you carry and the tools on your belt, which anyone in view can see, and
+  feelings. Also what you carry, the tools on your belt, and your trade in a chapter where there
+  are trades (town help practice), which anyone in view can see, and
   how many coins you have, and your good days in a chapter where they count, which others learn
   only at the board.
 
