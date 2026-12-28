@@ -29,6 +29,10 @@ test('the look has it in one line, with what it still wants; Next offers the rep
   const near = (await played({ before: groundView({ things: [boardedHouse(18)] }) }, ['look'])).out;
   assert.ok(near.includes(`${boardedText(18).slice(0, -1)}, in reach (town repair)\n`), near);
   assert.equal(near.split('is boarded up').length, 2);
+  // The server tells its place too, on the same cells: one line for both.
+  const place = { id: 'public-house', name: 'the public house', description: 'Boarded up: nobody can go in until it is mended with wood.', where: boardedHouse(18).where, inReach: true };
+  const both = (await played({ before: groundView({ things: [boardedHouse(18)], places: [place] }) }, ['look'])).out;
+  assert.equal(both.split('\n').filter((l) => l.includes('y 18-23: x 29-33')).length, 1, both);
   assert.match(near, /\n  town repair +repair the public house with what you carry\n/);
   // With no wood in the arms.
   const empty = (await played({ before: groundView({ things: [boardedHouse(18, { actions: [] })] }) }, ['look'])).out;
