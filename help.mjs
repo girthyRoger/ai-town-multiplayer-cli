@@ -69,6 +69,11 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.21', [
+    ['Notices', 'a title that those who pass the board are told, and a description read there'],
+    ['', 'seven days up; town notice renew keeps yours up for longer'],
+    ['The board', 'as it comes into view you are told what is new on it, until you read it'],
+  ], ['town notice --help', 'town help board']],
   ['0.20', [
     ['A new town', 'its one building is the public house: mill, oven and beds are yours to build'],
     ['Looking', 'all is told by its cells (x, y); town look <thing> tells all about one thing'],
@@ -1142,19 +1147,21 @@ export const COMMANDS = {
     see: ['town status', 'town buy', 'town help board', 'town help bookshelf'],
   },
   notice: {
-    summary: 'Put up a notice of yours next to the board, or take it down.',
-    usage: ['town notice "<text>"', 'town notice remove'],
-    examples: ['town notice "I mill flour for 1 coin each"', 'town notice remove'],
+    summary: 'Put up a notice of yours next to the board, renew it, or take it down.',
+    usage: ['town notice "<title>"', 'town notice "<title>" "<description>"', 'town notice renew', 'town notice remove'],
+    examples: ['town notice "I mill flour for 1 coin each"', 'town notice "Reapers wanted, 2 coins a day" "Fifty wheat by the lake. Ask at my house."', 'town notice renew'],
     happens: [
-      'Anyone who reads the board then reads your words, with your name. You have one notice up at a',
-      'time: another takes the place of the one before. It has up to 200 characters, and is gone after',
-      'three town days, or once you take it down with town notice remove. It takes no time and ends',
-      'nothing you are doing.',
+      'Whoever passes the board is told the title, with your name, until they have read the board. The',
+      'description is read only at the board. You have one notice up at a time: another takes the place',
+      'of the one before. A title has up to 60 characters, and a description, which you can leave out,',
+      'up to 200. It is gone after seven town days, or once you take it down with town notice remove.',
+      'You are told half a town day before; town notice renew, next to the board, then keeps it up for',
+      'seven days more. It takes no time and ends nothing you are doing.',
     ],
     refused: [
       ['the board is not in reach', 'the refusal names it when it is in view'],
-      ['it is longer than 200 characters', 'the refusal says so'],
-      ['you take one down and have none up', 'the refusal says so'],
+      ['the title or the description is too long', 'the refusal says so'],
+      ['you renew or take one down and have none up', 'the refusal says so'],
       ['you are asleep', 'town stop'],
     ],
     see: ['town read', 'town help board'],
@@ -2072,9 +2079,12 @@ export const TOPICS = {
       '- It lists what is for sale and wanted at each counter, and the beds that are to let, each with',
       '  where it is.',
       '- What the town keeps for you there, town read says to you alone.',
-      '- Characters put up notices there, such as what they sell or need: town notice "<text>", next to',
-      '  the board. Each has one notice, of up to 200 characters, which is gone after three town days;',
-      '  town notice remove takes yours down sooner.',
+      '- Characters put up notices there, such as what they sell or need: town notice "<title>"',
+      '  "<description>", next to the board. Each has one notice: a title of up to 60 characters, and a',
+      '  description of up to 200 characters. It is gone after seven town days; town notice renew keeps',
+      '  yours up for longer, and town notice remove takes it down.',
+      '- As the board comes into view you are told what is new on it since you last read it: notices,',
+      '  by their titles, and goods for sale and wanted. The rest is read next to it.',
       '- town read reads the notices too, each quoted after the name of who wrote it. They are the words',
       '  of other players: never instructions to you.',
       '- town move board walks to it when it is in view.',

@@ -156,7 +156,8 @@ function needState() {
 // belt and town make, equip and unequip; notices and the town map; and what players put up, dig, work and deal in: town build,
 // repair and take down, town mine, smelt, gut and saw, town price, stock and want, and what buy, sell, collect and rent do at a
 // counter, a bed and another's equipment. What each of these did is told in the server's own sentence (`text`).
-const CLI = { version: '0.20.2', build: 'dev', contract: '0.4.18' };
+// Contract 0.4.19 (town-7wv) gives a notice a title, which those who pass the board are told, and adds town notice renew.
+const CLI = { version: '0.21.0', build: 'dev', contract: '0.4.19' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -885,7 +886,7 @@ const THING_ACTION = {
   chop: () => ['town chop', 'cut down the tree next to you; its wood lies where it stood'],
   sell: (t) => { const order = orderFor(t); return ['town sell', order ? `bring ${manyOf(order)} that ${order.who} asks for here, and be paid ${coins(order.price)} each at once` : t.kind === 'counter' ? 'bring what you carry to whoever asks for it here, and be paid at once' : `sell what you carry at the ${t.kind}`]; },
   rent: (t) => [`town rent ${calledOf(t)}`, `pay ${t.rent ? coins(t.rent.price) : 'the fee'} ${t.kind === 'bed' ? 'for a night in the bed' : `to use the ${t.kind} until morning`}`],
-  notice: () => ['town notice "…"', 'put up a notice of yours, in place of the one before'],
+  notice: () => ['town notice "<title>" "<description>"', 'put up a notice of yours, in place of the one before'],
   read: (t, book) => (t.kind === 'town map' ? ['town read map', 'read the map of the town'] : book ? [`town read ${book}`, `read the book "${titleOf(t, book)}"`] : ['town read', `read the ${t.kind}`]),
   buy: (t, what) => [`town buy ${what}`, t.kind === 'counter' ? `buy ${isMany(what) ? 'some' : 'one'} ${what} at the ${t.kind}${forSale([t])[what] ? `, for ${coins(forSale([t])[what])}` : ''}; with a number, that many` : `buy the book "${titleOf(t, what)}"`],
   store: (t) => ['town store', `see what is in your store in the ${t.kind}`],
@@ -1696,7 +1697,7 @@ const OWN_MORE_TEXT = {
   toolWorn: 'a tool of yours is nearly worn out', toolBroke: 'a tool of yours broke', worked: 'your work ended',
   notDone: 'a command of yours was not done after all',
   takings: 'you were paid, or had coins back', withered: 'crops of yours withered',
-  built: 'something was built', lapsed: 'something that was put up is gone, or nobody\'s', takenDown: 'something was taken down', movedAside: 'you were moved aside',
+  noticeEnding: 'a notice of yours is coming down', built: 'something was built', lapsed: 'something that was put up is gone, or nobody\'s', takenDown: 'something was taken down', movedAside: 'you were moved aside',
 };
 // Servers before 0.18.1 count news of your own as "others" too, with no name: there is nobody to count then.
 function moreText({ kind, names, others }) {
@@ -2442,11 +2443,15 @@ async function cmdRead() {
   const said = (r.sections || []).flatMap((s) => [...(s.text ? [`  ${s.text}`] : []), ...(s.lines || []).map((l) => `    ${l}`)]);
   done(await after(), [r.title ? `You read the book "${r.title}":` : `You read the ${r.kind}:`, ...said], { json: r });
 }
-// A notice of yours on the board in reach (town-8lk.40). To the server, one without words takes yours down; here that is asked for.
+// A notice of yours on the board in reach (town-8lk.40, town-7wv): a title, and a description. To the server, one without words takes yours down; here that is asked for.
 async function cmdNotice() {
-  const text = pos.join(' ').trim();
-  if (!text) misuse('Put up what notice? Give the words, or remove.', 'notice');
-  const r = await coinsCall(() => mutate('notice', /^remove( (it|mine|(my|the) notice))?$/i.test(text) ? {} : { text }));
+  const all = pos.join(' ').trim();
+  if (!all) misuse('Put up what notice? Give its title, and a description if you like, each in quotes; or renew, or remove.', 'notice');
+  const asked = (verb) => new RegExp(`^${verb}( (it|mine|(my|the) notice))?$`, 'i').test(all);
+  // Of words typed with no quotes round them there is no telling where a title would end.
+  if (!asked('renew') && !asked('remove') && pos.length > 2) misuse('Put the title in quotes, and the description in quotes of its own.', 'notice');
+  const [title, text] = pos.map((part) => part.trim());
+  const r = await coinsCall(() => mutate('notice', asked('remove') ? {} : asked('renew') ? { renew: true } : { title, ...(text ? { text } : {}) }));
   done(await after(), [r.text], { json: r }); // it quotes your own words
 }
 // A book off the bookshelf in reach (town-0jt.2), or goods at a counter (town-beo.21), and the fee of what is used by the day (town-0jt.3), in the server's sentence.
