@@ -123,5 +123,5 @@ test('help: town cook, the fire in put and bake, a line each in How to play, and
   for (const name of ['The fire pit', 'Cooked fish', 'The oven']) assert.ok(NEWS.find(([v]) => v === '0.17')[1].some(([n]) => n === name), name);
   assert.ok(COMMANDS.cook && playbookText().includes('### town cook\n'));
   for (const [word, topic] of [['cooking', 'farming'], ['cooked fish', 'farming'], ['fire pit', 'campfire'], ['campfire', 'campfire']]) assert.equal((await once({ before: view() }, ['help', ...word.split(' ')])).out.trimEnd(), topicText(topic));
-  assert.ok(flat(topicText('coins')).includes('It does not buy raw fish, berries, wood, or anything made of wood or metal.'));
+  assert.ok(flat(topicText('coins')).includes('It does not buy raw fish, berries, planks, or anything made of wood or metal.'));
 });

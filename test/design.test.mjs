@@ -274,7 +274,7 @@ test('status reads and never delivers; needs and Next follow the state; old name
   s = await standin({ before: view({ things: [] }), calls: { eat: { refuse: "There's no berry bush within reach. No berry bush with berries is in view. Try further afield: walk on and look again." } } });
   const noBush = await run(town, s.home, ['eat', 'berries']);
   assert.equal(noBush.code, 1);
-  assert.match(noBush.err, /\nhint: town status {4}lists the places you can walk to; a berry bush shows under In view once one is in sight\n$/);
+  assert.match(noBush.err, /\nhint: town status {4}lists the places you can walk to; town read map, in the public house, tells where every berry bush is\n$/);
   s.close();
   // An invite walks you over; that walk is not one to stop. Taking the invite back is leave.
   s = await standin(SCENES.invite);

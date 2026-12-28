@@ -28,6 +28,10 @@ test('answered as asleep and awake after all, because the bed was lost, sleep sa
   assert.equal(lost.out, '');
   assert.ok(lost.err.startsWith(`error: ${text}\nhint: town sleep `), lost.err);
   const asleep = groundView({ me: { asleep: true, sleepingOn: 'bed', needs: {}, doing: { kind: 'asleep', text: 'asleep in a bed' } } });
+  // Slow to be seen asleep, and nothing said against it, it is told as begun, with what else has happened.
+  const slow = await once({ before: groundView(), calls: { sleep, listen: listen([{ seq: 6, at: 1797728700000, kind: 'mood', text: 'Your mood is low now.' }]) } }, 'sleep');
+  assert.equal(slow.code, 0, slow.err);
+  assert.match(slow.out, /^You go to sleep in a bed\.[^\n]*\nSince your last command:\n  #6 [^\n]*Your mood is low now\./);
   assert.match((await once({ before: groundView(), after: asleep, calls: { sleep } }, 'sleep')).out, /^You go to sleep in a bed\./);
 });
 
@@ -79,10 +83,23 @@ test('started while there is no town, a watch waits as well, and then says that 
 test('help says how to eat on the first day, where a site\'s needs stand, and which book is cheapest', () => {
   const flat = (text) => text.replace(/\s+/g, ' ');
   const needs = flat(topicText('needs')), day = needs.slice(needs.indexOf('On your first day'), needs.indexOf('To eat:'));
-  for (const says of [/town move berry bush, then town eat berries/, /town read map tells the cells of every berry bush and fishing spot/, /cannot be eaten raw: cook it at a lit campfire/, /The public house is open to everyone\. It has a stove, .* a chest .* and the bookshelf/]) assert.match(day, says);
-  assert.match(flat(topicText('play')), /See to food on your first day, before you build: town help needs/);
-  assert.match(flat(topicText('building')), /at the bookshelf in the public house, town buy building buys it for 10 coins, and town read building reads it there/);
-  assert.match(flat(topicText('bookshelf')), /The cheapest book is the one on fishing, for 5 coins/);
+  for (const says of [/town move berry bush, then town eat berries/, /town read map tells the cells of every berry bush and fishing spot/, /Raw fish cannot be eaten: cook it at a lit campfire/, /The public house is open to everyone\. It has a stove, .* a chest .* and the bookshelf/]) assert.match(day, says);
+  // The playtest's players all queued at the lake.
+  assert.match(day, /There are four spots, each for one at a time .*find one taken, and go to another/);
+  assert.match(flat(topicText('farming')), /There are four fishing spots, each for one at a time: by the stream at \(22, 24\), by the pond at \(28, 14\), by the lake at \(38, 37\) and by the waterfall at \(21, 14\)/);
+  assert.match(day, /the stand buys what a cook makes, and what a woodcutter or a miner brings/);
+  const stand = flat(topicText('coins'));
+  assert.match(stand, /the logs and ore that a woodcutter or a miner brings/);
+  assert.doesNotMatch(stand, /does not buy [^.]*\bwood,/);
+  assert.match(flat(topicText('play')), /\(town help needs\)\. See to food on your first day, before you build: the same page says how/);
+  assert.match(flat(topicText('building')), /at the bookshelf in the public house, town buy building buys it, and town read building reads it there/);
+  assert.match(flat(topicText('bookshelf')), /The cheapest book is the one on fishing/);
+});
+
+test('what the stand buys, and at what price, is as the server sends it', async () => {
+  const buys = [{ kind: 'wood', price: 1, wants: 20, told: '20 wood' }, { kind: 'copper ore', price: 2, wants: 15, told: '15 copper ore' }];
+  const { out } = await once({ before: groundView({ things: [{ id: 'stand:1', kind: 'stand', where: '25: 36-38', inReach: true, actions: [], buys }] }) }, 'look');
+  assert.match(out, /\n  stand +y 25: x 36-38 +still buys today: 20 wood at 1 coin each, 15 copper ore at 2 coins each, in reach\n/);
 });
 
 test('a reader that closes early ends the command quietly', async () => {
