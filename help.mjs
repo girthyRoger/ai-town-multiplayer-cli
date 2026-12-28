@@ -69,6 +69,10 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.22', [
+    ['Straw bed', '5 wheat and bare hands: a better night than the ground, for about 5 nights'],
+    ['Lean-to', '20 wood over a straw bed: better still, and it stays; town price lets it'],
+  ], ['town help shelter']],
   ['0.21', [
     ['Notices', 'a title that those who pass the board are told, and a description read there'],
     ['', 'seven days up; town notice renew keeps yours up for longer'],

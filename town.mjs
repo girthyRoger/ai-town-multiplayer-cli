@@ -159,7 +159,7 @@ function needState() {
 // Contract 0.4.19 (town-7wv) gives a notice a title, which those who pass the board are told, and adds town notice renew.
 // Contract 0.4.20 (town-4rn.19) adds rough shelter: the thing kinds `straw bed` and `lean-to`, built, slept in and, the lean-to, let.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.21.0', build: 'dev', contract: '0.4.19', asks: '0.4.20' };
+const CLI = { version: '0.22.0', build: 'dev', contract: '0.4.19', asks: '0.4.20' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
