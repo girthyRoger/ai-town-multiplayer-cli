@@ -17,7 +17,7 @@ const also = async (more) => { const r = await woken([], more); assert.equal(r.c
 // Not `overheard` and `talkingNearby`, which a wake tells under Heard.
 const NAMED = ['inView', 'outOfView', 'activityChanged', 'thingChanged', 'seen', 'notThere', 'door', 'deathSeen', 'draughtsNews', 'message', 'invited', 'accepted', 'talking', 'quiet', 'partnerLeft', 'memberLeft',
   'joining', 'joined', 'joinEnded', 'ended', 'tradeOffer', 'tradeDone', 'tradeOver', 'debt', 'treat'];
-const OWN = ['hunger', 'health', 'social', 'energy', 'mood', 'usedTo', 'feeling', 'died', 'fainted', 'woke', 'fellAsleep', 'wokeUp', 'timeOfDay', 'removed', 'admitted', 'waitEnded', 'arrived', 'stopped', 'stoppedEating',
+const OWN = ['hunger', 'health', 'social', 'energy', 'mood', 'usedTo', 'practice', 'feeling', 'died', 'fainted', 'woke', 'fellAsleep', 'wokeUp', 'timeOfDay', 'removed', 'admitted', 'waitEnded', 'arrived', 'stopped', 'stoppedEating',
   'tilled', 'planted', 'watered', 'harvested', 'milled', 'baked', 'cooked', 'fished', 'caught', 'chopped', 'treeGrew', 'ateBread', 'ateCookedFish', 'ateFood', 'spoiled', 'storeSpoiled', 'keptSpoiled', 'draughts', 'chapter', 'notDone', 'toolWorn', 'toolBroke', 'worked', 'withered', 'merchant', 'merchantPlays'];
 
 test('every kind of event has its words where a wake only counts it', async () => {

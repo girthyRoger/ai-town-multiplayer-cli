@@ -162,9 +162,14 @@ function needState() {
 // in look, and the debts for them, which have no day.
 // Contract 0.4.22 (town-eno.20) tells what life you are used to (`usedTo`): in look and character, and as an event when it changes.
 // Contract 0.4.23 (town-eno.24) adds furniture: made at a workbench or an anvil, carried and dealt in as goods, and set in its place in one's own house with town place.
+// Letting others place furniture in your buildings (town-eno.31), town allow <name> furniture, came with no contract of its own: a server from before refuses it, in words.
 // Contract 0.4.24 (town-g8u.23) adds jobs for anyone on the board: town hire anyone, town hire cancel <number> and town job take <number>; those of
 // yours that are up in look, and next to the board how many you could take.
 // Contract 0.4.25 (town-1cf.1) adds the stairs in a smithy, a bakery and a mill, town stairs, and on which floor of a building you are.
+// Contract 0.4.26 (town-eno.23) adds sitting at the table in a house, and joining a conversation from a chair there.
+// Contract 0.4.27 (town-3fb.21) adds the trade that a character has: your own (`trade`) in look and character, as an event when it changes, that of someone in view, and everyone's on the board.
+// Contract 0.4.28 (town-eno.28) adds better furniture, how furniture has worn (`wear`, as of a tool), and its repair.
+// Contract 0.4.29 (town-g8u.24) adds changing what two have agreed on, a job or a debt: town change, town agree and town keep; and in look what is asked and not answered.
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
 const CLI = { version: '0.37.0', build: 'dev', contract: '0.4.19', asks: '0.4.31' };
@@ -865,6 +870,8 @@ const feelingLines = (feelings) => (feelings?.length
   ? ['Feelings:', ...feelings.map((f) => `  ${f.text.charAt(0).toLowerCase()}${f.text.slice(1).replace(/\.$/, '')}`)] : []);
 // What life you are used to (town-eno.20), in the server's sentence; it sends none during a conversation.
 const usedToLine = (usedTo) => (usedTo?.text ? [usedTo.text] : []);
+// Your trade, or that you have none yet (town-3fb.21), likewise; nothing in a chapter without trades.
+const tradeLine = (trade) => (trade?.text ? [trade.text] : []);
 // "walking to the copse (because: I'm hungry)" (town-a4x.4), for town character.
 const doingLine = (d) => `Doing: ${d.text}${d.because ? ` (because: ${d.because})` : ''}`;
 
@@ -874,7 +881,7 @@ const reachOf = (p) => (p.inReach ? 'in reach' : null);
 const hhmm = (t) => new Date(t).toTimeString().slice(0, 5);
 const knownOf = (p) => [p.hereSince ? `here since ${hhmm(p.hereSince)}` : null, p.talkedAt ? `you talked at ${hhmm(p.talkedAt)}` : null].filter(Boolean);
 const personRow = (p) => {
-  return [p.name, where(p), [`${doingOf(p)}${theirBeltText(p)}`, reachOf(p), ...knownOf(p)].filter(Boolean).join('; ')];
+  return [p.name, where(p), [`${doingOf(p)}${theirBeltText(p)}`, p.trade ? aThing(p.trade) : null, reachOf(p), ...knownOf(p)].filter(Boolean).join('; ')];
 };
 // A thing in view (a berry bush, town-3xm.2): what a person could see (town-a4x.3): berries, or
 // bare and still growing, never when; and who is eating there.
@@ -903,14 +910,16 @@ const SHELTER = {
   'lean-to': { build: 'lay new straw in this lean-to, of 5 wheat', sleep: 'in the lean-to next to you', move: 'walk to the lean-to' },
 };
 /** What one sleeps in: told as free or taken, whatever else is said of it. */
-const isBed = (t) => (t.kind === 'bed' && !isStack(t)) || !!SHELTER[t.kind];
+const isBed = (t) => ((t.kind === 'bed' || t.kind === 'iron bed') && !isStack(t)) || !!SHELTER[t.kind];
 // Furniture (contract 0.4.23, town-eno.24): goods as it lies or is carried, and a thing of its own once it is placed.
-const FURNITURE = new Set(['bed', 'chest', 'table', 'chair', 'potted plant', 'candlestick']);
+const FURNITURE = new Set(['bed', 'chest', 'table', 'chair', 'potted plant', 'candlestick', 'iron bed', 'iron chest', 'iron lantern', 'copper hen', 'cushioned chair']);
 const THING_ACTION = {
-  eat: (t, food) => [`town eat ${food}`, t.kind === 'berry bush' ? `eat at the ${t.kind} next to you` : `eat ${isMany(food) ? 'some' : 'one'} ${food}`],
+  // The table in a house (town-eno.23); the draughts table's own steps are in nextSteps.
+  sit: (t) => (isTable(t) ? null : ['town sit', `sit down at the ${t.kind}`]),
+  eat: (t, food) => [`town eat ${food}`, t.kind === 'table' ? `eat ${food} off the table` : t.kind === 'berry bush' ? `eat at the ${t.kind} next to you` : `eat ${isMany(food) ? 'some' : 'one'} ${food}`],
   'pour tea': () => ['town pour tea', 'pour the tea you carry for everyone in your conversation'],
   pick: () => ['town pick', 'pick berries off the bush, into your arms'],
-  grab: (t, kind) => (kind && kind === t.kind ? [`town grab ${kind}`, `take the ${kind} up from its place, into your arms`] : kind ? [`town grab ${kind}`, `take ${kind} back out of the ${calledOf(t)}`] : ['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
+  grab: (t, kind) => (kind && kind === t.kind ? [`town grab ${kind}`, t.keptFor ? `take ${t.keptFor}'s ${kind} out: it is kept for ${t.keptFor} at the board` : `take the ${kind} up from its place, into your arms`] : kind ? [`town grab ${kind}`, t.kind === 'table' ? `take ${kind} off the table, into your arms` : `take ${kind} back out of the ${calledOf(t)}`] : ['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
   // What players put up (epics town-b4k to town-mzt).
   build: (t, kind) => (SHELTER[t.kind] && kind ? [`town build ${kind}`, SHELTER[t.kind].build]
     : kind ? [`town build ${kind}`, `build ${aThing(kind)} into this house`] : ['town build', 'work on the building site: what was brought to it is built in']),
@@ -924,7 +933,7 @@ const THING_ACTION = {
   'stock none': () => ['town stock none', 'take what you have for sale here off sale'],
   want: () => ['town want <count> <kind> <price>', 'ask for goods at that many coins each, which are set aside now'],
   'want none': () => ['town want none', 'call off what you ask for here; the coins set aside are yours again'],
-  put: (t) => [`town put ${calledOf(t)}`, `put what you carry into the ${calledOf(t)}`],
+  put: (t) => [`town put ${calledOf(t)}`, t.kind === 'table' ? 'set the food you carry out on the table, for all who are there' : `put what you carry into the ${calledOf(t)}`],
   plant: (t, crop) => [`town plant ${crop ?? '<crop>'}`, `sow ${crop ? `${crop} in ` : ''}the bare soil of ${fieldOf(t)}`],
   harvest: (t) => ['town harvest', `reap what is ripe in ${fieldOf(t)} into your arms`],
   water: () => ['town water', 'water this field with the water you carry'],
@@ -934,7 +943,7 @@ const THING_ACTION = {
   cook: (t, food) => (!food || / fish$/.test(food) ? [`town cook${food ? ` ${food}` : ''}`, `cook the ${food ?? 'raw fish'} you carry, into your arms`] : [`town cook ${food}`, `cook ${food} of what is in the ${calledOf(t)}, into your arms`]),
   make: (t, what) => [`town make ${what}`, `make ${isMany(what) ? what : aThing(what)} of what ${t.kind === 'workbench' && !FURNITURE.has(what) ? 'you carry' : `is in the ${t.kind}`}`],
   gut: () => ['town gut', 'gut the raw fish you carry with your knife, so that it keeps longer'],
-  place: (t, piece) => [`town place ${piece}`, 'set it in the next free place for one in this house'],
+  place: (t, piece) => [`town place ${piece}`, 'set it in the next free place for one in here'],
   equip: (t, tool) => [`town equip ${tool}`, 'hang it on your belt'],
   unequip: (t, tool) => [`town unequip ${tool}`, 'take it off your belt, into your arms'],
   chop: () => ['town chop', 'cut down the tree next to you; its wood lies where it stood'],
@@ -1092,7 +1101,7 @@ function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinit
   if (ts.length > shownT.length) lines.push(moreThings(ts.length - shownT.length));
   lines.push(...rows.slice(shownP.length + shownT.length));
   if (pls.length > shownPl.length && places > 0) lines.push(`  and ${pls.length - shownPl.length} more place${pls.length - shownPl.length === 1 ? '' : 's'} further off`);
-  if (map && v.me.inside) lines.push(`  (you are inside ${v.me.inside.name}: you see only this room; its door leads out)`);
+  if (map && v.me.inside) lines.push(`  (you are inside ${v.me.inside.name}: you see only this room; its ${v.me.inside.floor === 'upstairs' ? 'stairs lead down' : 'door leads out'})`);
   else if (map && v.map) lines.push(`  (the map is ${v.map.width} by ${v.map.height} cells: x grows east, y grows south)`);
   return lines;
 }
@@ -1260,15 +1269,23 @@ const JOB_DOES = {
   callOff: ['call off', 'call it off'], keep: ['keep', 'go on with it'],
 };
 const jobCommand = (action, number) => `town job ${JOB_DOES[action][0]} ${number}`;
-/** The jobs that wait for your answer: one that is done for you, or that the other asks to call off. */
+/** The jobs that wait for your answer: one that is done for you, or that the other asks to call off or to change; and the debts likewise. */
 function jobSteps(v, add) {
   for (const j of v.me.jobs || []) {
     if (j.mine && j.ready) add(jobCommand('accept', j.number), `accept what ${j.with.name} did on job ${j.number}`);
+    changeStep(j, 'job', add);
     // Both can be done only of one that the other asks to call off.
     if (!j.actions?.includes('callOff') || !j.actions.includes('keep')) continue;
     add(jobCommand('callOff', j.number), `agree with ${j.with.name} to call off job ${j.number}`);
     add(jobCommand('keep', j.number), `go on with job ${j.number}`);
   }
+  for (const d of v.me.debts || []) changeStep(d, 'debt', add);
+}
+/** What the other asks to change (town-g8u.24), which waits for your answer: a job, or a debt. */
+function changeStep({ number, change, with: other }, what, add) {
+  if (!change || change.mine) return;
+  add(`town agree ${number}`, `agree to what ${other.name} asks to change on ${what} ${number}`);
+  add(`town keep ${number}`, `leave ${what} ${number} as it is`);
 }
 // The form of an offer to someone in reach: what is given and wanted is the player's to say.
 // A debt you owe is paid by its number, to someone in reach or next to the board; how much is yours to say.
@@ -1403,7 +1420,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     // What could be built into the room you are in, your own house (town-mzt.2).
     for (const [command, does] of commandsAt(me.inside ?? {})) add(command, does);
     // The draughts table (town-7lw.1): a chair at it when next to it, else the walk there.
-    const table = (v.things || []).find((t) => t.actions?.includes('sit'));
+    const table = (v.things || []).find((t) => isTable(t) && t.actions?.includes('sit'));
     if (table && nextTo(table)) {
       const seated = table.sitters?.[0];
       const across = seated ?? (v.players || []).find((p) => !p.asleep && !p.playing)?.name;
@@ -1411,6 +1428,9 @@ function nextSteps(v, { all = false, commit = null } = {}) {
       add('town sit', 'sit down at the draughts table');
     }
     else if (table && !me.moving) add('town move draughts', walkTo(table, 'walk to the draughts table'));
+    // One in a house that has chairs, also when all are taken, as one can stand beside it: the server gives it its commands once you are in reach.
+    const laid = (v.things || []).find((t) => t.kind === 'table' && !isStack(t) && (t.freeChairs || t.sitters?.length));
+    if (laid && !me.seated && !me.moving && !inReach(laid) && !laid.actions?.length) add('town move table', walkTo(laid));
     // Sleep, once tired (the server refuses it before): in the free bed next to you, else on the ground.
     if (['tired', 'exhausted'].includes(me.needs?.energy)) {
       const bed = (v.things || []).find((t) => t.actions?.includes('sleep'));
@@ -1706,6 +1726,7 @@ function eventText(e) {
     case 'feeling': return e.text ?? e.feelingText ?? 'You feel something new.';
     case 'mood': return e.text ?? `You feel ${e.state}.`;
     case 'usedTo': return e.text ?? 'The life you are used to has changed.';
+    case 'practice': return e.text ?? 'Your trade has changed.';
     // The server's text counts the fading memories; the command that lists them is this CLI's.
     case 'fellAsleep': return e.text ? e.text.replace(/(fading memories to go over while you sleep)\./, '$1: town dream.') : 'You fall asleep where you stand.';
     case 'wokeUp': return e.text ?? 'You wake up.';
@@ -1718,7 +1739,8 @@ function eventText(e) {
       return e.text ? teach(e.text) : { caught: 'You caught a raw fish.', fished: 'You stop fishing.', chopped: 'You stop cutting the tree.', treeGrew: 'A tree grew back where you were.', cooked: 'You stop cooking.', ateCookedFish: 'You stop eating.', ateFood: 'You stop eating.', tilled: 'You stop tilling.', planted: 'You stop planting.', watered: 'You stop watering.', harvested: 'You stop harvesting.', milled: 'You stop milling.', baked: 'You stop baking.', ateBread: 'You stop eating.', spoiled: 'What you carried has spoiled.', toolWorn: `Your ${e.tool} is nearly worn out.`, toolBroke: `Your ${e.tool} is worn out, and broke.`, worked: 'What you worked at has ended.' }[e.kind];
     // Someone in view went through a door (town-4rn.4).
     case 'door': return e.text ? `${seenAt(e.text.replace(/\.$/, ''), e)}.` : `${w} went through a door.`;
-    case 'debt': return e.text ? debtSays(e.number, e.text) : `Debt ${e.number}: something changed.`;
+    // Of a change to one, it says itself which it is.
+    case 'debt': return /^(change|letGo)/.test(e.news) && e.text ? e.text : e.text ? debtSays(e.number, e.text) : `Debt ${e.number}: something changed.`;
     case 'tradeDone': return e.text ? tradeSays(e, w) : `You traded with ${w}.`;
     case 'merchantPlays': return e.text ? `${e.text}${e.where ? ` They are at ${shown(e.where)}.` : ''}` : 'The merchant plays the flute.';
     // An offer that is over, and a command that was not done after all: why may be what is in reach.
@@ -1777,11 +1799,11 @@ const MORE_TEXT = {
   memberLeft: 'left the conversation', accepted: 'accepted your invite', talking: 'began to talk with you', quiet: "hasn't said anything yet", joining: 'is joining your conversation', joined: 'joined your conversation',
   joinEnded: 'was joining a conversation, and that is over', ended: 'had an invite or a conversation with you that is over', seen: 'came into view', notThere: 'is not in view where you went',
   deathSeen: 'died', door: 'went through a door or took the stairs', draughtsNews: 'started or ended a game of draughts',
-  treat: 'shared something with you', tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed', job: 'had a job with you that changed', allowed: 'changed whether you may work their fields',
+  treat: 'shared something with you', tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed', job: 'had a job with you that changed', allowed: 'changed what they let you do with what is theirs', putAway: 'had furniture of yours taken out of their building',
 };
 // And news of your own, about nobody else: a sentence without a name.
 const OWN_MORE_TEXT = {
-  hunger: 'your hunger got worse', health: 'your health changed', died: 'you died', social: 'you got lonelier', energy: 'you got more tired', mood: 'your mood changed', usedTo: 'the life you are used to changed', feeling: 'you have a new feeling', timeOfDay: 'the time of day changed',
+  hunger: 'your hunger got worse', health: 'your health changed', died: 'you died', social: 'you got lonelier', energy: 'you got more tired', mood: 'your mood changed', usedTo: 'the life you are used to changed', practice: 'your trade changed', feeling: 'you have a new feeling', timeOfDay: 'the time of day changed',
   arrived: 'you arrived', stopped: 'you stopped walking', stoppedEating: 'you stopped eating', waitEnded: 'your wait ended', fellAsleep: 'you fell asleep', wokeUp: 'you woke up', fainted: 'you fainted', woke: 'you came round',
   removed: 'you were taken out of the town', admitted: 'you joined a conversation',
   tilled: 'your tilling ended', planted: 'your planting ended', watered: 'your watering ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
@@ -2222,7 +2244,7 @@ const timeLine = (v) => (v.time?.phase ? [`Time: ${v.time.phase}.`] : []);
 async function cmdStatus() {
   if (!signedIn(state)) return startScreen();
   const [v, recent] = await Promise.all([look(), recentLines(5)]);
-  showTown(v, { middle: [...usedToLine(v.me.usedTo), ...feelingLines(v.me.feelings), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...jobLines(v), ...debtLines(v), ...allowedLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
+  showTown(v, { middle: [...usedToLine(v.me.usedTo), ...feelingLines(v.me.feelings), ...tradeLine(v.me.trade), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...jobLines(v), ...debtLines(v), ...allowedLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
 }
 // `town look`: You, In view and Next of status, without your account. `town look <thing>`: all there is to say about one thing
 // in view or of your own (contract 0.4.18), in the server's words, the description told on first sight among them.
@@ -2320,6 +2342,7 @@ async function cmdCharacter() {
     ...(c.mood ? [`Mood: ${c.mood.state}`] : []),
     ...usedToLine(c.usedTo),
     ...feelingLines(c.feelings), // company is told here, not among the needs (town-eno.6)
+    ...tradeLine(c.trade),
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),
     ...(c.belt ? [`Belt: ${c.belt.length ? myBelt(c.belt) : 'nothing'}`] : []), // kept while you are away, as coins are
@@ -2485,6 +2508,7 @@ async function cmdGrab() {
     ? `You filled ${r.taken} bucket${r.taken === 1 ? '' : 's'} with water${r.from ? ` from the ${r.from}. ${looksNow(r.from, r.state)}` : '.'}`
     // A piece of furniture that was placed: the server says it.
     : r.from === 'its place' ? r.text
+    : r.from === 'table' ? `You took ${goods(r, r.taken)} off the table; ${r.left ? `${r.left} left` : 'none is left'} there.`
     : r.from ? `You took ${goods(r, r.taken)} out of the ${r.from}${r.left ? `; ${r.left} more there ${r.left === 1 ? 'is' : 'are'} yours to take` : ''}.${r.text ? ` ${r.text}` : ''}`
     : `You took ${goods(r, r.taken)}; ${r.left ? `${r.left} left` : 'none is left'} there.${r.text ? ` ${r.text}` : ''}`;
   done(await after(), [what], { json: r });
@@ -2519,7 +2543,7 @@ async function cmdPut() {
     misuse('town put names only what it goes into: what you carry is what is put there.', 'put', { hint: [['town put', into, count].filter((x) => x !== undefined).join(' ')] });
   }
   const r = await farm('put', args);
-  done(await after(), [`You put ${goods(r, r.put)} into the ${r.into}.${putNow(r) && ` ${putNow(r)}`}${stillCarry(r)}`], { json: r });
+  done(await after(), [`You put ${goods(r, r.put)} ${r.into === 'table' ? 'on' : 'into'} the ${r.into}.${putNow(r) && ` ${putNow(r)}`}${stillCarry(r)}`], { json: r });
 }
 
 // A command that came with contract 0.4.10 (epic town-3fb) or later.
@@ -2725,7 +2749,7 @@ function workAsked(words) {
   return { doing, crop: kind, count };
 }
 /** "4 coins now and 6 after", "10 coins", "nothing": what is paid as the job is taken, and what once it is accepted, which is where neither is said. */
-function payAsked(words) {
+function payAsked(words, command = 'hire') {
   const text = words.join(' ').trim();
   if (/^(nothing|free)$/i.test(text)) return {};
   const pay = {};
@@ -2735,8 +2759,8 @@ function payAsked(words) {
     const said = kindAndCount(amount.split(' ').filter(Boolean));
     kind = said.kind ?? kind; // "4 coins now and 6 after"
     const at = /^now$/i.test(when) ? 'now' : 'after';
-    if (said.count === undefined || !kind || /\d/.test(kind)) misuse('Say the pay as a number of one kind of thing, now, after or both ("4 coins now and 6 after"), or nothing.', 'hire');
-    if (pay[at]) misuse(`Only one kind of thing can be paid ${at === 'now' ? 'now' : 'after'}.`, 'hire');
+    if (said.count === undefined || !kind || /\d/.test(kind)) misuse('Say the pay as a number of one kind of thing, now, after or both ("4 coins now and 6 after"), or nothing.', command);
+    if (pay[at]) misuse(`Only one kind of thing can be paid ${at === 'now' ? 'now' : 'after'}.`, command);
     pay[at] = { what: kind, count: said.count };
   }
   return pay;
@@ -2808,12 +2832,76 @@ async function cmdJob() {
   done(await after(), what === 'show' ? (r.jobs.length || r.posts ? ['Your jobs this chapter:', ...(r.posts || []).map(postLine), ...r.jobs.map(jobLine)] : [r.text]) : [r.text], { news: what === 'show' ? [] : await newEvents(), json: r });
 }
 
+// Changing what two have agreed on (town-g8u.24), a job or a debt, by its number: only what is typed is to change.
+const TERMS = { since: 29, lacks: 'way to change what was agreed' };
+/** "7", "job 7" and "debt 7" are the same: a number is of one thing. Takes it off the words. */
+function numberFirst(words) {
+  if (/^(job|debt)$/i.test(words[0] ?? '') && /^\d+$/.test(words[1] ?? '')) words.shift();
+  return /^\d+$/.test(words[0] ?? '') ? Number(words.shift()) : undefined;
+}
+const CHANGE_DAY = /^(?:by day (-?\d+)|in (-?\d+) days?|(?:by )?(today))$/i;
+function changeAsked(said) {
+  const args = [...said];
+  const number = numberFirst(args);
+  if (number === undefined) misuse('Change which? Give the number of the job or the debt first.', 'change');
+  const asked = { number };
+  if (/^to$/i.test(args[0] ?? '')) {
+    args.shift();
+    const next = args[0]?.trim() ?? '';
+    // One argument of several words was typed in quotes; so was one word that is none of the town's.
+    if (/\s/.test(next)) asked.words = args.shift().trim();
+    else if (/^nothing$/i.test(next)) { args.shift(); asked.to = { count: 0 }; }
+    else {
+      const end = args.findIndex((w) => /^(by|in|today|for|with|without)$/i.test(w));
+      const amount = args.splice(0, end < 0 ? args.length : end);
+      if (amount.length === 1 && !/^\d/.test(next)) asked.words = next;
+      else {
+        if (COUNTED[amount[0]?.toLowerCase()]) amount.shift();
+        const { kind, count } = kindAndCount(amount.filter((w, i, all) => !(/^(cells?|of)$/i.test(w) && i > 0 && i < all.length - 1)));
+        if (count === undefined || /\d/.test(kind ?? '')) misuse('After "to", say how much, as "to 30 wheat", or "to nothing"; or what the job is in your own words, in quotes.', 'change');
+        asked.to = { count, ...(kind ? { what: kind } : {}) };
+      }
+    }
+  }
+  let words = args.join(' ').split(/\s+/).filter(Boolean);
+  const access = /^(with|without) access$/i.exec(words.slice(-2).join(' '))?.[1].toLowerCase();
+  if (access) { words = words.slice(0, -2); asked.access = access === 'with'; }
+  const at = words.findIndex((w) => /^for$/i.test(w));
+  const day = (at < 0 ? words : words.slice(0, at)).join(' ');
+  const m = CHANGE_DAY.exec(day);
+  if (day && !m) misuse(`"${day}" is not something that can change. Say how much ("to 30 wheat"), the day ("by day 25", "in 7 days"), the pay ("for 8 coins"), or "with access".`, 'change');
+  if (m) Object.assign(asked, m[1] ? { by: Number(m[1]) } : { in: m[3] ? 0 : Number(m[2]) });
+  if (at >= 0) {
+    const pay = payAsked(words.slice(at + 1), 'change');
+    if (pay.now) misuse('A change has no pay now: "for 8 coins" is what is paid once the work is accepted. To pay more now, offer a trade.', 'change');
+    asked.after = pay.after ?? { what: 'coins', count: 0 };
+  }
+  if (Object.keys(asked).length === 1) misuse('Say what is to change: how much ("to 30 wheat"), the day ("by day 25"), the pay ("for 8 coins"), or "with access".', 'change');
+  return asked;
+}
+async function cmdChange() {
+  const r = await coinsCall(() => mutate('change', changeAsked(pos), TERMS));
+  done(await after(), [r.text], { news: await newEvents(), json: r }); // it may quote your own words
+}
+/** The answer to what the other asks to change or to call off; `keep` takes back what you asked, too. */
+const answerChange = (answer) => async () => {
+  const words = pos.join(' ').trim().split(/\s+/).filter(Boolean);
+  const number = numberFirst(words);
+  if (words.length) misuse(`town ${answer} takes only the number of a job or a debt, or nothing when one waits for your answer.`, answer);
+  const r = await coinsCall(() => mutate('answerChange', { answer, ...(number === undefined ? {} : { number }) }, TERMS));
+  done(await after(), [r.text], { news: await newEvents(), json: r });
+};
+
 // Who may work your fields (town-g8u.20), until you take it back.
 const permitting = (command) => async () => {
   const words = pos.join(' ').trim().split(/\s+/).filter(Boolean);
   const what = words.length > 1 ? words.pop() : undefined;
-  if (!what || !/^fields?$/i.test(what)) misuse(`Say whom, then what: town ${command} ${words.join(' ') || '<name>'} fields.`, command);
-  const r = await coinsCall(() => mutate(command, { name: words.join(' '), what: 'fields' }));
+  const named = /^fields?$/i.test(what ?? '') ? 'fields' : /^furniture$/i.test(what ?? '') ? 'furniture' : undefined;
+  if (!named) {
+    const name = pos.join(' ').trim() || '<name>';
+    misuse(what ? `Say whom, then what: "${what}" is nothing you can ${command}. It is fields or furniture.` : `Say ${pos.length ? '' : 'whom, and '}what to ${command}: fields or furniture.`, command, { hint: ['fields', 'furniture'].map((w) => `town ${command} ${what ? words.join(' ') : name} ${w}`) });
+  }
+  const r = await coinsCall(() => mutate(command, { name: words.join(' '), what: named }));
   done(await after(), [teach(r.text)], { json: r });
 };
 
@@ -3016,12 +3104,14 @@ async function cmdSleep() {
     r.fading ? `You have ${r.fading} fading memories to go over while you sleep: town dream` : ''].filter(Boolean), { json: r, news });
 }
 
-// Sit down at the draughts table next to you (town-7lw.1), on the nearest free chair.
+// Sit down at the table next to you, for draughts (town-7lw.1) or in a house (town-eno.23), on the nearest free chair.
 async function cmdSit() {
   const r = await mutate('sit').catch(async (e) => { throw pointed(e); });
   const { view, ok } = await confirm((v) => !!v.me.seated);
   // Someone was quicker, or something moved you first.
   if (!ok) fail('You did not get a chair at the table.', { hint: ['town status'] });
+  // The words of the town, where it has them: it knows which table this is, and who else sits there (town-eno.23).
+  if (r.text) return done(view, [r.text], { json: r });
   const across = r.with?.length ? ` ${r.with.join(' and ')} ${r.with.length === 1 ? 'sits' : 'sit'} across from you.` : ' The other chair is free.';
   done(view, [`${r.already ? 'You are already sitting' : 'You sit down'} at the draughts table.${across}`], { json: r });
 }
@@ -3179,7 +3269,7 @@ async function cmdJoin() {
   if (!name) misuse('Join whose conversation? Name someone in view who is in one.', 'join', { hint: ['town status    lists who is in view'] });
   const r = await mutate('joinIn', { name, ...because() });
   const { view } = await confirm((w) => w.me.doing?.kind === 'joining');
-  done(view, [`You are joining ${nameList(r.members)}: walking over. They are told, and any of them can welcome you; not welcomed within a minute of arriving, you stop joining.`],
+  done(view, [`You are joining ${nameList(r.members)}${r.here ? ' from where you are' : ': walking over'}. They are told, and any of them can welcome you; not welcomed within a minute${r.here ? '' : ' of arriving'}, you stop joining.`],
     { news: await newEvents(), json: r });
 }
 
@@ -3730,7 +3820,7 @@ async function forwardEvent(url, event) {
 const TOPIC_NAMES = {
   conversation: 'conversations', talking: 'conversations', groups: 'conversations', group: 'conversations', invites: 'conversations',
   need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs', mood: 'needs', feeling: 'needs', feelings: 'needs',
-  time: 'day', night: 'day', clock: 'day', sleeping: 'day', beds: 'homes', bed: 'homes', letting: 'homes', home: 'homes', houses: 'homes', house: 'homes', fireplace: 'homes', furniture: 'homes', table: 'homes', tables: 'homes', chair: 'homes', chairs: 'homes', candlestick: 'homes', 'potted plant': 'homes', placing: 'homes', doors: 'day', rooms: 'day', inside: 'day',
+  time: 'day', night: 'day', clock: 'day', sleeping: 'day', beds: 'homes', bed: 'homes', letting: 'homes', home: 'homes', houses: 'homes', house: 'homes', fireplace: 'homes', furniture: 'homes', table: 'homes', tables: 'homes', chair: 'homes', chairs: 'homes', candlestick: 'homes', 'potted plant': 'homes', 'iron bed': 'homes', 'iron chest': 'homes', 'iron lantern': 'homes', lantern: 'homes', 'copper hen': 'homes', 'cushioned chair': 'homes', placing: 'homes', doors: 'day', rooms: 'day', inside: 'day',
   'straw bed': 'shelter', 'straw beds': 'shelter', straw: 'shelter', 'lean-to': 'shelter', 'lean to': 'shelter', leanto: 'shelter', shelters: 'shelter',
   buildings: 'building', site: 'building', 'building site': 'building', smithy: 'building', sawmill: 'building', bakery: 'building', wear: 'building', repairs: 'building', repairing: 'building', abandoned: 'building', owner: 'building',
   mining: 'metal', smelting: 'metal', smithing: 'metal', forging: 'metal', ore: 'metal', rock: 'metal', rocks: 'metal', rubble: 'metal', copper: 'metal', iron: 'metal', furnace: 'metal', anvil: 'metal', nails: 'metal', scrap: 'metal',
@@ -3749,7 +3839,8 @@ const TOPIC_NAMES = {
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
   job: 'jobs', hiring: 'jobs', hire: 'jobs', work: 'jobs', worker: 'jobs', wage: 'jobs', wages: 'jobs', allow: 'jobs', allowing: 'jobs',
   gideon: 'merchant', merchants: 'merchant', treat: 'merchant', treats: 'merchant', candy: 'merchant', candies: 'merchant', lollipop: 'merchant', chocolate: 'merchant', tea: 'merchant', gift: 'merchant', gifts: 'merchant', flute: 'merchant',
-  chapters: 'chapter', trades: 'bookshelf', materials: 'building',
+  chapters: 'chapter', trades: 'practice', profession: 'practice', professions: 'practice', specialise: 'practice', specialize: 'practice', materials: 'building',
+  changing: 'jobs', terms: 'jobs', renegotiating: 'jobs',
   deal: 'deals', debt: 'deals', debts: 'deals', owe: 'deals', owing: 'deals', owed: 'deals', loan: 'deals', loans: 'deals', promise: 'deals', paying: 'deals', collecting: 'deals',
   stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board', notice: 'board', notices: 'board', map: 'board',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',
@@ -3819,6 +3910,7 @@ function commandAt(text, replaces) {
   if (name === 'trade') args = /^ (?:cancel|accept|decline)\b/.exec(rest)?.[0] ?? args;
   if (name === 'move') args = /^ (?:board|merchant)\b/.exec(rest)?.[0] ?? args;
   if (name === 'hire') args = /^ cancel(?: \d+)?\b/.exec(rest)?.[0] ?? args;
+  if (name === 'change') args = /^ \d+(?: by day <day>)?/.exec(rest)?.[0] ?? args;
   if (name === 'job') args = /^ (?:take|decline|(?:started|done|accept|call off|keep)(?: \d+)?)\b/.exec(rest)?.[0] ?? args;
   // What only the player can choose is left open, so the hint still reads as a command.
   const open = args ? '' : name === 'say' ? ' "…"' : ['invite', 'join', 'move'].includes(name) ? ' <name>' : '';
@@ -3883,7 +3975,7 @@ function report(e) {
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, look: cmdLook, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
   move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, pick: cmdPick, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, water: cmdWater, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, make: cmdMake, place: cmdPlace, equip: cmdEquip, unequip: cmdUnequip,
-  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, pour: cmdPour, give: cmdGive, trade: cmdTrade, hire: cmdHire, job: cmdJob, allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, stairs: cmdStairs, wait: cmdWait, watch: cmdWatch,
+  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, pour: cmdPour, give: cmdGive, trade: cmdTrade, hire: cmdHire, job: cmdJob, change: cmdChange, agree: answerChange('agree'), keep: answerChange('keep'), allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, stairs: cmdStairs, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, commit: cmdCommit, close: cmdClose, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };

@@ -11,7 +11,7 @@ async function played(scene, argv = scene.argv) {
   const s = await standin(scene);
   const r = await run(town, s.home, argv);
   s.close();
-  return { ...r, sent: s.seen.filter((c) => ['hire', 'job', 'allow', 'disallow'].includes(c.fn)).map(({ fn, args: { token, contract, ...args } }) => ({ fn, args })) };
+  return { ...r, sent: s.seen.filter((c) => ['hire', 'job', 'change', 'answerChange', 'allow', 'disallow'].includes(c.fn)).map(({ fn, args: { token, contract, ...args } }) => ({ fn, args })) };
 }
 const above = (r) => { assert.equal(r.code, 0, r.err); return r.out.split('\nYou: ')[0].split('\n'); };
 /** As a shell splits it. */
@@ -105,11 +105,50 @@ test('a town from before jobs on the board is sent nothing that it would take fo
   assert.equal(face.code, 0, face.err);
 });
 
+test('town change says only what is to change, of a job or a debt by its number (town-g8u.24)', async () => {
+  const cases = [
+    ['3 to 30 wheat by day 25 for 8 coins', { number: 3, to: { count: 30, what: 'wheat' }, by: 25, after: coins(8) }],
+    ['job 3 to harvest 30 wheat', { number: 3, to: { count: 30, what: 'wheat' } }], ['3 to 30 cells of wheat', { number: 3, to: { count: 30, what: 'wheat' } }], ['3 to 30 cells today', { number: 3, to: { count: 30, what: 'cells' }, in: 0 }],
+    ['debt 4 in 7 days', { number: 4, in: 7 }], ['4 to 3 flour', { number: 4, to: { count: 3, what: 'flour' } }], ['4 to 3', { number: 4, to: { count: 3 } }], ['4 to nothing', { number: 4, to: { count: 0 } }],
+    ['3 to "mend the fence by day 3" by day 9 with access', { number: 3, words: 'mend the fence by day 3', by: 9, access: true }], ['3 to dance', { number: 3, words: 'dance' }],
+    ['3 for nothing', { number: 3, after: coins(0) }], ['3 without access', { number: 3, access: false }], ['3 for 2 raw fish without access', { number: 3, after: { what: 'raw fish', count: 2 }, access: false }],
+  ];
+  for (const [line, args] of cases) assert.deepEqual((await played(SCENES.change, ['change', ...typed(line)])).sent, [{ fn: 'change', args }], line);
+  assert.deepEqual(above(await played(SCENES.change)), [SCENES.change.calls.change.text]);
+  for (const [line, says] of [['', /Give the number/], ['Moss by day 3', /Give the number/], ['3', /what is to change/], ['3 to mend the fence', /in quotes/], ['3 to potatoes 3 4', /how much/], ['3 tomorrow', /"tomorrow" is not something/], ['3 for 4 coins now', /no pay now/]]) {
+    const r = await played(SCENES.change, ['change', ...(line ? typed(line) : [])]);
+    assert.deepEqual([r.code, r.sent], [2, []], line);
+    assert.match(r.err, says, line);
+  }
+});
+
+test('what the other asks is answered with town agree or town keep, and both are in Next and beside what they are about', async () => {
+  for (const [line, args] of [['agree 3', { answer: 'agree', number: 3 }], ['agree', { answer: 'agree' }], ['keep job 3', { answer: 'keep', number: 3 }], ['keep', { answer: 'keep' }]]) {
+    assert.deepEqual((await played(SCENES[line.split(' ')[0]], line.split(' '))).sent, [{ fn: 'answerChange', args }], line);
+  }
+  assert.equal((await played(SCENES.agree, ['agree', 'Moss'])).code, 2);
+  const { out } = await played(SCENES['status, changes']);
+  assert.match(out, /\n {2}Job 3: [^\n]* Moss asks to change it to: [^\n]* To agree: town agree 3\. /);
+  assert.match(out, /\n {2}Debt 4: [^\n]* You asked to change it to 5 flour by day 30, /);
+  const next = out.split('\nNext:\n')[1].split('\n').map((l) => l.trim().split(/\s{2,}/)[0]).filter((l) => /^town (job|agree|keep)/.test(l));
+  // What you asked yourself waits for the other.
+  assert.deepEqual(next, ['town agree 3', 'town keep 3']);
+  const passed = await played({ before: view(), calls: { answerChange: { refuse: "Day 2 has passed, so it can't be by then. Ask for another day: town change 1 by day <day>." } } }, ['agree']);
+  assert.match(passed.err, /\nhint: town change 1 by day <day>\n/);
+  const which = await played({ before: view(), calls: { answerChange: { refuse: 'More than one fits. Say which: town keep 1, town keep 4.' } } }, ['keep']);
+  assert.match(which.err, /\nhint: town keep 1\n {6}town keep 4\n/);
+  const old = await played({ before: view(), served: ['0.4.25'], calls: { change: {} } }, ['change', '1', 'today']);
+  assert.match(old.err, /has no way to change what was agreed yet/);
+});
+
 test('town allow and town disallow name who and what', async () => {
   for (const command of ['allow', 'disallow']) {
     const r = await played(SCENES[command], [command, 'Old', 'Tom', 'field']);
     assert.deepEqual(r.sent, [{ fn: command, args: { name: 'Old Tom', what: 'fields' } }]);
     assert.deepEqual(above(r), [SCENES[command].calls[command].text]);
+    assert.deepEqual((await played(SCENES[command], [command, 'Old', 'Tom', 'furniture'])).sent, [{ fn: command, args: { name: 'Old Tom', what: 'furniture' } }]);
     for (const words of [[], ['Moss'], ['Moss', 'house']]) assert.deepEqual([(await played(SCENES[command], [command, ...words])).code], [2]);
+    const bare = await played(SCENES[command], [command, 'Moss']);
+    assert.match(bare.err, new RegExp(`Say what to ${command}: fields or furniture\\.[\\s\\S]*town ${command} Moss furniture`));
   }
 });

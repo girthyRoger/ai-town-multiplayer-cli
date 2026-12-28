@@ -110,6 +110,11 @@ const JOB_ASKED = { number: 2, mine: true, with: { name: 'Moss' }, work: { doing
   text: 'Moss works for you: water 30 cells by day 14, in 1 day. 4 of 30 done. Moss asks to call it off.', actions: ['accept', 'callOff', 'keep'] };
 const JOB_MINE = { number: 3, mine: false, with: { name: 'Moss' }, by: 20, ...HARVEST_JOB, now: { what: 'coins', count: 4 }, done: 38, state: 'taken', started: true,
   text: 'You work for Moss: harvest 50 wheat by day 20, in 7 days. 38 of 50 done. You were paid 4 coins when it was taken; 6 coins are owed once Moss accepts it.', actions: ['done', 'callOff'] };
+/** What Moss asks to change on it (town-g8u.24), and what Ada asks to change on what she owes. */
+const JOB_CHANGE = { ...JOB_MINE, change: { mine: false, ...HARVEST_JOB, work: { ...HARVEST_JOB.work, count: 30 }, by: 25 },
+  text: `${JOB_MINE.text} Moss asks to change it to: harvest 30 wheat by day 25, with 6 coins after. To agree: town agree 3. To leave it as it is: town keep 3.` };
+const DEBT_CHANGE = { number: 4, mine: true, with: { name: 'Moss' }, what: 'flour', count: 5, left: 5, by: 20, made: 13, state: 'outstanding', change: { mine: true, left: 5, by: 30 },
+  text: 'You owe Moss 5 flour by day 20, in 7 days. You asked to change it to 5 flour by day 30, and Moss has not agreed yet. To take that back: town keep 4.' };
 const noticeBoard = { id: 'board:1', kind: 'board', where: '(4, 5)', inReach: true, actions: ['read', 'notice'] };
 const townMap = { id: 'town-map:1', kind: 'town map', where: '(4, 3)', inReach: true, text: 'The whole town is on it, by its cells.', actions: ['read map'] };
 // A tool as a player is told of one: on the ground, in the arms and on the belt.
@@ -700,6 +705,13 @@ export const SCENES = {
   'hire cancel': { argv: ['hire', 'cancel'], before: view(), calls: { hire: { did: 'cancelled', offer: 'p:1/1', with: 'Moss', text: `You no longer offer Moss a job (${HARVEST_TERMS}).` }, listen: idle } },
   'status, jobs': { argv: ['status'], before: view({ me: { jobs: [JOB_DONE, JOB_ASKED, JOB_MINE], allowed: [{ mine: true, with: { name: 'Rosa' }, what: 'fields', text: 'Rosa may work your fields.' }, { mine: false, with: withMoss, what: 'fields', job: 3, text: "You may work Moss's fields while job 3 is open." }],
     offers: [{ id: 'p:2/1', give: [], want: [], job: HARVEST_JOB, secondsLeft: 60, with: withMoss, text: `Moss offers you a job (${HARVEST_TERMS}).`, actions: ['job take', 'job decline'] }] } }) },
+  'status, changes': { argv: ['status'], before: view({ me: { jobs: [JOB_CHANGE], debts: [DEBT_CHANGE] } }) },
+  change: { argv: ['change', '3', 'to', '30', 'wheat', 'by', 'day', '25', 'for', '8', 'coins'], before: view({ me: { jobs: [JOB_MINE] } }),
+    calls: { change: { did: 'changeAsked', number: 3, of: 'job', with: 'Moss', text: 'You ask Moss to change job 3. New: harvest 30 wheat by day 25, with 8 coins after. Now: harvest 50 wheat by day 20, with 6 coins after. Nothing changes until they agree. To take it back: town keep 3.' }, listen: idle } },
+  agree: { argv: ['agree', '3'], before: view({ me: { jobs: [JOB_CHANGE] } }), after: view({ me: { jobs: [JOB_MINE] } }),
+    calls: { answerChange: { did: 'changed', number: 3, of: 'job', with: 'Moss', text: 'You agreed to change job 3. It is now: harvest 30 wheat by day 25, with 6 coins after. 38 of 30 done.' }, listen: idle } },
+  keep: { argv: ['keep'], before: view({ me: { jobs: [JOB_CHANGE] } }), after: view({ me: { jobs: [JOB_MINE] } }),
+    calls: { answerChange: { did: 'changeKept', number: 3, of: 'job', with: 'Moss', text: 'You do not agree to change job 3 (harvest 50 wheat). It stays as it is.' }, listen: idle } },
   job: { argv: ['job'], before: view(), calls: { job: { did: 'shown', jobs: [JOB_DONE, JOB_MINE], text: `1. ${JOB_DONE.text}\n3. ${JOB_MINE.text}` } } },
   'hire, anyone': { argv: ['hire', 'anyone', 'to', 'harvest', '50', 'wheat', 'by', 'day', '20', 'for', '4', 'coins', 'now', 'and', '6', 'after'], before: view(), after: view({ me: { jobPosts: [JOB_POST] } }),
     calls: { hire: { did: 'posted', job: 7, work: HARVEST_JOB.work, by: 20, access: true, text: `You put up on the board, for anyone to take, a job (${HARVEST_TERMS}). It is job 7. Whoever takes it may work your fields until it is over. To take it down: town hire cancel 7.` }, listen: idle } },
@@ -1034,7 +1046,7 @@ export async function standin(scene) {
       return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: `There's no "${args.about}" in view, or of yours.` }));
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.24'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.29'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;
