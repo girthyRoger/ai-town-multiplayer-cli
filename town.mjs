@@ -882,8 +882,8 @@ const THING_STATE = {
   in: (t) => `leads into ${t.leadsTo ?? 'the building'}`,
   out: (t) => `leads out to ${t.leadsTo ?? 'the town'}`,
   // Stairs, to the other floor of the building.
-  up: (t) => `lead up to ${t.leadsTo ?? 'the floor above'}`,
-  down: (t) => `lead down to ${t.leadsTo ?? 'the floor below'}`,
+  up: () => 'lead upstairs',
+  down: () => 'lead downstairs',
 };
 // What the server says can be done with a thing on the way from soil to bread (town-ryd), or with
 // a berry bush, as the whole command and what it does. `put` names the thing it goes into, so the
