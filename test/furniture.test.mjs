@@ -31,6 +31,11 @@ test('the next steps are to make a piece of what is in the workbench, to place t
   assert.match(own, /town grab bed +take the bed up from its place, into your arms/);
 });
 
+test('a piece that another brought is offered to be taken out, once they are let no longer', async () => {
+  const theirs = { ...placed, text: "Rosa's bed. Rosa lets nobody else sleep in it. You no longer let Rosa have it here: town grab bed takes it out, and it is kept for Rosa at the board.", keptFor: 'Rosa', actions: ['grab bed'] };
+  assert.match((await played({ before: groundView({ me: tired, things: [theirs] }) }, ['status'])).out, /town grab bed +take Rosa's bed out: it is kept for Rosa at the board/);
+});
+
 test('a bed that lies on the ground is goods, and not slept in', async () => {
   const lying = { id: 'stack:3,6', state: 'on the ground', actions: ['grab'], ...bed, ...at, where: '6: 3' };
   const r = (await played({ before: groundView({ me: tired, things: [lying] }) }, ['status'])).out;

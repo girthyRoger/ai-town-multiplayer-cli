@@ -162,12 +162,13 @@ function needState() {
 // in look, and the debts for them, which have no day.
 // Contract 0.4.22 (town-eno.20) tells what life you are used to (`usedTo`): in look and character, and as an event when it changes.
 // Contract 0.4.23 (town-eno.24) adds furniture: made at a workbench or an anvil, carried and dealt in as goods, and set in its place in one's own house with town place.
+// Letting others place furniture in your buildings (town-eno.31), town allow <name> furniture, came with no contract of its own: a server from before refuses it, in words.
 // Contract 0.4.24 (town-g8u.23) adds jobs for anyone on the board: town hire anyone, town hire cancel <number> and town job take <number>; those of
 // yours that are up in look, and next to the board how many you could take.
 // Contract 0.4.25 (town-1cf.1) adds the stairs in a smithy, a bakery and a mill, town stairs, and on which floor of a building you are.
 // Contract 0.4.26 (town-eno.23) adds sitting at the table in a house, and joining a conversation from a chair there.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.31.0', build: 'dev', contract: '0.4.19', asks: '0.4.26' };
+const CLI = { version: '0.36.0', build: 'dev', contract: '0.4.19', asks: '0.4.26' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -909,7 +910,7 @@ const THING_ACTION = {
   sit: (t) => (isTable(t) ? null : ['town sit', `sit down at the ${t.kind}`]),
   eat: (t, food) => [`town eat ${food}`, t.kind === 'table' ? `eat ${food} off the table` : t.kind === 'berry bush' ? `eat at the ${t.kind} next to you` : `eat ${isMany(food) ? 'some' : 'one'} ${food}`],
   pick: () => ['town pick', 'pick berries off the bush, into your arms'],
-  grab: (t, kind) => (kind && kind === t.kind ? [`town grab ${kind}`, `take the ${kind} up from its place, into your arms`] : kind ? [`town grab ${kind}`, t.kind === 'table' ? `take ${kind} off the table, into your arms` : `take ${kind} back out of the ${calledOf(t)}`] : ['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
+  grab: (t, kind) => (kind && kind === t.kind ? [`town grab ${kind}`, t.keptFor ? `take ${t.keptFor}'s ${kind} out: it is kept for ${t.keptFor} at the board` : `take the ${kind} up from its place, into your arms`] : kind ? [`town grab ${kind}`, t.kind === 'table' ? `take ${kind} off the table, into your arms` : `take ${kind} back out of the ${calledOf(t)}`] : ['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
   // What players put up (epics town-b4k to town-mzt).
   build: (t, kind) => (SHELTER[t.kind] && kind ? [`town build ${kind}`, SHELTER[t.kind].build]
     : kind ? [`town build ${kind}`, `build ${aThing(kind)} into this house`] : ['town build', 'work on the building site: what was brought to it is built in']),
@@ -1775,7 +1776,7 @@ const MORE_TEXT = {
   memberLeft: 'left the conversation', accepted: 'accepted your invite', talking: 'began to talk with you', quiet: "hasn't said anything yet", joining: 'is joining your conversation', joined: 'joined your conversation',
   joinEnded: 'was joining a conversation, and that is over', ended: 'had an invite or a conversation with you that is over', seen: 'came into view', notThere: 'is not in view where you went',
   deathSeen: 'died', door: 'went through a door or took the stairs', draughtsNews: 'started or ended a game of draughts',
-  tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed', job: 'had a job with you that changed', allowed: 'changed whether you may work their fields',
+  tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed', job: 'had a job with you that changed', allowed: 'changed what they let you do with what is theirs', putAway: 'had furniture of yours taken out of their building',
 };
 // And news of your own, about nobody else: a sentence without a name.
 const OWN_MORE_TEXT = {
@@ -2796,8 +2797,12 @@ async function cmdJob() {
 const permitting = (command) => async () => {
   const words = pos.join(' ').trim().split(/\s+/).filter(Boolean);
   const what = words.length > 1 ? words.pop() : undefined;
-  if (!what || !/^fields?$/i.test(what)) misuse(`Say whom, then what: town ${command} ${words.join(' ') || '<name>'} fields.`, command);
-  const r = await coinsCall(() => mutate(command, { name: words.join(' '), what: 'fields' }));
+  const named = /^fields?$/i.test(what ?? '') ? 'fields' : /^furniture$/i.test(what ?? '') ? 'furniture' : undefined;
+  if (!named) {
+    const name = pos.join(' ').trim() || '<name>';
+    misuse(what ? `Say whom, then what: "${what}" is nothing you can ${command}. It is fields or furniture.` : `Say ${pos.length ? '' : 'whom, and '}what to ${command}: fields or furniture.`, command, { hint: ['fields', 'furniture'].map((w) => `town ${command} ${what ? words.join(' ') : name} ${w}`) });
+  }
+  const r = await coinsCall(() => mutate(command, { name: words.join(' '), what: named }));
   done(await after(), [teach(r.text)], { json: r });
 };
 

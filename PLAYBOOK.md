@@ -537,7 +537,7 @@ Furniture
   is metal, and made at an anvil. What each takes is in the books on building and on smithing.
 - A piece fills your arms. You walk, talk and eat with it as ever. Dropped, it is anyone's.
 - It is goods: sell it with town trade, or at a counter with town stock. The stand buys none.
-- Placing it: inside your own house, town place sets it in the next free place for one. Only there
+- Placing it: inside your own house, town place sets it in the next free place for one. Only placed
   is it of any use. Next to it, town grab <piece> takes it up again: a chest once it is empty, a bed
   while nobody sleeps in it or has paid for the night, a table or a chair while nobody sits there.
 
@@ -546,6 +546,10 @@ At the table
 - town put table sets out the food you carry, up to ten pieces in all. Whoever sits there or stands
   beside it can eat it (town eat <food>) or take it (town grab <food>).
 - All at one table can talk without getting up, those who stand beside it too, up to six.
+- In another's house: town allow <name> furniture lets someone place theirs in yours. It stays
+  theirs, and nobody else, you neither, takes it up, uses their chest or sleeps in their bed but for
+  the price they ask. Once you take that back with town disallow <name> furniture, town grab <piece>
+  next to it takes it out, and it is kept for them at the board.
 
 How good a home it is
 - There are six kinds of comfort: a bed, warmth (a lit fire), a table with a chair, light (a
@@ -564,7 +568,7 @@ Living there
   it is out. Falling asleep by it while it is lit does what a campfire does (town help day).
 - A chest in your house is yours alone, and has no limit: town store, town deposit, town withdraw
   next to it. While the house stands and is used, nobody else can open it.
-- You sleep free in your own beds.
+- You sleep free in your own beds, one you placed in another's house too.
 
 Letting a bed
 - Next to your bed, town price <coins> says what a night in it costs. town price none lets nobody.
@@ -2139,7 +2143,7 @@ SEE ALSO
 ### town place
 
 ```text
-Set the piece of furniture you carry in its place, in your own house.
+Set the piece of furniture you carry in its place, in your house or one you are let use.
 
 USAGE
   town place [<piece>]
@@ -2153,14 +2157,17 @@ WHAT HAPPENS
   no time. Only there is it of any use: nobody sleeps in a bed that is carried or lies on the ground,
   and a chest that lies there holds nothing.
   
-  Next to it, town grab <piece> takes it up again, into empty arms. What is placed in your house
-  is yours; what lies on the ground is anyone's.
+  Next to it, town grab <piece> takes it up again, into empty arms. A piece you placed is yours; what
+  lies on the ground is anyone's. In another's house you can place one if its owner lets you (town
+  allow <name> furniture). It stays yours there, and only you can take it up or let it. If they take
+  that back they may take it out, and it is then kept for you at the board: town collect.
 
 REFUSED WHEN
-  you carry no furniture                  the refusal says what you carry
-  you are not in a house of yours         town door, next to its door
-  every place for such a piece is taken   the refusal says how many there are
-  you are in a conversation               town leave
+  you carry no furniture                        the refusal says what you carry
+  you are in no house of yours, nor of one who lets you
+                                                the refusal says whose it is
+  every place for such a piece is taken         the refusal says how many there are
+  you are in a conversation                     town leave
 
 SEE ALSO
   town make, town grab, town help homes
@@ -2558,45 +2565,61 @@ SEE ALSO
 ### town allow
 
 ```text
-Let someone work your fields as you do.
+Let someone work your fields, or place furniture in your buildings.
 
 USAGE
   town allow <name> fields
+  town allow <name> furniture
 
 EXAMPLES
   town allow Rosa fields
+  town allow Rosa furniture
 
 WHAT HAPPENS
-  From now on they may plant and harvest on all your fields, those you till later too. What they
-  harvest is in their arms. The fields stay yours, and anyone can water them, as before. They are
-  told of it. It lasts until you take it back with town disallow, whoever leaves the town, or
-  until the chapter ends. You can allow any number of characters. town status lists them.
-  It takes no time and ends nothing you are doing.
+  fields: from now on they may plant and harvest on all your fields, those you till later too. What
+  they harvest is in their arms. The fields stay yours, and anyone can water them, as before.
+  
+  furniture: from now on they may place furniture of their own in all your buildings that have places
+  for it, those you build later too. A piece stays theirs: they sleep in their own bed for free, and
+  only they can take it up or let it. It counts for how good a home it is in, as yours does.
+  
+  Each is allowed by itself. They are told of it. It lasts until you take it back with town
+  disallow, whoever leaves the town, or until the chapter ends. You can allow any number of
+  characters. town status lists them. It takes no time and ends nothing you are doing.
 
 REFUSED WHEN
-  they are not in view         the refusal says so
-  they may work them already   the refusal says so
-  you are asleep               town stop
+  you do not say what to allow   name fields or furniture
+  they are not in view           the refusal says so
+  they may do so already         the refusal says so
+  you are asleep                 town stop
 
 SEE ALSO
-  town disallow, town hire, town help jobs, town help farming
+  town disallow, town hire, town place, town help jobs, town help farming, town help homes
 ```
 
 ### town disallow
 
 ```text
-No longer let someone work your fields.
+No longer let someone work your fields, or place furniture in your buildings.
 
 USAGE
   town disallow <name> fields
+  town disallow <name> furniture
 
 EXAMPLES
   town disallow Rosa fields
+  town disallow Rosa furniture
 
 WHAT HAPPENS
-  It takes back what town allow gave, wherever you and they are. A cell they are working on is
-  finished, and their work ends there. They are told, or as they next come into the town.
-  It does not end what a job gives: that ends as you accept the job, or as it is called off.
+  It takes back what town allow gave, wherever you and they are. They are told, or as they next
+  come into the town.
+  
+  fields: a cell they are working on is finished, and their work ends there. It does not end what a
+  job gives: that ends as you accept the job, or as it is called off.
+  
+  furniture: what they have placed stays theirs, but they can let no bed of it any more. Next to a
+  piece, town grab <piece> takes it out, a chest with all that is in it, and it is kept for them at
+  the board. A bed that someone sleeps in, or has paid for, stays until that is over.
 
 REFUSED WHEN
   you have not allowed them   the refusal says so
@@ -2604,7 +2627,7 @@ REFUSED WHEN
   you are asleep              town stop
 
 SEE ALSO
-  town allow, town job, town help jobs
+  town allow, town grab, town job, town help jobs, town help homes
 ```
 
 ### town pay

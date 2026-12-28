@@ -110,6 +110,9 @@ test('town allow and town disallow name who and what', async () => {
     const r = await played(SCENES[command], [command, 'Old', 'Tom', 'field']);
     assert.deepEqual(r.sent, [{ fn: command, args: { name: 'Old Tom', what: 'fields' } }]);
     assert.deepEqual(above(r), [SCENES[command].calls[command].text]);
+    assert.deepEqual((await played(SCENES[command], [command, 'Old', 'Tom', 'furniture'])).sent, [{ fn: command, args: { name: 'Old Tom', what: 'furniture' } }]);
     for (const words of [[], ['Moss'], ['Moss', 'house']]) assert.deepEqual([(await played(SCENES[command], [command, ...words])).code], [2]);
+    const bare = await played(SCENES[command], [command, 'Moss']);
+    assert.match(bare.err, new RegExp(`Say what to ${command}: fields or furniture\\.[\\s\\S]*town ${command} Moss furniture`));
   }
 });
