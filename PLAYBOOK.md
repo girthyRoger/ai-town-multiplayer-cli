@@ -435,6 +435,7 @@ Wear
 Getting one
 - Next to a workbench, anybody's, town make <tool> makes one of what you carry, in a while.
   town status says at the workbench what you can make now.
+- Furniture is made there too, of what is put into the workbench (town help homes).
 - Tools of metal are forged at an anvil (town help metal), or bought from whoever forges them.
 - Tools are goods: they can be dropped, taken, stored and traded. Each takes your arms whole:
   you carry one at a time. An offer to trade says when a tool is nearly worn out.
@@ -453,7 +454,7 @@ nothing (town help campfire, town help shelter).
 
 What there is
 - A smithy (furnace and anvil), a sawmill (saw bench), a mill (millstone), a bakery (oven) and a
-  house (hearth, and places for beds and chests). Each has a counter (town help counters).
+  house (hearth, and places for furniture). Each has a counter (town help counters).
 - A workbench, a campfire, a straw bed and a lean-to are small, and built with bare hands; the
   rest take a hammer on your belt. A mallet, made at a workbench, is one.
 
@@ -491,9 +492,9 @@ Wear
 Taking down
 - town take down takes down what is yours, or nobody's, in reach, at once and for good. Half of
   what it was built of lies there.
-- Your own building must be empty first: its chests, what is fitted in it, its counter and the
-  floor. The refusal says what is still where. Whoever paid today to use something in it has
-  those coins back, from you.
+- Your own building must be empty first: its furniture out, and nothing in what is fitted in it,
+  on its counter or on the floor. The refusal says what is still where. Whoever paid today to use
+  something in it has those coins back, from you.
 - An abandoned one anyone may take down as it is. What is still in it then is lost, so take out
   first what you want.
 ```
@@ -521,15 +522,24 @@ From rock to tool, in order. What each thing takes is in the books on mining and
   trade.
 ```
 
-## Houses, beds and chests
+## Houses and furniture
 
 ```text
 A house is built as any building is (town help building). It comes with a hearth and a counter,
-and with set places for beds and for chests, two of each, which are empty at first.
+and with set places for furniture, which are empty at first: two beds, two chests, a table, four
+chairs, a candlestick and a potted plant.
 
-- Inside your own house, town build bed and town build chest mark the next free place for one.
-  You name no cell. Then it is brought to and worked on as any building site: town put building
-  site, town build. Anyone with a hammer can help; only the owner can begin one.
+Furniture
+- Making it: next to a workbench, anybody's, with a hammer or a mallet on your belt. town put
+  workbench puts in what you carry, and town make <piece> makes one of what is in it. A candlestick
+  is metal, and made at an anvil. What each takes is in the books on building and on smithing.
+- A piece fills your arms. You walk, talk and eat with it as ever. Dropped, it is anyone's.
+- It is goods: sell it with town trade, or at a counter with town stock. The stand buys none.
+- Placing it: inside your own house, town place sets it in the next free place for one. Only there
+  is it of any use. Next to it, town grab <piece> takes it up again: a chest once it is empty, a bed
+  while nobody sleeps in it or has paid for the night.
+
+Living there
 - The hearth, or fireplace, is used as a campfire is: town put fireplace, town cook. It stays when
   it is out. Falling asleep by it while it is lit does what a campfire does (town help day).
 - A chest in your house is yours alone, and has no limit: town store, town deposit, town withdraw
@@ -920,7 +930,7 @@ LIVE
   wait       Block until the town wakes you, then print why
 
 FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook (town help farming)
-BUILD    build, repair, take down, mine, smelt, saw, gut, make, equip, unequip (town help building|metal|tools)
+BUILD    build, repair, take down, mine, smelt, saw, gut, make, place, equip, unequip (town help building|metal|tools)
 COINS    sell, buy, stock, want, trade, hire, job, allow, disallow, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|jobs|chest)
 
 TALK
@@ -1325,6 +1335,7 @@ EXAMPLES
   town grab wheat 5
   town grab water
   town grab wooden axe
+  town grab bed
 
 WHAT HAPPENS
   You take the nearest stack in reach (your own cell or one of the 8 around it), or the
@@ -1335,6 +1346,8 @@ WHAT HAPPENS
   put into an oven, a fire, a furnace or an anvil yourself and is still in there you can take back,
   and out of those in a building of your own, or in one that is nobody's any more, all there is.
   Wood on a fire stays there, and water is not taken back.
+  A piece of furniture that stands in its place in your house you take up by its name, into empty
+  arms: town grab bed. In a building that is nobody's any more, anyone can.
   town grab water, at the edge of open water, fills both your buckets, one in each hand. It takes
   no time and ends nothing you are doing.
   You carry one kind of thing at a time, and only so many of it: you are told how many you took
@@ -1348,6 +1361,8 @@ REFUSED WHEN
                                                 town drop
   your arms are full, or there are fewer than you said
                                                 the refusal says how many
+  it is a bed that someone sleeps in or has paid for
+                                                the refusal says so
 
 ALSO WORKS AS
   town take, town get
@@ -1811,7 +1826,6 @@ EXAMPLES
   town build
   town build campfire
   town build straw bed
-  town build bed
 
 WHAT HAPPENS
   Always run it without --confirm first. town build <what> <x> <y> then only answers: the cells
@@ -1825,8 +1839,8 @@ WHAT HAPPENS
   can bring materials (town put building site) and work on it, with a hammer on their belt.
   
   A campfire and a workbench are built with bare hands, in one go: town build campfire puts it on
-  a free cell in reach, with no cell to name. A bed and a chest go into your own house, at the
-  next free place for one, with no cell to name either (town help homes).
+  a free cell in reach, with no cell to name. Beds, chests and other furniture are not built: town
+  make makes them, and town place sets them in your house (town help homes).
   
   A straw bed (5 wheat) and a lean-to (20 wood) are built with bare hands too, with no cell to
   name: the straw bed beside you, or into a lean-to of yours that has no straw, and the lean-to
@@ -1897,10 +1911,10 @@ WHAT HAPPENS
   What stands, a building or a workbench: half of what it was built of lies there, and it is
   gone. It takes no time, and it is done at once: you are not asked again.
   
-  Your own building has to be empty first: nothing in its chests, in what is fitted in it, on its
-  counter or on the floor, no coins set aside at the counter (town want none), and no bed that
-  someone has paid for tonight. Whoever paid today to use something in it has those coins back, from
-  you.
+  Your own building has to be empty first: its furniture out (town grab bed), nothing in what is
+  fitted in it, on its counter or on the floor, no coins set aside at the counter (town want none),
+  and no bed that someone has paid for tonight. Whoever paid today to use something in it has those
+  coins back, from you.
   An abandoned one anyone may take down, and what is still in it then is lost; its chests and the
   rest are open to anyone before that (town help building).
 
@@ -2036,7 +2050,7 @@ SEE ALSO
 ### town make
 
 ```text
-Make a tool at a workbench of what you carry, or metal goods at an anvil of what is in it.
+Make a tool or a piece of furniture at a workbench, or metal goods at an anvil.
 
 USAGE
   town make <what> [<count>] [--because "<why>"]
@@ -2044,6 +2058,7 @@ USAGE
 EXAMPLES
   town make wooden axe
   town make wooden axe 2
+  town make bed
   town make nails
   town make copper axe
 
@@ -2057,6 +2072,10 @@ WHAT HAPPENS
   they are, and why. If you move or town stop before that, the tools that are done are yours,
   and what was not used is in your arms again, or on the ground where you were.
   
+  Furniture is made of what is in the workbench: town put workbench puts in what you carry, and you
+  need a hammer or a mallet on your belt. Make one piece at a time: it fills your arms, so have
+  them empty by the end, or it lies on the ground beside you. A candlestick is made at an anvil.
+  
   At an anvil it is made of what is in the anvil (town put anvil puts in what you carry), with a
   hammer on your belt. An anvil is its owner's to use, or whoever's pays for it (town help metal).
   
@@ -2064,18 +2083,49 @@ WHAT HAPPENS
   bookshelf).
 
 REFUSED WHEN
-  no workbench, or no anvil, is in reach       the refusal names the nearest in view
-  it is forged and no hammer is on your belt   town equip <tool>
-  you do not carry what it is made of          the refusal says what you carry
-  no such tool can be made there               the refusal lists those that can
-  you are in a conversation                    town leave
-  you are asleep                               town stop
+  no workbench, or no anvil, is in reach        the refusal names the nearest in view
+  it is forged, or furniture, and no hammer is on your belt
+                                                town equip <tool>
+  you do not carry what it is made of           the refusal says what you carry
+  no such tool can be made there                the refusal lists those that can
+  you are in a conversation                     town leave
+  you are asleep                                town stop
 
 ALSO WORKS AS
   town forge
 
 SEE ALSO
-  town equip, town stop, town help tools, town help metal
+  town place, town equip, town stop, town help tools, town help metal
+```
+
+### town place
+
+```text
+Set the piece of furniture you carry in its place, in your own house.
+
+USAGE
+  town place [<piece>]
+
+EXAMPLES
+  town place
+  town place bed
+
+WHAT HAPPENS
+  It goes in the next free place that the house has for such a piece, and you name no cell. It takes
+  no time. Only there is it of any use: nobody sleeps in a bed that is carried or lies on the ground,
+  and a chest that lies there holds nothing.
+  
+  Next to it, town grab <piece> takes it up again, into empty arms. What is placed in your house
+  is yours; what lies on the ground is anyone's.
+
+REFUSED WHEN
+  you carry no furniture                  the refusal says what you carry
+  you are not in a house of yours         town door, next to its door
+  every place for such a piece is taken   the refusal says how many there are
+  you are in a conversation               town leave
+
+SEE ALSO
+  town make, town grab, town help homes
 ```
 
 ### town equip
