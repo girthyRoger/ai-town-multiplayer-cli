@@ -55,8 +55,8 @@ test('an offer of a job is answered with town job, and a job is named by its num
   const odd = await played(SCENES.job, ['job', 'finish', 'it']);
   assert.deepEqual([odd.code, odd.sent], [2, []]);
   // The commands that a refusal names are its hints.
-  const which = await played({ before: view(), calls: { job: { refuse: 'You have 2 jobs that fit: 1 (for Moss), 4 (Rosa works for you). Say which: town job call off 1.' } } }, ['job', 'call', 'off']);
-  assert.match(which.err, /\nhint: town job call off 1\n/);
+  const which = await played({ before: view(), calls: { job: { refuse: 'More than one of your jobs fits. Say which: town job call off 1, town job call off 4.' } } }, ['job', 'call', 'off']);
+  assert.match(which.err, /\nhint: town job call off 1\n {6}town job call off 4\n/);
   const whose = await played({ before: view(), calls: { job: { refuse: 'More than one job offer waits for your answer. Say whose: town job take Moss, town job take Rosa.' } } }, ['job', 'take']);
   assert.match(whose.err, /\nhint: town job take Moss\n {6}town job take Rosa\n/);
 });

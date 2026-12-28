@@ -874,8 +874,8 @@ const THING_ACTION = {
   want: () => ['town want <count> <kind> <price>', 'ask for goods at that many coins each, which are set aside now'],
   'want none': () => ['town want none', 'call off what you ask for here; the coins set aside are yours again'],
   put: (t) => [`town put ${calledOf(t)}`, `put what you carry into the ${calledOf(t)}`],
-  plant: (t, crop) => [`town plant ${crop ?? '<crop>'}`, `sow ${crop ? `${crop} in ` : ''}the bare soil of your field`],
-  harvest: () => ['town harvest', 'reap what is ripe in your field into your arms'],
+  plant: (t, crop) => [`town plant ${crop ?? '<crop>'}`, `sow ${crop ? `${crop} in ` : ''}the bare soil of ${fieldOf(t)}`],
+  harvest: (t) => ['town harvest', `reap what is ripe in ${fieldOf(t)} into your arms`],
   water: () => ['town water', 'water this field with the water you carry'],
   mill: () => ['town mill', 'turn all the wheat you carry into flour'],
   bake: (t, food) => [`town bake${food ? ` ${food}` : ''}`, `bake ${food ?? 'bread'} at the oven, into your arms`],
@@ -916,6 +916,8 @@ function commandFor(t, action) {
   const [verb, ...what] = action.split(' ');
   return NAMES_WHAT.includes(verb) ? THING_ACTION[verb](t, what.join(' ')) : null;
 }
+/** Your own, or another's who lets you work it. */
+const fieldOf = (t) => (t.allowed && t.owner ? `${t.owner}'s field` : 'your field');
 const commandsAt = (t) => (t.actions || []).map((a) => commandFor(t, a)).filter(Boolean);
 // The kinds of thing on that way, and those of epic town-3fb: the stand, where what comes of it is sold,
 // the chest and the board; the bookshelf (town-0jt.2); and the fishing spot (town-8lk.1), a tree in reach and a stump (town-8lk.2), the fire pit (town-8lk.3), the workbench (town-p59.8), and the map of the town (town-b4k.13);
@@ -2813,7 +2815,7 @@ async function cmdTill() {
 async function cmdPlant() {
   const crop = pos.join(' ').trim();
   const r = await farm('plant', { ...(crop ? { crop } : {}), ...because() });
-  await begun('planting', r, { already: 'planting', start: `You start sowing ${r.crop} in the bare soil of your field (${cells(r.tiles)})${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is sown by then stays sown.` });
+  await begun('planting', r, { already: 'planting', start: `You start sowing ${r.crop} in the bare soil of ${r.field ?? 'your field'} (${cells(r.tiles)})${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is sown by then stays sown.` });
 }
 
 // Anyone's field in reach, with the water you carry (town-8lk.11): the reply says whose.
@@ -2830,7 +2832,7 @@ function onlyWheat(command, does) {
 async function cmdHarvest() {
   onlyWheat('harvest', 'it reaps what is ripe in your field');
   const r = await farm('harvest', because());
-  await begun('harvesting', r, { already: 'harvesting', start: `You start reaping ${r.crop ? `the ripe ${r.crop}` : 'what is ripe'} in your field (${cells(r.tiles)}) into your arms${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is reaped by then is yours.` });
+  await begun('harvesting', r, { already: 'harvesting', start: `You start reaping ${r.crop ? `the ripe ${r.crop}` : 'what is ripe'} in ${r.field ?? 'your field'} (${cells(r.tiles)}) into your arms${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is reaped by then is yours.` });
 }
 
 async function cmdMill() {
