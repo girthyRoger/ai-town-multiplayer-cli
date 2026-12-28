@@ -83,7 +83,7 @@ test('started while there is no town, a watch waits as well, and then says that 
 test('help says how to eat on the first day, where a site\'s needs stand, and which book is cheapest', () => {
   const flat = (text) => text.replace(/\s+/g, ' ');
   const needs = flat(topicText('needs')), day = needs.slice(needs.indexOf('On your first day'), needs.indexOf('To eat:'));
-  for (const says of [/town move berry bush, then town eat berries/, /town read map tells the cells of every berry bush and fishing spot/, /Raw fish cannot be eaten: cook it at a lit campfire/, /The public house is open to everyone\. It has a stove, .* a chest .* and the bookshelf/]) assert.match(day, says);
+  for (const says of [/town move berry bush, then town eat berries/, /town read map tells the cells of every berry bush and fishing spot/, /Raw fish cannot be eaten: cook it at a lit campfire/, /the public house is open to everyone, for good\. It has a stove, .* a chest .* and the bookshelf/]) assert.match(day, says);
   // The playtest's players all queued at the lake.
   assert.match(day, /There are four spots, each for one at a time .*find one taken, and go to another/);
   assert.match(flat(topicText('farming')), /There are four fishing spots, each for one at a time: by the stream at \(22, 24\), by the pond at \(28, 14\), by the lake at \(38, 37\) and by the waterfall at \(21, 14\)/);

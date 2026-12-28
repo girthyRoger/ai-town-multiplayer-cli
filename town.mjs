@@ -156,7 +156,7 @@ function needState() {
 // belt and town make, equip and unequip; notices and the town map; and what players put up, dig, work and deal in: town build,
 // repair and take down, town mine, smelt, gut and saw, town price, stock and want, and what buy, sell, collect and rent do at a
 // counter, a bed and another's equipment. What each of these did is told in the server's own sentence (`text`).
-const CLI = { version: '0.20.0', build: 'dev', contract: '0.4.18' };
+const CLI = { version: '0.20.1', build: 'dev', contract: '0.4.18' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -910,11 +910,11 @@ function commandFor(t, action) {
 const commandsAt = (t) => (t.actions || []).map((a) => commandFor(t, a)).filter(Boolean);
 // The kinds of thing on that way, and those of epic town-3fb: the stand, where what comes of it is sold,
 // the chest and the board; the bookshelf (town-0jt.2); and the fishing spot (town-8lk.1), a tree in reach and a stump (town-8lk.2), the fire pit (town-8lk.3), the workbench (town-p59.8), and the map of the town (town-b4k.13);
-// what players put up, what is fitted into it, and the rocks (epics town-b4k to town-mzt). The server gives each an action only when you could do it now.
+// what players put up, what is fitted into it, and the rocks (epics town-b4k to town-mzt); and the public house while it is boarded up (town-b4k.10). The server gives each an action only when you could do it now.
 const isStack = (t) => t.count !== undefined;
 const BUILDINGS = ['smithy', 'sawmill', 'mill', 'bakery', 'house'];
 const FARM_KINDS = new Set(['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board', 'bookshelf', 'fishing spot', 'tree', 'stump', 'fire pit', 'workbench', 'town map',
-  'building site', ...BUILDINGS, 'furnace', 'anvil', 'saw bench', 'millstone', 'counter', 'stove', 'fireplace', 'copper rock', 'iron rock', 'rubble']);
+  'building site', ...BUILDINGS, 'furnace', 'anvil', 'saw bench', 'millstone', 'counter', 'stove', 'fireplace', 'copper rock', 'iron rock', 'rubble', 'public house']);
 const isFarm = (t) => isStack(t) || FARM_KINDS.has(t.kind);
 // Nothing is done at these from afar, so Next has no walk there. A building is gone into by its door.
 const NO_WALK = new Set(['stump', 'rubble', ...BUILDINGS]);
@@ -1358,8 +1358,10 @@ function nextSteps(v, { all = false, commit = null } = {}) {
 /**
  * The books that the town's sentence sends one to, as steps: `The book "Hammer and Tongs" (smithing), at the bookshelf in the public
  * house, tells …` is one to buy, and `Your copy of "…" (smithing) says …: it is read at the bookshelf …` one to read. By its word, and where.
+ * None is, where the sentence says that one can't go in there yet: `…, at the bookshelf in the public house, once it is open: …` (town-b4k.10).
  */
-const bookSteps = (text) => [...text.matchAll(/(Your copy of|The book) "[^"]+" \((\w+)\)[^.]*? at (the bookshelf in [^.,]+)/g)]
+const bookSteps = (text) => [...text.matchAll(/(Your copy of|The book) "[^"]+" \((\w+)\)[^.]*? at (the bookshelf in [^.,]+)(, once it is open)?/g)]
+  .filter(([, , , , notYet]) => !notYet)
   .map(([, whose, book, place]) => [`town ${whose === 'The book' ? 'buy' : 'read'} ${book}`, `at ${place}`]);
 /** With the books that these answers or events name, but for what a player said. */
 const withBooks = (steps, told) => {
@@ -2733,7 +2735,7 @@ async function cmdCook() {
 // Eat what is named (town-ryd.6): berries at the bush in reach (town-3xm.2), or goods that are food
 // (FOODS), carried or in reach. With nothing named the server refuses, with each command that works here. It also says
 // why and where the nearest food in view is, when there is none in reach.
-const NO_BUSH_HINT = 'town status    lists the places you can walk to; town read map, in the public house, tells where every berry bush is';
+const NO_BUSH_HINT = 'town status    lists the places you can walk to; town read map, in the public house, tells where every berry bush is; so does the board while that is boarded up';
 async function cmdEat() {
   const food = pos.join(' ').trim();
   let r;

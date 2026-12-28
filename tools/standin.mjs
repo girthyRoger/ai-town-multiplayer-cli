@@ -581,6 +581,10 @@ export const buildingSite = (actions = [], over = {}) => byThing('building site'
 export const built = (over = {}) => byThing('smithy', { id: 'smithy:10,4', name: 'your smithy', where: '4-7: 10-14', text: 'Your smithy. Its door is at (12, 7).', mine: true, ...over });
 export const counter = (actions = [], text = 'Your counter. Nothing is for sale there or wanted.') => byThing('counter', { text, actions });
 
+/** The public house of a new town, as server 0.19.1 tells it while so much wood is still wanted (convex/aiTown/publicHouse.ts there). */
+export const boardedText = (wanted) => `The public house is boarded up. Anyone can mend it with wood: 30 in all, ${wanted} still wanted. By its door, town repair works in the wood you carry.`;
+export const boardedHouse = (wanted, over = {}) => ({ id: 'public-house', kind: 'public house', where: '18-23: 29-33', inReach: true, text: boardedText(wanted), actions: ['repair'], ...over });
+
 export const SCENES = {
   status: { argv: ['status'], before: view({ lastConversation: { id: 'c:0', with: withMoss, members: [withMoss], reached: 'talking', role: 'inviter', reason: 'left', by: 'them', byName: 'Moss', numMessages: 4 } }) },
   look: { argv: ['look'], before: groundView() },
@@ -703,6 +707,11 @@ export const SCENES = {
     calls: { put: { kind: 'wood', put: 15, told: '15 wood', into: 'building site', state: 'marked', text: "Bram's building site (a smithy): 24 wood brought, none worked in. It wants more.", holding: null } } },
   repair: { argv: ['repair'], before: groundView({ things: [built({ wear: 'worn', actions: ['repair', 'take down'] })], me: { needs: WELL, carrying: logs(5) } }), after: groundView({ things: [built({ wear: 'worn', actions: [] })], me: { needs: WELL, carrying: logs(5), doing: { kind: 'repairing', text: 'repairing' } } }),
     calls: { repair: { did: 'repairing', already: false, id: 'smithy:10,4', kind: 'smithy', text: 'You begin to repair your smithy.' } } },
+  'repair, the public house': { argv: ['repair'], before: groundView({ things: [boardedHouse(18)], me: { needs: WELL, carrying: logs(6) } }), after: groundView({ things: [boardedHouse(18, { actions: [] })], me: { needs: WELL, carrying: logs(6), doing: { kind: 'repairing', text: 'repairing' } } }),
+    calls: { repair: { did: 'repairing', already: false, id: 'public-house', kind: 'public house', text: 'You begin to repair the public house.' } } },
+  'read, while the public house is boarded up': { argv: ['read'], before: groundView({ things: [noticeBoard] }), calls: { read: { kind: 'board', sections: [
+    { kind: 'boarded', text: `From the town: ${boardedText(12)}`, lines: ['Wood is cut from any tree.'] },
+    { kind: 'standings', text: 'Coins now:', lines: ['1. Moss: 12 coins'], standings: [{ place: 1, name: 'Moss', coins: 12 }] }] } } },
   'take down': { argv: ['take', 'down'], before: groundView({ things: [buildingSite(['take down'])] }), after: groundView(),
     calls: { takeDown: { did: 'taken down', id: 'smithy:10,4', kind: 'smithy', what: 'smithy', text: 'You took down the building site (a smithy), and the ground is free again. All that was brought lies there.' } } },
   mine: { argv: ['mine', '3'], before: groundView({ things: [byThing('copper rock', { state: 'can be mined', actions: ['mine'] })] }), after: groundView({ things: [byThing('copper rock', { state: 'can be mined', actions: [] })], me: { needs: WELL, doing: { kind: 'mining', text: 'mining' } } }),

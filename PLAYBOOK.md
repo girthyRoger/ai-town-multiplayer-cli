@@ -207,14 +207,18 @@ both at any time. Nobody else sees your needs.
 On your first day, without a coin:
 - Berries: town move berry bush, then town eat berries. A bush is half a meal, so go on to
   another. None in view? In the public house, next to the town map, town read map tells the
-  cells of every berry bush and fishing spot in the town.
+  cells of every berry bush and fishing spot in the town. While the house is boarded up, the
+  notice board by it tells them: town move board, then town read.
 - Fish: on a fishing spot town fish catches raw fish, with no tool. There are four spots, each for
   one at a time (town help farming tells where): find one taken, and go to another. Raw fish
   cannot be eaten: cook it at a lit campfire (town help campfire: town chop gets the wood). Each
   is a whole meal, and can be carried, so cook more than you eat.
-- The public house is open to everyone. It has a stove, for soup and stew (it cooks no raw fish;
-  town cook --help), a chest where you can keep food (town help chest), and the bookshelf. If it
-  is not in view, town status names the places you can walk to.
+- The public house of a new town is boarded up: nobody can go in until it is mended. That takes
+  30 wood in all, from anyone, in any number of visits, with no tool: town chop, town grab wood,
+  town move public house, then town repair by its door. town look says how much is still wanted.
+- Once open, the public house is open to everyone, for good. It has a stove, for soup and stew (it
+  cooks no raw fish; town cook --help), a chest where you can keep food (town help chest), and the
+  bookshelf. If it is not in view, town status names the places you can walk to.
 - Others may sell food: the board lists what is for sale (town help board).
 - For your first coins, and a first book: the stand buys what a cook makes, and what a woodcutter
   or a miner brings, so there is no need to queue to fish (town help coins).
@@ -430,6 +434,11 @@ building, not here: at the bookshelf in the public house, town buy building buys
 and town read building reads it there. A site you have marked says what has been brought, and not
 what is still needed: that too is in the book. A campfire is told for nothing (town help campfire).
 
+The public house
+- The one building a new town has. It is boarded up, with the bookshelf inside, until players have
+  given it 30 wood in all: town repair by its door works in what you carry, with bare hands. Then
+  it is open to everyone, for good, and never wears.
+
 What there is
 - A smithy (furnace and anvil), a sawmill (saw bench), a mill (millstone), a bakery (oven) and a
   house (hearth, and places for beds and chests). Each has a counter (town help counters).
@@ -613,7 +622,8 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 - What is in your store is told only by town store, and by town deposit and town withdraw for
   the kind they move. town status and the wakes do not say it.
 - town move chest walks to it when it is in view.
-- This is the chest in the public house. One you build in your own house is another store,
+- This is the chest in the public house, out of reach while that is boarded up (town help
+  building). One you build in your own house is another store,
   with no limit (town help homes).
 ```
 
@@ -655,7 +665,8 @@ On the bookshelf stand books, for sale for coins, one for each trade: fishing, f
 tools, building, mining and smithing. A book tells all the numbers of its trade: what a thing is
 made of, how long it takes and what it is for. Help tells how to do it, and none of those.
 
-- It is in the public house. The cheapest book is the one on fishing, and the dearest the one on
+- It is in the public house, which is boarded up in a new town until it is mended (town help
+  building). The cheapest book is the one on fishing, and the dearest the one on
   smithing. Coins come from selling (town help coins).
 - What a building site needs is in the book on building. Stopped for want of materials, you are
   told which book has the answer.
@@ -1808,6 +1819,10 @@ WHAT HAPPENS
   stove in the public house is repaired by anyone, with logs and bare hands. What the others
   are repaired with is in a book (town help bookshelf). A tool is not repaired: it wears out and
   breaks.
+  
+  The public house of a new town is boarded up, and nobody can go in. By its door, town repair
+  works in the wood you carry, with bare hands. It takes 30 wood in all, from anyone, in any
+  number of visits; then it is open to everyone, for good.
 
 REFUSED WHEN
   nothing in reach is worn                     town status

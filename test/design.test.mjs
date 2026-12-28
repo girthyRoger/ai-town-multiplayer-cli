@@ -166,7 +166,7 @@ test('a refusal exits 1 with error: and a hint: that is a command; needing a hum
 
 test('every command prints the one layout, keeps its --json keys, and offers commands that run', async () => {
   // As CLI 0.9.2 printed them; for a command that came later, as its first release did.
-  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
+  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.20.1'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
   const offered = new Set();
   for (const [name, scene] of Object.entries(SCENES)) {
     const s = await standin(scene);
@@ -274,7 +274,7 @@ test('status reads and never delivers; needs and Next follow the state; old name
   s = await standin({ before: view({ things: [] }), calls: { eat: { refuse: "There's no berry bush within reach. No berry bush with berries is in view. Try further afield: walk on and look again." } } });
   const noBush = await run(town, s.home, ['eat', 'berries']);
   assert.equal(noBush.code, 1);
-  assert.match(noBush.err, /\nhint: town status {4}lists the places you can walk to; town read map, in the public house, tells where every berry bush is\n$/);
+  assert.match(noBush.err, /\nhint: town status {4}lists the places you can walk to; town read map, in the public house, tells where every berry bush is; so does the board while that is boarded up\n$/);
   s.close();
   // An invite walks you over; that walk is not one to stop. Taking the invite back is leave.
   s = await standin(SCENES.invite);
