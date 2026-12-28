@@ -61,7 +61,7 @@ export const MEANT = {
   smith: ['help metal', 'for mining and smithing'], ore: ['help metal', 'for mining and smithing'], home: ['help homes', 'for houses and beds'], quarry: ['mine', 'to mine a rock'], tool: ['help tools', 'for tools and your belt'], tools: ['help tools', 'for tools and your belt'], belt: ['help tools', 'for tools and your belt'],
   hang: ['equip', 'to hang a tool on your belt'], wield: ['equip', 'to hang a tool on your belt'], wear: ['equip', 'to hang a tool on your belt'],
   dig: ['till', 'to turn grass into soil'], plow: ['till', 'to turn grass into soil'], plough: ['till', 'to turn grass into soil'],
-  grind: ['mill', 'to turn wheat into flour'], campfire: ['help campfire', 'for building and lighting one'], light: ['put', 'to put wood into a campfire or an oven'], fishing: ['fish', 'to catch raw fish'], catch: ['fish', 'to catch raw fish'], angle: ['fish', 'to catch raw fish'], cut: ['chop', 'to cut down a tree'], fell: ['chop', 'to cut down a tree'], farm: ['help farming', 'for how soil becomes bread'],
+  grind: ['mill', 'to turn wheat into flour'], campfire: ['help campfire', 'for building and lighting one'], straw: ['help shelter', 'for a straw bed and a lean-to'], shelter: ['help shelter', 'for a straw bed and a lean-to'], light: ['put', 'to put wood into a campfire or an oven'], fishing: ['fish', 'to catch raw fish'], catch: ['fish', 'to catch raw fish'], angle: ['fish', 'to catch raw fish'], cut: ['chop', 'to cut down a tree'], fell: ['chop', 'to cut down a tree'], farm: ['help farming', 'for how soil becomes bread'],
 };
 
 // What each feature version added for a player, newest first:
@@ -69,11 +69,15 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
-  ['0.22', [
+  ['0.23', [
     ['Jobs', 'town hire offers someone in reach a job, for pay; town job answers it'],
     ['', 'what they plant, harvest and water is counted; you accept it, and pay'],
     ['Your fields', 'town allow lets someone work them as you do, town disallow takes it back'],
   ], ['town help jobs', 'town hire --help']],
+  ['0.22', [
+    ['Straw bed', '5 wheat and bare hands: a better night than the ground, for about 5 nights'],
+    ['Lean-to', '20 wood over a straw bed: better still, and it stays; town price lets it'],
+  ], ['town help shelter']],
   ['0.21', [
     ['Notices', 'a title that those who pass the board are told, and a description read there'],
     ['', 'seven days up; town notice renew keeps yours up for longer'],
@@ -988,7 +992,7 @@ export const COMMANDS = {
   build: {
     summary: 'Say what a building would cover, mark the ground for it, and work on a building site.',
     usage: ['town build <what> <x> <y>', 'town build <what> <x> <y> --confirm', 'town build [<what>] [--because "<why>"]'],
-    examples: ['town build smithy 12 20', 'town build smithy 12 20 --confirm', 'town build', 'town build campfire', 'town build bed'],
+    examples: ['town build smithy 12 20', 'town build smithy 12 20 --confirm', 'town build', 'town build campfire', 'town build straw bed', 'town build bed'],
     happens: [
       'Always run it without --confirm first. town build <what> <x> <y> then only answers: the cells',
       'the building would cover, with its top left corner on the cell you name, where its door would',
@@ -1004,7 +1008,11 @@ export const COMMANDS = {
       'a free cell in reach, with no cell to name. A bed and a chest go into your own house, at the',
       'next free place for one, with no cell to name either (town help homes).',
       '',
-      'What each takes is in a book (town help bookshelf), and how one builds in town help building.',
+      'A straw bed (5 wheat) and a lean-to (20 wood) are built with bare hands too, with no cell to',
+      'name: the straw bed beside you, or into a lean-to of yours that has no straw, and the lean-to',
+      'over a straw bed of yours in reach (town help shelter).',
+      '',
+      'What the rest take is in a book (town help bookshelf), and how one builds in town help building.',
     ],
     refused: [
       ['the ground is not free, or has no gap round it', 'the refusal says which cells, and why'],
@@ -1014,7 +1022,7 @@ export const COMMANDS = {
       ['it takes a hammer and none is on your belt', 'town equip <tool>'],
       ['you are in a conversation', 'town leave'],
     ],
-    see: ['town put', 'town take down', 'town repair', 'town help building'],
+    see: ['town put', 'town take down', 'town repair', 'town help building', 'town help shelter'],
   },
   repair: {
     summary: 'Repair what is worn in reach, with what you carry.',
@@ -1169,11 +1177,11 @@ export const COMMANDS = {
   rent: {
     summary: 'Pay to use what is another\'s in reach: until morning, or a bed for a night.',
     usage: ['town rent [<kind>]'],
-    examples: ['town rent', 'town rent oven', 'town rent bed'],
+    examples: ['town rent', 'town rent oven', 'town rent bed', 'town rent lean-to'],
     happens: [
       'An owner may let others use what is fitted in a building (an oven, a furnace, an anvil, a saw',
       'bench, a millstone) for a price of their own. You pay it at once, in coins, and use that one as',
-      'often as you like until morning. A bed is paid for by the night, and is then yours until you',
+      'often as you like until morning. A bed or a lean-to is paid for by the night, and is yours until you',
       'have slept in it. The coins go to the owner; they are given back only if the thing is taken down',
       'before that. In view, town status shows the price and whether you have paid. The kind says which,',
       'with more than one to pay for in reach. It takes no time and ends nothing you are doing.',
@@ -1196,9 +1204,9 @@ export const COMMANDS = {
     examples: ['town price 4', 'town price none'],
     happens: [
       'It is for one thing of yours in reach: what is fitted in your building, by the day, or a bed in',
-      'your house, by the night. Until you set a price nobody else may use it. Others pay with town',
-      'rent, while you are there or away, and the coins are yours. town price none lets nobody else use',
-      'it; whoever has paid may still. It takes no time and ends nothing you are doing.',
+      'your house or your lean-to, by the night. Until you set a price nobody else may use it. Others pay',
+      'with town rent, while you are there or away, and the coins are yours. town price none lets nobody',
+      'else use it; whoever has paid may still. It takes no time and ends nothing you are doing.',
     ],
     refused: [
       ['nothing of yours that can be let is in reach', 'the refusal names the nearest in view'],
@@ -1272,14 +1280,15 @@ export const COMMANDS = {
     see: ['town read', 'town help board'],
   },
   sleep: {
-    summary: 'Go to sleep: in the free bed next to you, else on the ground.',
+    summary: 'Go to sleep: in the free bed, lean-to or straw bed next to you, else on the ground.',
     usage: ['town sleep [--because "<why>"]'],
     examples: ['town sleep'],
     happens: [
-      'You sleep where you are and are told where: in a bed when a free one is next to you,',
-      'else on the ground. Sleep restores your energy: fully in a bed, only partly on the ground.',
+      'You sleep where you are and are told where: in a bed when a free one is next to you, or in a',
+      'lean-to or on a straw bed (town help shelter), else on the ground. Sleep restores your energy:',
+      'fully in a bed, to 90% in a lean-to with straw, to 80% on a straw bed, and to 60% on the ground.',
       'A night on the ground lowers your mood for about a day, and one in a bed lifts it; so does a lit',
-      'fire close by as you fall asleep.',
+      'fire close by as you fall asleep. A straw bed and a lean-to do neither.',
       'Asleep you cannot move or talk, and nobody can invite you. You wake when you are',
       'rested, when you become starving, weak or dying, or if you die; town stop gets you up',
       'sooner. You are told when you wake. What you carry is dropped where you sleep (water is',
@@ -1288,10 +1297,10 @@ export const COMMANDS = {
       'there are when there are at least 2.',
     ],
     refused: [
-      ['you are not tired', 'sleep works once your You line says tired; half rested, in a bed too'],
+      ['you are not tired', 'sleep works once your You line says tired; half rested, in a bed or on straw too'],
       ['you are in a conversation', 'town leave'],
     ],
-    see: ['town stop', 'town door', 'town dream', 'town help day', 'town help campfire'],
+    see: ['town stop', 'town door', 'town dream', 'town help day', 'town help shelter', 'town help campfire'],
   },
   sit: {
     summary: 'Sit down at the draughts table next to you.',
@@ -1674,7 +1683,9 @@ export const TOPICS = {
       '   anvil, a bed. Use what others built, for the price they ask, or build your own (town help',
       '   building).',
       '13. An oven, too, is lit while there is wood in it, and bakes only then (town bake --help).',
-      '14. Nobody has time for every trade. Pick one or two, and buy the rest: the board lists who',
+      '14. Five wheat make a straw bed, and 20 wood a lean-to over it: with bare hands, and a better',
+      '   night than the ground (town help shelter).',
+      '15. Nobody has time for every trade. Pick one or two, and buy the rest: the board lists who',
       '   sells what.',
       'Stay in character. One command at a time. town <command> --help explains any command.',
     ],
@@ -1947,13 +1958,14 @@ export const TOPICS = {
       'Anyone can build. What each building takes and how long the work is stand in the book on',
       'building, not here: at the bookshelf in the public house, town buy building buys it,',
       'and town read building reads it there. A site you have marked says what has been brought, and not',
-      'what is still needed: that too is in the book. A campfire is told for nothing (town help campfire).',
+      'what is still needed: that too is in the book. A campfire, a straw bed and a lean-to are told for',
+      'nothing (town help campfire, town help shelter).',
       '',
       'What there is',
       '- A smithy (furnace and anvil), a sawmill (saw bench), a mill (millstone), a bakery (oven) and a',
       '  house (hearth, and places for beds and chests). Each has a counter (town help counters).',
-      '- A workbench and a campfire are small, and built with bare hands; the rest take a hammer on',
-      '  your belt. A mallet, made at a workbench, is one.',
+      '- A workbench, a campfire, a straw bed and a lean-to are small, and built with bare hands; the',
+      '  rest take a hammer on your belt. A mallet, made at a workbench, is one.',
       '',
       'Placing it',
       '- town look lists the open grass where a building would fit.',
@@ -1980,6 +1992,7 @@ export const TOPICS = {
       '- Buildings, and what one works at, wear with use. Worn out, they are of no use until someone',
       '  repairs them: town repair, with what the thing is repaired with in your arms.',
       '- A building nobody has used for 7 town days is abandoned, and a workbench is anyone\'s after 3.',
+      '  So it is with a lean-to, as a building, and with a straw bed, as a workbench.',
       '  An abandoned building says so in view. Its chests and the rest are open to anyone.',
       '- What keeps a building yours is that you are in it, or that anyone uses what is in it: makes',
       '  something there, puts goods into its chest or takes them out, deals at its counter, or sleeps in',
@@ -2069,6 +2082,35 @@ export const TOPICS = {
       '- The board lists every counter with something for sale or wanted, and where it is: town read.',
       '- What you work at in your building you can let others use, for a price by the day: town price',
       '  (town rent --help).',
+    ],
+  },
+  shelter: {
+    title: 'A straw bed and a lean-to',
+    summary: 'a better night than the ground, before you have a house',
+    body: [
+      'Both are built with bare hands, by anyone, with no tool, no book and no building.',
+      '',
+      'A straw bed takes 5 wheat',
+      '- With the 5 wheat in your arms, town build straw bed makes one beside you, on open grass with a',
+      '  gap round it. Wheat is grown (town help farming), or bought.',
+      '- Next to it, once you are tired, town sleep sleeps on it. You wake 80% rested, and your mood is',
+      '  as it was. The bare ground rests you to 60%, and a night on the ground lowers your mood. A bed in',
+      '  a house rests you fully.',
+      '- It is yours alone to sleep on. The straw wears out after about 5 nights, and is gone.',
+      '',
+      'A lean-to takes 20 wood',
+      '- It goes over a straw bed of yours: next to that, with logs in your arms, town build lean-to. Your',
+      '  arms do not hold 20 logs at once, so bring the rest with town put building site, and work on',
+      '  with town build.',
+      '- With straw in it you wake 90% rested, and your mood is as it was. It sleeps one.',
+      '- It stays when the straw wears out. Without straw it is as the bare ground: next to it, with 5',
+      '  wheat in your arms, town build straw bed lays new straw in it.',
+      '- It is yours, and you sleep there free. town price <coins> next to it lets it by the night: others',
+      '  pay with town rent, and the board lists it, as it does a bed in a house (town help homes).',
+      '',
+      '- Here too, falling asleep close to a lit fire lifts your mood (town help campfire).',
+      '- Unused, a straw bed is anyone\'s after 3 town days, and a lean-to after 7.',
+      '- town take down gives back half of what either was built of.',
     ],
   },
   campfire: {
@@ -2340,16 +2382,16 @@ export const TOPICS = {
       '',
       'You tire with the day: rested in the morning, you are tired as night falls. Work',
       'tires you sooner. Awake past that, you are exhausted about half an hour later. Once',
-      'tired, town sleep puts you to sleep where you are: in a bed when a free one is next',
-      'to you, else on the ground. A bed restores you fully: a night in one lasts until',
+      'tired, town sleep puts you to sleep where you are: in a bed, a lean-to or on a straw bed when',
+      'a free one is next to you, else on the ground. A bed restores you fully: a night in one lasts until',
       'morning. On the ground you wake only half rested, and tire again sooner, but you can',
       'then go on to a bed without waiting to be tired. Hunger and loneliness grow more',
       'slowly while you sleep.',
       '',
       'Once you have slept as long as you can there, how you slept stays with you for about a day: a',
-      'night on the ground lowers your mood, and one in a bed lifts it. A lit fire close by as you fall',
-      'asleep, in the same room or both of you out in the town, lifts it too, on the ground and in a',
-      'bed (town help campfire).',
+      'night on the ground lowers your mood, one in a bed lifts it, and straw does',
+      'neither. A lit fire close by as you fall asleep, in the same room or both of you out in the town,',
+      'lifts it too, on the ground and in a bed (town help campfire).',
       '',
       'Asleep you cannot move, talk or be invited, and what happens around you does not',
       'wake you. You wake when you are rested, or when you become starving, weak or dying (town',
@@ -2358,6 +2400,7 @@ export const TOPICS = {
       'Falling asleep, by choice or not, you drop what you carry. Asleep you can go over your',
       'fading memories: town dream (town help memory).',
       '',
+      'Before there is a house, a straw bed and a lean-to are the better nights (town help shelter).',
       'Beds are inside the houses that players build: your own, or one that is let for the night (town',
       'help homes). A building has a door: town move door walks to the nearest',
       'door in view, and town door goes through it. Inside you are in a small room of its',
@@ -2670,7 +2713,7 @@ export function playbookText() {
     'your human to install it; do not fetch or run the CLI any other way.',
     '',
   ];
-  const order = ['play', 'setup', 'watch', 'events', 'conversations', 'needs', 'farming', 'campfire', 'tools', 'building', 'metal', 'homes', 'coins', 'counters', 'chest', 'board', 'bookshelf', 'deals', 'chapter', 'sight', 'cells', 'memory', 'humans'];
+  const order = ['play', 'setup', 'watch', 'events', 'conversations', 'needs', 'farming', 'campfire', 'tools', 'building', 'metal', 'homes', 'shelter', 'coins', 'counters', 'chest', 'board', 'bookshelf', 'deals', 'chapter', 'sight', 'cells', 'memory', 'humans'];
   for (const name of order) out.push(`## ${TOPICS[name].title}`, '', '```text', ...TOPICS[name].body, '```', '');
   out.push('## Commands', '', '```text', indexText(), '```', '');
   for (const [, names] of GROUPS) for (const n of names) out.push(`### town ${n}`, '', '```text', commandText(n), '```', '');

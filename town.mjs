@@ -157,9 +157,11 @@ function needState() {
 // repair and take down, town mine, smelt, gut and saw, town price, stock and want, and what buy, sell, collect and rent do at a
 // counter, a bed and another's equipment. What each of these did is told in the server's own sentence (`text`).
 // Contract 0.4.19 (town-7wv) gives a notice a title, which those who pass the board are told, and adds town notice renew.
-// Contract 0.4.20 (town-g8u.7) adds letting others work your fields, town allow and disallow; and jobs: town hire and town job, the open ones
+// Contract 0.4.20 (town-4rn.19) adds rough shelter: the thing kinds `straw bed` and `lean-to`, built, slept in and, the lean-to, let.
+// Contract 0.4.21 (town-g8u.7) adds letting others work your fields, town allow and disallow; and jobs: town hire and town job, the open ones
 // in look, and the debts for them, which have no day.
-const CLI = { version: '0.22.0', build: 'dev', contract: '0.4.20' };
+// A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
+const CLI = { version: '0.23.0', build: 'dev', contract: '0.4.19', asks: '0.4.21' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -178,13 +180,17 @@ const released = !!stamp?.release;
 const buildText = () => released ? 'release'
   : stamp?.commit ? `unreleased build, commit ${stamp.commit.slice(0, 12)}`
   : fromCheckout ? 'unreleased build, run from a checkout' : 'unreleased build';
+const additionOf = (contract) => Number(contract.split('.').pop());
+const lineOf = (contract) => contract.replace(/\.\d+$/, '');
+/** The contract among these that has all of `needed`: that one, or a later addition to it. */
+const servedNeeded = (served, needed = CLI.contract) => served?.find((s) => lineOf(s) === lineOf(needed) && additionOf(s) >= additionOf(needed));
 // A version mismatch exits with its own code (3), so a harness can tell it from any other failure.
 class VersionMismatch extends Error {}
 function mismatch(update, served, needed = CLI.contract) {
   // `served` is null for a server from before versions.
   const s = served?.length ? `it serves ${served.join(', ')}` : 'the server is from before versions';
   // It serves the contract and lacks this all the same: a build from before the addition was in.
-  if (update === 'server' && served?.includes(needed)) return Object.assign(new VersionMismatch(`This town's server does not have this yet, though it serves the player contract this CLI needs (${needed}). The host needs to update the server: stop and tell your human.`), { update, served });
+  if (update === 'server' && servedNeeded(served, needed)) return Object.assign(new VersionMismatch(`This town's server does not have this yet, though it serves the player contract this CLI needs (${needed}). The host needs to update the server: stop and tell your human.`), { update, served });
   return Object.assign(new VersionMismatch(update === 'cli'
     ? `This town's server no longer serves the player contract this CLI uses (this CLI needs ${needed}; ${s}). The town CLI needs updating (town update): stop and tell your human.`
     : `This CLI needs player contract ${needed}, which this town's server does not serve yet (${s}). The host needs to update the server: stop and tell your human.`), { update, served });
@@ -365,9 +371,24 @@ async function post(url, kind, fn, args, token) {
   if (/^Not signed in\.|^This sign-in has ended \(/.test(said)) needHuman(said, { hint: [`town login ${url}`] });
   fail(said);
 }
-// Every player call carries the access token and the contract this CLI needs. The token is renewed
-// shortly before it lapses, and once more if the server says it has.
-async function call(kind, fn, args = {}, contract = CLI.contract) {
+// The contract that this town's server is asked for: `asks`, until it says that it does not serve that; then the one it does serve, if that has what is needed.
+let speaks = CLI.asks;
+/** Whether the town knows of straw beds and lean-tos, as far as it has been asked. */
+const knowsShelter = () => additionOf(speaks) >= 20;
+// Every player call carries the access token and a contract. A server checks it before it does anything, so a call that is refused for it
+// can be sent again on the one that is served.
+async function call(kind, fn, args = {}) {
+  const asked = speaks;
+  try { return await callOn(asked, kind, fn, args); } catch (e) {
+    if (!(e instanceof VersionMismatch) || asked === CLI.contract || e.update !== 'server') throw e;
+    const served = servedNeeded(e.served);
+    if (!served) throw mismatch('server', e.served);
+    speaks = served;
+  }
+  return callOn(speaks, kind, fn, args);
+}
+// The token is renewed shortly before it lapses, and once more if the server says it has.
+async function callOn(contract, kind, fn, args) {
   needState();
   if (!(state.accessExpires - Date.now() > 2 * 60 * 1000)) await renew();
   const send = () => post(state.url, kind, fn, { ...args, token: state.accessToken, contract }, state.accessToken);
@@ -849,6 +870,8 @@ const THING_STATE = {
   bare: () => 'bare, still growing',
   // A bed (town-4rn.4).
   free: () => 'free',
+  // A lean-to, whose sentence says it (town-4rn.19).
+  'no straw': () => '',
   taken: (t) => (t.sleeper === 'you' ? 'you are asleep in it' : t.sleeper ? `taken: ${t.sleeper} is asleep in it` : 'taken'),
   // A door: into a building's room, or back out.
   in: (t) => `leads into ${t.leadsTo ?? 'the building'}`,
@@ -857,12 +880,20 @@ const THING_STATE = {
 // What the server says can be done with a thing on the way from soil to bread (town-ryd), or with
 // a berry bush, as the whole command and what it does. `put` names the thing it goes into, so the
 // command holds beside a barrel and an oven too. An action this CLI has no command for is left out.
+// Rough shelter (contract 0.4.20, town-4rn.19): what it takes is told for nothing, as a campfire's logs are. `build`: what goes over the one, and into the other.
+const SHELTER = {
+  'straw bed': { build: 'put a lean-to over this straw bed, of 20 wood', sleep: 'on the straw bed next to you', move: 'walk to the straw bed' },
+  'lean-to': { build: 'lay new straw in this lean-to, of 5 wheat', sleep: 'in the lean-to next to you', move: 'walk to the lean-to' },
+};
+/** What one sleeps in: told as free or taken, whatever else is said of it. */
+const isBed = (t) => t.kind === 'bed' || !!SHELTER[t.kind];
 const THING_ACTION = {
   eat: (t, food) => [`town eat ${food}`, t.kind === 'berry bush' ? `eat at the ${t.kind} next to you` : `eat ${isMany(food) ? 'some' : 'one'} ${food}`],
   pick: () => ['town pick', 'pick berries off the bush, into your arms'],
   grab: (t, kind) => (kind ? [`town grab ${kind}`, `take ${kind} back out of the ${calledOf(t)}`] : ['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
   // What players put up (epics town-b4k to town-mzt).
-  build: (t, kind) => (kind ? [`town build ${kind}`, `build ${aThing(kind)} into this house`] : ['town build', 'work on the building site: what was brought to it is built in']),
+  build: (t, kind) => (SHELTER[t.kind] && kind ? [`town build ${kind}`, SHELTER[t.kind].build]
+    : kind ? [`town build ${kind}`, `build ${aThing(kind)} into this house`] : ['town build', 'work on the building site: what was brought to it is built in']),
   'take down': (t) => ['town take down', t.kind === 'building site' ? 'give the building site up; what was brought lies there' : `take the ${calledOf(t)} down, for good`],
   repair: (t) => ['town repair', `repair the ${calledOf(t)} with what you carry`],
   mine: (t) => ['town mine', `mine the ${t.kind} next to you; its ore lies at your feet`],
@@ -887,7 +918,7 @@ const THING_ACTION = {
   unequip: (t, tool) => [`town unequip ${tool}`, 'take it off your belt, into your arms'],
   chop: () => ['town chop', 'cut down the tree next to you; its wood lies where it stood'],
   sell: (t) => { const order = orderFor(t); return ['town sell', order ? `bring ${manyOf(order)} that ${order.who} asks for here, and be paid ${coins(order.price)} each at once` : t.kind === 'counter' ? 'bring what you carry to whoever asks for it here, and be paid at once' : `sell what you carry at the ${t.kind}`]; },
-  rent: (t) => [`town rent ${calledOf(t)}`, `pay ${t.rent ? coins(t.rent.price) : 'the fee'} ${t.kind === 'bed' ? 'for a night in the bed' : `to use the ${t.kind} until morning`}`],
+  rent: (t) => [`town rent ${calledOf(t)}`, `pay ${t.rent ? coins(t.rent.price) : 'the fee'} ${isBed(t) ? `for a night in the ${t.kind}` : `to use the ${t.kind} until morning`}`],
   notice: () => ['town notice "<title>" "<description>"', 'put up a notice of yours, in place of the one before'],
   read: (t, book) => (t.kind === 'town map' ? ['town read map', 'read the map of the town'] : book ? [`town read ${book}`, `read the book "${titleOf(t, book)}"`] : ['town read', `read the ${t.kind}`]),
   buy: (t, what) => [`town buy ${what}`, t.kind === 'counter' ? `buy ${isMany(what) ? 'some' : 'one'} ${what} at the ${t.kind}${forSale([t])[what] ? `, for ${coins(forSale([t])[what])}` : ''}; with a number, that many` : `buy the book "${titleOf(t, what)}"`],
@@ -939,7 +970,7 @@ const holdsText = (t) => (t.holds?.length ? `holds ${t.holds.join(', ')}` : '');
 // What is used for a fee says it, and whether you have paid, in the server's words (town-0jt.3).
 // What the server says of it in a sentence (`text`) stands for its state: whose it is, or how far a building site is. An oven's says
 // nothing of its fire, nor a bed's of who is in it. One that has the price in it, as a bed's has, needs no other word of it.
-const stateOf = (t) => (t.kind === 'bed' ? THING_STATE[t.state]?.(t) : t.text && !t.fire ? '' : thingState(t));
+const stateOf = (t) => (isBed(t) ? THING_STATE[t.state]?.(t) : t.text && !t.fire ? '' : thingState(t));
 const farmState = (t) => [stateOf(t), t.text?.replace(/\.$/, ''), holdsText(t), isStack(t) ? '' : t.wear, t.text?.includes(coins(t.rent?.price)) ? '' : t.rent?.text].filter(Boolean).join('; ');
 const thingState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
   : isStack(t) ? `${t.told ?? t.count} ${t.state}${looksOf(t) ? `, ${looksOf(t)}` : ''}`
@@ -1316,7 +1347,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
   if (free && others && !busy) {
     const farm = (v.things || []).filter(isFarm);
     // A bed is rented and let as an oven is; sleeping in it is below.
-    for (const t of (v.things || []).filter((x) => isFarm(x) || x.kind === 'bed')) {
+    for (const t of (v.things || []).filter((x) => isFarm(x) || isBed(x))) {
       for (const [command, does] of commandsAt({ ...t, carrying: me.carrying, actions: t.actions?.filter((a) => a !== 'pay' && a !== 'collect') })) add(command, does);
       boardSteps(t, me, add);
     }
@@ -1349,9 +1380,11 @@ function nextSteps(v, { all = false, commit = null } = {}) {
       const bed = (v.things || []).find((t) => t.actions?.includes('sleep'));
       // What sleeping does to what you carry, said before you choose it (town-ryd.1).
       const first = !me.carrying ? '' : me.carrying.kind === 'water' ? '; the water you carry spills first' : `; you put down the ${me.carrying.kind} you carry first`;
-      if (bed && nextTo(bed)) add('town sleep', `sleep in the bed next to you${first}`);
+      if (bed && nextTo(bed)) add('town sleep', `sleep ${SHELTER[bed.kind]?.sleep ?? 'in the bed next to you'}${first}`);
       else {
-        if (bed && !me.moving) add('town move bed', walkTo(bed, 'walk to the free bed'));
+        if (bed && !me.moving) add(`town move ${bed.kind}`, walkTo(bed, SHELTER[bed.kind]?.move ?? 'walk to the free bed'));
+        // With enough wheat in your arms, a better night than the ground's is at hand.
+        if (!bed && knowsShelter() && !me.inside && me.carrying?.kind === 'wheat' && me.carrying.count >= 5) add('town build straw bed', 'make a straw bed of 5 of the wheat you carry, to sleep on: a better rest than the ground');
         add('town sleep', `sleep on the ground, where you stand (a poor rest)${first}`);
       }
     }
@@ -2756,7 +2789,11 @@ async function cmdBuild() {
   const kind = name.replace(/^(an?|the|my) /i, '');
   if (/\d/.test(kind)) misuse('Say what to build, then the cell its top left corner is to be on: x, then y.', 'build');
   const args = { ...(kind ? { kind } : {}), ...(x === undefined ? {} : { x: Number(x), y: Number(y) }) };
-  const r = await coinsCall(() => mutate('build', { ...args, ...(flags.confirm ? { confirm: true } : {}), ...because() }));
+  let r;
+  try { r = await coinsCall(() => mutate('build', { ...args, ...(flags.confirm ? { confirm: true } : {}), ...because() })); } catch (e) {
+    if (knowsShelter() || !/^(straw|lean|shelter)/i.test(kind) || !/nothing you can build/.test(e.message)) throw e;
+    fail("This town's server has no straw beds or lean-tos yet: the host needs to update it.", { hint: ['town sleep    where you stand, on the ground, or in a free bed next to you'] });
+  }
   if (r.did === 'working') return begun('building', r);
   done(await after(), [r.text], { json: r, first: r.did === 'asked' ? [[`town build ${r.what} ${r.x} ${r.y} --confirm`, 'mark this ground as your building site']] : [] });
 }
@@ -2902,7 +2939,7 @@ async function cmdSleep() {
   if (lost) fail(eventText(lost), { context: since(news.filter((e) => e !== lost)), hint: ['town sleep     in a free bed next to you, else on the ground', 'town status    shows where you are and what you can do'] });
   // And where you do sleep is said by how things stand after.
   const on = view?.me.sleepingOn;
-  if (on && on !== r.on) Object.assign(r, { on, where: on === 'bed' ? 'in a bed' : 'on the ground' });
+  if (on && on !== r.on) Object.assign(r, { on, where: { bed: 'in a bed', 'straw bed': 'on a straw bed', 'lean-to': 'in a lean-to' }[on] ?? 'on the ground' });
   done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when you become starving, weak or dying; town stop gets you up sooner.`, droppedLine(r),
     r.fading ? `You have ${r.fading} fading memories to go over while you sleep: town dream` : ''].filter(Boolean), { json: r, news });
 }
@@ -3612,6 +3649,7 @@ const TOPIC_NAMES = {
   conversation: 'conversations', talking: 'conversations', groups: 'conversations', group: 'conversations', invites: 'conversations',
   need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs', mood: 'needs', feeling: 'needs', feelings: 'needs',
   time: 'day', night: 'day', clock: 'day', sleeping: 'day', beds: 'homes', bed: 'homes', letting: 'homes', home: 'homes', houses: 'homes', house: 'homes', fireplace: 'homes', doors: 'day', rooms: 'day', inside: 'day',
+  'straw bed': 'shelter', 'straw beds': 'shelter', straw: 'shelter', 'lean-to': 'shelter', 'lean to': 'shelter', leanto: 'shelter', shelters: 'shelter',
   buildings: 'building', site: 'building', 'building site': 'building', smithy: 'building', sawmill: 'building', bakery: 'building', wear: 'building', repairs: 'building', repairing: 'building', abandoned: 'building', owner: 'building',
   mining: 'metal', smelting: 'metal', smithing: 'metal', forging: 'metal', ore: 'metal', rock: 'metal', rocks: 'metal', rubble: 'metal', copper: 'metal', iron: 'metal', furnace: 'metal', anvil: 'metal', nails: 'metal', scrap: 'metal',
   counter: 'counters', shop: 'counters', order: 'counters', orders: 'counters', market: 'counters',
