@@ -18,7 +18,7 @@ const also = async (more) => { const r = await woken([], more); assert.equal(r.c
 const NAMED = ['inView', 'outOfView', 'activityChanged', 'thingChanged', 'seen', 'notThere', 'door', 'deathSeen', 'draughtsNews', 'message', 'invited', 'accepted', 'talking', 'quiet', 'partnerLeft', 'memberLeft',
   'joining', 'joined', 'joinEnded', 'ended', 'tradeOffer', 'tradeDone', 'tradeOver', 'debt'];
 const OWN = ['hunger', 'health', 'social', 'energy', 'mood', 'feeling', 'died', 'fainted', 'woke', 'fellAsleep', 'wokeUp', 'timeOfDay', 'removed', 'admitted', 'waitEnded', 'arrived', 'stopped', 'stoppedEating',
-  'tilled', 'planted', 'watered', 'harvested', 'milled', 'baked', 'cooked', 'fished', 'caught', 'chopped', 'treeGrew', 'ateBread', 'ateCookedFish', 'ateFood', 'spoiled', 'storeSpoiled', 'keptSpoiled', 'draughts', 'chapter', 'notDone'];
+  'tilled', 'planted', 'watered', 'harvested', 'milled', 'baked', 'cooked', 'fished', 'caught', 'chopped', 'treeGrew', 'ateBread', 'ateCookedFish', 'ateFood', 'spoiled', 'storeSpoiled', 'keptSpoiled', 'draughts', 'chapter', 'notDone', 'toolWorn', 'toolBroke', 'worked', 'withered'];
 
 test('every kind of event has its words where a wake only counts it', async () => {
   const source = fs.readFileSync(town, 'utf8');

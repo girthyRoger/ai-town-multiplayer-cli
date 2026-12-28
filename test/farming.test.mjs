@@ -127,9 +127,12 @@ test('a refusal is in the CLI\'s words, with a command that works for each way o
   assert.deepEqual((await refused(['till', 'up'], '"up" is no direction. Directions: east, west; none for the cell you stand on.')).slice(1), ['hint: town till --help    names the directions']);
   assert.deepEqual((await refused(['bake'], "You can't bake while you're in a conversation. Leave it first.")).slice(1), ['hint: town leave']);
 
+  // What is dropped may be named (contract 0.4.18), and the server refuses what they do not carry.
+  assert.equal((await refused(['drop', 'wheat', '5'], "You're not carrying any wheat."))[0], "error: You're not carrying any wheat.");
+
   // Not understood: nothing is sent, and the hint is what was meant.
   const s = await standin({ before: view() });
-  for (const [argv, hint] of [[['drop', 'wheat', '5'], 'town drop 5'], [['put', '2', 'flour', 'in', 'the', 'oven'], 'town put oven 2'], [['mill', '5'], 'town mill'], [['harvest', 'soil'], 'town harvest'],
+  for (const [argv, hint] of [[['put', '2', 'flour', 'in', 'the', 'oven'], 'town put oven 2'], [['mill', '5'], 'town mill'], [['harvest', 'soil'], 'town harvest'],
     [['farm', 'help'], 'town help farming']]) {
     const r = await run(town, s.home, argv);
     assert.equal(r.code, 2, argv.join(' '));
@@ -155,7 +158,7 @@ test('other names work and are not taught', async () => {
   const reply = { grab: { kind: 'wheat', taken: 1, left: 0, holding: null }, drop: { kind: 'wheat', put: 1, onTile: 1, holding: null }, put: { kind: 'water', put: 1, into: 'barrel', state: 'full', holding: null }, plant: { crop: 'wheat', tiles: 1, already: true }, harvest: { tiles: 1, already: true } };
   const words = { grab: ['wheat', '3'], drop: ['3'], put: ['barrel', '1'], plant: ['wheat'], harvest: [] };
   // Taught: everything but the line on a command's own page that lists its other names.
-  const taught = playbookText().split('\n').filter((l, i, all) => all[i - 1] !== 'ALSO WORKS AS').join('\n');
+  const taught = playbookText().split('\n').filter((l, i, all) => all[i - 1] !== 'ALSO WORKS AS').join('\n').replaceAll('town take down', '');
   for (const [name, others] of Object.entries(names)) {
     const scene = { before: view(), calls: { [name]: reply[name] } };
     const now = await once(scene, [name, ...words[name]]);
@@ -252,7 +255,7 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves these events out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.17');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.18');
 });
 
 test('going to sleep and leaving the town say what was dropped or spilled', async () => {

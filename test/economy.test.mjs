@@ -62,17 +62,17 @@ test('what a field, a windmill, an oven and the bookshelf show, and the commands
     thing('bookshelf', { books, text: 'Farming, bought; Cooking, 10 coins', actions: ['read farming', 'buy cooking'] })];
   const r = await once({ before: view({ things }) }, ['status']);
   assert.deepEqual(row(r, 'tilled soil'), ['1 cell north, by the mill', "Rowan's field, 12 cells: 8 growing, watered by Clover; 4 waiting for water. 3 of the watered cells are running low (town water)"]);
-  assert.deepEqual(row(r, 'oven'), ['1 cell south, by the mill', 'free; not lit; 4 coins a day, not paid for today (town rent)']);
+  assert.deepEqual(row(r, 'oven'), ['1 cell south, by the mill', 'free; not lit; 4 coins a day, not paid for today (town rent oven)']);
   assert.deepEqual(row(r, 'windmill'), ['1 cell south, the mill', '2 coins a day, paid for today (town mill)']);
   assert.deepEqual(row(r, 'bookshelf'), ['1 cell south, by the mill', 'Farming, bought; Cooking, 10 coins (town read farming, town buy cooking)']);
-  for (const command of ['town water', 'town rent', 'town mill', 'town read farming', 'town buy cooking']) assert.ok(next(r).includes(command), command);
+  for (const command of ['town water', 'town rent oven', 'town mill', 'town read farming', 'town buy cooking']) assert.ok(next(r).includes(command), command);
 });
 
 test('rent, buy and read a book', async () => {
   assert.deepEqual(await says(['rent'], { did: 'rented', kind: 'oven', paid: 4, coins: 8, text: 'You paid 4 coins. You can bake here until morning.' }),
     [['You paid 4 coins. You can bake here until morning. You have 8 coins now.'], {}]);
   const text = 'You bought the book "Farming" for 10 coins. Next to the bookshelf, town read farming reads it.';
-  assert.deepEqual(await says(['buy', 'farming'], { did: 'bought', book: 'farming', title: 'Farming', paid: 10, coins: 1, text }), [[`${text} You have 1 coin now.`], { book: 'farming' }]);
+  assert.deepEqual(await says(['buy', 'farming'], { did: 'bought', book: 'farming', title: 'Farming', paid: 10, coins: 1, text }), [[`${text} You have 1 coin now.`], { what: 'farming' }]);
   const sections = [{ kind: 'book', text: 'Crops', lines: ['A crop grows only while it is watered.'] }, { kind: 'book', text: 'Soil', lines: ['A bucket waters some.'] }];
   assert.deepEqual(await says(['read', 'farming'], { kind: 'bookshelf', book: 'farming', title: 'Farming', sections }),
     [['You read the book "Farming":', '  Crops', '    A crop grows only while it is watered.', '  Soil', '    A bucket waters some.'], { book: 'farming' }]);
@@ -165,7 +165,7 @@ test('a server at this contract from before the addition is a mismatch that says
   for (const [argv, calls] of [[['water'], {}], [['bake', 'pumpkin', 'pie'], { bake: { extra: 'food' } }]]) {
     const r = await once({ before: view(), calls }, argv);
     assert.equal(r.code, 3);
-    assert.match(r.err, /^error: This town's server does not have this yet, though it serves the player contract this CLI needs \(0\.4\.17\)\. The host needs to update the server/);
+    assert.match(r.err, /^error: This town's server does not have this yet, though it serves the player contract this CLI needs \(0\.4\.18\)\. The host needs to update the server/);
   }
 });
 
@@ -174,6 +174,6 @@ test('help: the new commands and the bookshelf, and nothing the books are bought
   for (const name of ['water', 'pick', 'rent', 'buy']) assert.ok(taught.includes(name) && playbookText().includes(`### town ${name}\n`), name);
   for (const word of ['book', 'books', 'bookshelf']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topicText('bookshelf'));
   const pages = [...['farming', 'coins', 'chest', 'bookshelf'].map(topicText), ...['plant', 'water', 'harvest', 'pick', 'mill', 'bake', 'cook', 'fish', 'rent', 'buy', 'read', 'put'].map(commandText)].join('\n');
-  // No recipe, price, or time that a crop or a food takes.
-  assert.doesNotMatch(pages, /\bone (?:wheat|flour|water)\b|\d+ (?:coins?|town days?|minutes?)|a minute each/i);
+  // No recipe, price, or time that a crop or a food takes; but the owner has it said what logs and ore bring at the stand.
+  assert.doesNotMatch(pages.replace('The stand buys logs and ore too, at 1 coin each,', ''), /\bone (?:wheat|flour|water)\b|\d+ (?:coins?|town days?|minutes?)|a minute each/i);
 });

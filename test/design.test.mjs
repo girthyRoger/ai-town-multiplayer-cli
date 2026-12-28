@@ -15,7 +15,7 @@ const town = path.join(here, '..', 'town.mjs');
 const emptyHome = () => fs.mkdtempSync(path.join(os.tmpdir(), 'town-design-'));
 
 // Words this CLI no longer teaches (town-ol3.10). "ALSO WORKS AS" lines name old commands on purpose.
-const RETIRED = [/\btiles?\b/i, /\bthe world\b/i, /\btown (observe|listen|look|join-in)\b/, /\bnearby\b/i, /\bwithin reach\b/i, /\bhuman player\b/i, /\bRun: /];
+const RETIRED = [/\btiles?\b/i, /\bthe world\b/i, /\btown (observe|listen|join-in)\b/, /\bnearby\b/i, /\bwithin reach\b/i, /\bhuman player\b/i, /\bRun: /];
 const retiredIn = (text) => text.split('\n').filter((l) => !/^\s*town [\w-]+(, town [\w-]+)*$/.test(l)).flatMap((l) => RETIRED.filter((re) => re.test(l)).map((re) => `${re}: ${l.trim()}`));
 
 // The commands printed under Next, and after hint:, in some output.
@@ -31,7 +31,7 @@ function commandsIn(text) {
     else block = null;
   }
   // The command is what stands before the gap; what only the player can choose is filled in.
-  return found.map((c) => c.split(/\s{2,}/)[0].replace('<name>', 'Moss').replace('<kind>', 'wheat').replace('<x> <y>', '10 12').replace('"…"', 'hello').replace('<town address>', 'http://127.0.0.1:1'));
+  return found.map((c) => c.split(/\s{2,}/)[0].replace('<name>', 'Moss').replace('<kind>', 'wheat').replace('<x> <y>', '10 12').replace('<count>', '3').replace('<price>', '2').replace('<coins>', '2').replace('"…"', 'hello').replace('<town address>', 'http://127.0.0.1:1'));
 }
 const argvOf = (command) => command.replace(/^town /, '').match(/"[^"]*"|\S+/g).map((w) => w.replace(/^"|"$/g, ''));
 // A town where everything typed correctly is either done or refused, at once: to see that a
@@ -69,7 +69,7 @@ test('help has three layers, needs no sign-in, and the playbook is generated fro
   for (const [second, name] of Object.entries(SECOND_NAMES)) {
     assert.equal((await run(town, home, [second, '--help'])).out.trimEnd(), commandText(name), `town ${second} --help`);
   }
-  for (const topic of ['play', 'conversations', 'needs', 'farming', 'coins', 'chapter', 'day', 'sight', 'events', 'watch', 'setup', 'memory', 'humans']) {
+  for (const topic of ['play', 'conversations', 'needs', 'farming', 'campfire', 'tools', 'coins', 'chapter', 'day', 'sight', 'cells', 'events', 'watch', 'setup', 'memory', 'humans']) {
     const r = await run(town, home, ['help', topic]);
     assert.equal(r.code, 0);
     assert.equal(r.out.trimEnd(), topicText(topic));
@@ -166,7 +166,7 @@ test('a refusal exits 1 with error: and a hint: that is a command; needing a hum
 
 test('every command prints the one layout, keeps its --json keys, and offers commands that run', async () => {
   // As CLI 0.9.2 printed them; for a command that came later, as its first release did.
-  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
+  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
   const offered = new Set();
   for (const [name, scene] of Object.entries(SCENES)) {
     const s = await standin(scene);
@@ -198,7 +198,7 @@ test('every command prints the one layout, keeps its --json keys, and offers com
     assert.notEqual(r.code, 2, `${command}: ${r.err}`);
   }
   // And so is every example in help (those that only talk to the town).
-  for (const name of GROUPS.filter(([g]) => ['LIVE', 'FARM', 'COINS', 'TALK', 'REMEMBER'].includes(g)).flatMap(([, n]) => n).concat('status', 'enter', 'character', 'quit', 'doctor')) {
+  for (const name of GROUPS.filter(([g]) => ['LIVE', 'FARM', 'BUILD', 'COINS', 'TALK', 'REMEMBER'].includes(g)).flatMap(([, n]) => n).concat('status', 'enter', 'character', 'quit', 'doctor')) {
     for (const e of COMMANDS[name].examples) {
       const r = await run(town, s.home, argvOf(e));
       assert.notEqual(r.code, 2, `${e}: ${r.err}`);
@@ -237,12 +237,13 @@ test('status reads and never delivers; needs and Next follow the state; old name
   // Four events are waiting on the server (eventLog.last 9, delivered 5): status does not count them.
   assert.doesNotMatch(status, /new event|waiting for you|held/);
   assert.ok(!s.seen.some((c) => c.fn === 'listen'), 'status delivers nothing');
-  // look is the same command.
-  assert.equal((await run(town, s.home, ['look'])).out, status);
+  // look is its view, without your account.
+  const parts = (text) => text.split(/\n(?=\S)/).filter((part) => !/^(Conversation|Recent):/.test(part));
+  assert.deepEqual(parts((await run(town, s.home, ['look'])).out), parts(status));
   // town log reads the same events again, and delivers nothing either.
   const log = await run(town, s.home, ['log', '-n', '5']);
   assert.match(log.out, /^What you have been told \(the last 2, oldest first\):\n  #4 [\d:]+  Moss came into view[^\n]*\n  #5 [\d:]+  You are hungry\.\nYou: Ada/);
-  assert.deepEqual(s.seen.filter((c) => c.fn === 'log').map((c) => c.args.limit), [5, 5, 5]); // status, look (each for Recent), then log itself
+  assert.deepEqual(s.seen.filter((c) => c.fn === 'log').map((c) => c.args.limit), [5, 5]); // status (for Recent), then log itself
   assert.ok(!s.seen.some((c) => c.fn === 'listen'));
   s.close();
 
@@ -273,7 +274,7 @@ test('status reads and never delivers; needs and Next follow the state; old name
   s = await standin({ before: view({ things: [] }), calls: { eat: { refuse: "There's no berry bush within reach. No berry bush with berries is in view. Try further afield: walk on and look again." } } });
   const noBush = await run(town, s.home, ['eat', 'berries']);
   assert.equal(noBush.code, 1);
-  assert.match(noBush.err, /\nhint: town status {4}lists the places you can walk to; a berry bush shows under In view once one is in sight\n$/);
+  assert.match(noBush.err, /\nhint: town status {4}lists the places you can walk to; town read map, in the public house, tells where every berry bush is\n$/);
   s.close();
   // An invite walks you over; that walk is not one to stop. Taking the invite back is leave.
   s = await standin(SCENES.invite);

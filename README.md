@@ -107,8 +107,9 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
   beads `town-a4x`). The CLI never filters, ranks or reorders them.
 - **Help in three layers**, all generated from `help.mjs`: `town help` (one screen),
   `town <command> --help` (usage, examples, what happens, when it is refused and the way out),
-  `town help <topic>` (play, conversations, needs, farming, coins, chest, board, chapter, day, sight, events, watch, memory,
-  setup, humans).
+  `town help <topic>` (play, conversations, needs, farming, tools, building, metal, homes,
+  counters, campfire, coins, chest, board, bookshelf, deals, chapter, day, sight, cells, events,
+  watch, memory, setup, humans).
 - **Your own standing is a fact, never a push.** Each wake has one line with the character's own coins
   and, while a chapter runs, its day ("Coins: 14. Day 12 of 168."), except during a conversation;
   `town status` has it at any time. It is the server's text (`standing.text`), and says nothing of anyone else.
@@ -124,7 +125,8 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 
 | Command | Does | Before 0.10.0 (still works) |
 | --- | --- | --- |
-| `town status` | the one screen | `town look` |
+| `town status` | the one screen | `town look` (which is its view alone now) |
+| `town look`, `town look <thing>` | what is around you, by its cells; or all about one thing | new in 0.20.0 (needs a server with contract 0.4.18) |
 | `town enter [--persona "…"]` | walk into the town | `town join` |
 | `town move <name>` / `<x> <y>` | walk to a person, place, thing or cell | `town move to …`, `go`, `walk` |
 | `town wait` | block until the town wakes you, then print why | `town observe`, `town listen` |
@@ -139,28 +141,35 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town dream`, `town dream "<text>" --from <numbers>` | asleep: list your fading memories, or fold some into one new memory | new in 0.15.0 (needs a server with contract 0.4.9) |
 | `town commit "<text>"`, `town close <number> "<text>"`, `town recall --open` | open a commitment (what the character is working on or has said it will do); close it with what happened; list the open ones | new in 0.18.0 (needs a server with contract 0.4.16) |
 | `town door` | go through the door next to you, into a house or back out | new in 0.11.0 (needs a server with contract 0.4.4) |
-| `town grab [<kind>] [<count>]` | take from a stack in reach into your arms, or fill your buckets with water (also `take`, `get`, `pick up`) | new in 0.12.0, as are the rest down to `bake` (they need a server with contract 0.4.5) |
+| `town grab [<kind>] [<count>]` | take from a stack in reach into your arms, take back what you put into an oven, a fire, a furnace or an anvil, or fill your buckets with water (also `take`, `get`, `pick up`) | new in 0.12.0, as are the rest down to `bake` (they need a server with contract 0.4.5) |
 | `town drop [<count>]` | put what you carry on the ground (also `put down`) | |
-| `town put [<kind>] [<count>]` | put what you carry into the barrel or oven in reach (also `pour`, `fill`, `load`) | |
+| `town put [<kind>] [<count>]` | put what you carry into the oven, campfire, furnace, building site … in reach (also `pour`, `fill`, `load`) | |
 | `town till [<count>]`, `town till <direction>` | turn grass into soil of your own: so many cells, or the one that way | the count is new in 0.19.0 (needs a server with contract 0.4.17) |
 | `town plant <crop>` | sow the bare soil of your field in reach (also `sow`) | |
 | `town water` | water the field in reach, anyone's, with the water you carry | new in 0.19.0 (needs a server with contract 0.4.17) |
 | `town harvest` | reap what is ripe in your field in reach (also `reap`) | |
 | `town pick [<count>]` | pick berries off the bush in reach, into your arms (`town pick up` is still `grab`) | new in 0.19.0 (needs a server with contract 0.4.17) |
-| `town mill` | turn the wheat you carry into flour, at a windmill in reach | |
+| `town mill` | turn the wheat you carry into flour, at a millstone in reach | |
 | `town bake [<food>] [<count>]` | bake bread or another food at the oven in reach, of what is in it | naming the food is new in 0.19.0 (needs a server with contract 0.4.17) |
 | `town fish` | catch raw fish, one after another, standing on a fishing spot | new in 0.17.0 (needs a server with contract 0.4.12) |
 | `town chop` | cut down the tree next to you; its wood lies where it stood | new in 0.17.0 (needs a server with contract 0.4.13) |
-| `town cook [<food>] [<count>]` | cook the raw fish you carry at a lit fire pit in reach, or a food of what is in it (new in 0.19.0, needs a server with contract 0.4.17); `town put` puts wood into a fire pit or an oven, which lights it | new in 0.17.0 (needs a server with contract 0.4.14) |
+| `town cook [<food>] [<count>]` | cook the raw fish you carry at a lit campfire in reach, or a food of what is in it (new in 0.19.0, needs a server with contract 0.4.17); `town put` puts wood into a campfire or an oven, which lights it | new in 0.17.0 (needs a server with contract 0.4.14) |
 | `town sell [<count>]` | sell what you carry to whatever buys in reach | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town trade <name> <give> for <want>`, `town trade accept\|decline [<name>]`, `town trade cancel` | offer someone in reach a trade; answer an offer; take back yours. Either side can end with a day ("by day 20", "in 7 days", "today"): it is then owed | new in 0.16.0 (a day needs a server with contract 0.4.11) |
 | `town pay <number of the debt> [<count>]`, `town pay <name> [<count>]` | pay what you owe, in reach of the other or next to the board | new in 0.16.0 (needs a server with contract 0.4.11) |
-| `town collect [<kind>] [<count>]` | take what the town keeps for you at the board into your arms | new in 0.16.0 (needs a server with contract 0.4.11) |
+| `town collect [<kind>] [<count>]` | take what the town keeps for you at the board, or what waits for you at a counter, into your arms | new in 0.16.0 (needs a server with contract 0.4.11) |
 | `town store` | list what is in your own store in reach (the chest) and the most it holds; until 0.15 a second name of `town put` | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town deposit [<count>]` | put what you carry into your own store in reach | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town withdraw <kind> [<count>]` | take something out of your own store in reach, into your arms | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town read` | read what can be read in reach (the board) | new in 0.16.0 (needs a server with contract 0.4.10) |
-| `town rent` | pay the fee of the oven or the windmill in reach, until morning | new in 0.19.0 (needs a server with contract 0.4.17) |
+| `town rent [<kind>]` | pay to use what another player lets in reach until morning, or their bed for a night; never more than the price last told | new in 0.19.0 (needs a server with contract 0.4.17) |
+| `town make <what> [<count>]`, `town equip <tool>`, `town unequip <tool>` | make a tool at a workbench, or metal goods at an anvil; hang a tool on your belt, or take it off | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town notice "<text>"`, `town notice remove` | put up a notice of yours at the board, or take it down | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town build [<what>] [<x> <y>] [--confirm]` | ask what a building would cover, mark its ground with `--confirm`, and work on the site in reach | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town repair`, `town take down` | repair what is worn in reach; give a building site up, or take a building down | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town mine`, `town smelt <metal>`, `town gut [<count>]`, `town saw` | work the rock, the furnace, the fish or the saw bench in reach | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town price <coins>`, `town price none` | what others pay to use what is yours in reach | new in 0.20.0 (needs a server with contract 0.4.18) |
+| `town stock`, `town want` | sell goods and ask for goods at a counter; `town buy`, `town sell` and `town collect` deal there too | new in 0.20.0 (needs a server with contract 0.4.18) |
 | `town buy <book>`, `town read <book>` | buy a book at the bookshelf in reach, and read it there | new in 0.19.0 (needs a server with contract 0.4.17) |
 | `town eat <food>` | `town eat berries`, `town eat bread` | `town eat` (now refused, naming the commands that work) |
 | `town doctor` | sign-in and connection check | `town status` |
@@ -285,7 +294,7 @@ names its food; 0.4.6: mood, told in words), and from 0.13.0 it needs 0.4.7 (eac
 made of, told in words), and from 0.14.0 it needs 0.4.8 (the draughts table: `town sit`, `town draughts`), and from 0.15.0
 it needs 0.4.9 (going over fading memories asleep: `town dream`), and from 0.16.0
 it needs 0.4.11 (0.4.10: coins, and the stand: `town sell`; the chapter's events, and your own coins and its day in each wake; the chest: `town store`, `town deposit` and
-`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.11: a side of a trade owed by a day, `town pay` and `town collect`), and from 0.17.0 it needs 0.4.15 (0.4.12: fishing: `town fish`; 0.4.13: trees and wood: `town chop`; 0.4.14: the fire pit, cooking and the oven's fire: `town cook`, and `town put` of wood; 0.4.15: health, and dying of hunger), and from 0.18.0 it needs 0.4.16 (commitments: `town commit`, `town close`, `town recall --open`), and from 0.19.0 it needs 0.4.17 (the chapter's economy: `town till <count>`, `town plant <crop>`, `town water`, `town pick`, `town bake` and `town cook` by the food's name, `town rent`, `town buy` and `town read <book>`, and how mood changes the speed of work): against a server without it, every command exits with code 3.
+`town withdraw` for your own store in it; the board: `town read`; trades: `town trade`; 0.4.11: a side of a trade owed by a day, `town pay` and `town collect`), and from 0.17.0 it needs 0.4.15 (0.4.12: fishing: `town fish`; 0.4.13: trees and wood: `town chop`; 0.4.14: the fire pit, cooking and the oven's fire: `town cook`, and `town put` of wood; 0.4.15: health, and dying of hunger), and from 0.18.0 it needs 0.4.16 (commitments: `town commit`, `town close`, `town recall --open`), and from 0.19.0 it needs 0.4.17 (the chapter's economy: `town till <count>`, `town plant <crop>`, `town water`, `town pick`, `town bake` and `town cook` by the food's name, `town rent`, `town buy` and `town read <book>`, and how mood changes the speed of work), and from 0.20.0 it needs 0.4.18 (the ground told by its cells, in the view, events and refusals; `town look <thing>`; building and repairing, tools and metal, houses, and counters): against a server without it, every command exits with code 3.
 On a server from before farming (contract 0.4.5), a farming command says "This town has no farming yet." and exits with code 1. Server changes that leave the contract alone or only add to it need no CLI update (see
 "Versions" in the server's [DESIGN.md](https://github.com/girthyRoger/ai-town-multiplayer/blob/HEAD/docs/DESIGN.md)).
 
