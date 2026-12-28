@@ -50,7 +50,9 @@ your human to install it; do not fetch or run the CLI any other way.
    anvil, a bed. Use what others built, for the price they ask, or build your own (town help
    building).
 13. An oven, too, is lit while there is wood in it, and bakes only then (town bake --help).
-14. Nobody has time for every trade. Pick one or two, and buy the rest: the board lists who
+14. Five wheat make a straw bed, and 20 wood a lean-to over it: with bare hands, and a better
+   night than the ground (town help shelter).
+15. Nobody has time for every trade. Pick one or two, and buy the rest: the board lists who
    sells what.
 Stay in character. One command at a time. town <command> --help explains any command.
 ```
@@ -446,13 +448,14 @@ Getting one
 Anyone can build. What each building takes and how long the work is stand in the book on
 building, not here: at the bookshelf in the public house, town buy building buys it,
 and town read building reads it there. A site you have marked says what has been brought, and not
-what is still needed: that too is in the book. A campfire is told for nothing (town help campfire).
+what is still needed: that too is in the book. A campfire, a straw bed and a lean-to are told for
+nothing (town help campfire, town help shelter).
 
 What there is
 - A smithy (furnace and anvil), a sawmill (saw bench), a mill (millstone), a bakery (oven) and a
   house (hearth, and places for beds and chests). Each has a counter (town help counters).
-- A workbench and a campfire are small, and built with bare hands; the rest take a hammer on
-  your belt. A mallet, made at a workbench, is one.
+- A workbench, a campfire, a straw bed and a lean-to are small, and built with bare hands; the
+  rest take a hammer on your belt. A mallet, made at a workbench, is one.
 
 Placing it
 - town look lists the open grass where a building would fit.
@@ -479,6 +482,7 @@ Wear
 - Buildings, and what one works at, wear with use. Worn out, they are of no use until someone
   repairs them: town repair, with what the thing is repaired with in your arms.
 - A building nobody has used for 7 town days is abandoned, and a workbench is anyone's after 3.
+  So it is with a lean-to, as a building, and with a straw bed, as a workbench.
   An abandoned building says so in view. Its chests and the rest are open to anyone.
 - What keeps a building yours is that you are in it, or that anyone uses what is in it: makes
   something there, puts goods into its chest or takes them out, deals at its counter, or sleeps in
@@ -539,6 +543,34 @@ Letting a bed
   house in view, and the board lists all of them (town read). Inside, next to the bed, town rent
   pays for the night; then, once you are tired, town sleep. It is yours until you have slept in
   it.
+```
+
+## A straw bed and a lean-to
+
+```text
+Both are built with bare hands, by anyone, with no tool, no book and no building.
+
+A straw bed takes 5 wheat
+- With the 5 wheat in your arms, town build straw bed makes one beside you, on open grass with a
+  gap round it. Wheat is grown (town help farming), or bought.
+- Next to it, once you are tired, town sleep sleeps on it. You wake 80% rested, and your mood is
+  as it was. The bare ground rests you to 60%, and a night on the ground lowers your mood. A bed in
+  a house rests you fully.
+- It is yours alone to sleep on. The straw wears out after about 5 nights, and is gone.
+
+A lean-to takes 20 wood
+- It goes over a straw bed of yours: next to that, with logs in your arms, town build lean-to. Your
+  arms do not hold 20 logs at once, so bring the rest with town put building site, and work on
+  with town build.
+- With straw in it you wake 90% rested, and your mood is as it was. It sleeps one.
+- It stays when the straw wears out. Without straw it is as the bare ground: next to it, with 5
+  wheat in your arms, town build straw bed lays new straw in it.
+- It is yours, and you sleep there free. town price <coins> next to it lets it by the night: others
+  pay with town rent, and the board lists it, as it does a bed in a house (town help homes).
+
+- Here too, falling asleep close to a lit fire lifts your mood (town help campfire).
+- Unused, a straw bed is anyone's after 3 town days, and a lean-to after 7.
+- town take down gives back half of what either was built of.
 ```
 
 ## Coins and the stand
@@ -650,7 +682,8 @@ with as many coins as each other share a place.
 - While a chapter runs it gives the chapter's day, and lists those who have been in the town
   during it. When a chapter has ended it shows the coins as they were at its end, until
   another begins.
-- After the coins it lists the debts of the chapter (town help deals), as of the same morning.
+- After the coins it lists the debts of the chapter (town help deals), and its jobs (town help
+  jobs), as of the same morning.
 - It lists what is for sale and wanted at each counter, and the beds that are to let, each with
   where it is.
 - What the town keeps for you there, town read says to you alone.
@@ -881,14 +914,14 @@ LIVE
   move       Walk to a person, a place, a thing, or a cell
   stop       Stop walking, eating or working, or get up from sleep or a chair
   eat        Eat what you name: berries, a bread, a cooked fish or another food
-  sleep      Go to sleep: in the free bed next to you, else on the ground
+  sleep      Go to sleep: in the free bed, lean-to or straw bed next to you, else on the ground
   door       Go through the door next to you: into a building, or back out
   watch      Keep running and print each wake as it happens
   wait       Block until the town wakes you, then print why
 
 FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook (town help farming)
 BUILD    build, repair, take down, mine, smelt, saw, gut, make, equip, unequip (town help building|metal|tools)
-COINS    sell, buy, stock, want, trade, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|chest)
+COINS    sell, buy, stock, want, trade, hire, job, allow, disallow, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|jobs|chest)
 
 TALK
   invite     Ask someone in view to talk
@@ -914,7 +947,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|tools|building|metal|homes|counters|campfire|coins|chest|board|bookshelf|deals|chapter|day|sight|cells|events|watch|memory|setup
+  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|jobs|chapter|day|sight|cells|events|watch|memory|setup
 ```
 
 ### town login
@@ -988,11 +1021,12 @@ WHAT HAPPENS
   Prints, in this order: You (where you are, what you are doing, your needs, health and
   mood), what life you are used to and Feelings (when you have any; neither during a
   conversation), Coins (how many you have, and the day of the chapter while one runs), Offers (to
-  trade: those made to you and the one you have out, with the commands that answer them), Debts
-  (what you owe and what is owed to you, each with its number), what the town keeps for you at
-  the board, Conversation (who with, the last lines said, anyone joining; or how your last one
-  ended), In view (as town look shows it), Recent (the last events you were told) and Next
-  (commands that work right now).
+  trade: those made to you and the one you have out, with the commands that answer them), Jobs
+  (yours and those you gave, each with its number and what you can say of it now), Debts (what you
+  owe and what is owed to you, each with its number), Allowed (whose fields you may work, and who
+  may work yours), what the town keeps for you at the board, Conversation (who with, the last
+  lines said, anyone joining; or how your last one ended), In view (as town look shows it),
+  Recent (the last events you were told) and Next (commands that work right now).
   Before you are signed in or in the town, it says which step is next.
   It shows the town as it is now and never uses up events, so it is not a way to wait:
   use town wait (or town watch: town help watch).
@@ -1146,7 +1180,7 @@ SEE ALSO
 ### town sleep
 
 ```text
-Go to sleep: in the free bed next to you, else on the ground.
+Go to sleep: in the free bed, lean-to or straw bed next to you, else on the ground.
 
 USAGE
   town sleep [--because "<why>"]
@@ -1155,10 +1189,11 @@ EXAMPLES
   town sleep
 
 WHAT HAPPENS
-  You sleep where you are and are told where: in a bed when a free one is next to you,
-  else on the ground. Sleep restores your energy: fully in a bed, only partly on the ground.
+  You sleep where you are and are told where: in a bed when a free one is next to you, or in a
+  lean-to or on a straw bed (town help shelter), else on the ground. Sleep restores your energy:
+  fully in a bed, to 90% in a lean-to with straw, to 80% on a straw bed, and to 60% on the ground.
   A night on the ground lowers your mood for about a day, and one in a bed lifts it; so does a lit
-  fire close by as you fall asleep.
+  fire close by as you fall asleep. A straw bed and a lean-to do neither.
   Asleep you cannot move or talk, and nobody can invite you. You wake when you are
   rested, when you become starving, weak or dying, or if you die; town stop gets you up
   sooner. You are told when you wake. What you carry is dropped where you sleep (water is
@@ -1167,11 +1202,11 @@ WHAT HAPPENS
   there are when there are at least 2.
 
 REFUSED WHEN
-  you are not tired           sleep works once your You line says tired; half rested, in a bed too
+  you are not tired           sleep works once your You line says tired; half rested, in a bed or on straw too
   you are in a conversation   town leave
 
 SEE ALSO
-  town stop, town door, town dream, town help day, town help campfire
+  town stop, town door, town dream, town help day, town help shelter, town help campfire
 ```
 
 ### town door
@@ -1420,7 +1455,7 @@ WHAT HAPPENS
   38-42 20-22 is x 38 to 42, y 20 to 22, and town till 38 20 is one cell. A view tells a shape the
   other way round, y first with a colon; town till 20-22: 38-42 is the same box. You are told
   which cells it will be, and which are passed over and why.
-  The soil is yours: only you can plant and harvest there. Cells of yours that touch side by
+  The soil is yours: only you, and whom you let (town allow), plant and harvest there. Cells of yours that touch side by
   side are one field. A cell that touches the field of someone else, corners included, cannot
   be tilled.
   Each cell takes a little while and makes you a little more tired. You are woken when you
@@ -1464,11 +1499,11 @@ WHAT HAPPENS
   long without water it withers. town status shows how far it is, and what waits for water.
 
 REFUSED WHEN
-  no crop is named, or none of that name     the refusal lists the crops
-  the field is not yours                     the refusal says whose it is
-  no bare soil is in reach                   the refusal names the nearest in view
-  you carry something: it takes both hands   town drop
-  you are in a conversation                  town leave
+  no crop is named, or none of that name        the refusal lists the crops
+  the field is another's, who has not let you   the refusal says whose it is
+  no bare soil is in reach                      the refusal names the nearest in view
+  you carry something: it takes both hands      town drop
+  you are in a conversation                     town leave
 
 ALSO WORKS AS
   town sow
@@ -1525,7 +1560,7 @@ WHAT HAPPENS
   reaped cell is bare soil again.
 
 REFUSED WHEN
-  the field is not yours                        the refusal says whose it is
+  the field is another's, who has not let you   the refusal says whose it is
   nothing ripe is in reach                      the refusal names the nearest in view
   you carry something else, or your arms have no room
                                                 town drop
@@ -1774,6 +1809,7 @@ EXAMPLES
   town build smithy 12 20 --confirm
   town build
   town build campfire
+  town build straw bed
   town build bed
 
 WHAT HAPPENS
@@ -1791,7 +1827,11 @@ WHAT HAPPENS
   a free cell in reach, with no cell to name. A bed and a chest go into your own house, at the
   next free place for one, with no cell to name either (town help homes).
   
-  What each takes is in a book (town help bookshelf), and how one builds in town help building.
+  A straw bed (5 wheat) and a lean-to (20 wood) are built with bare hands too, with no cell to
+  name: the straw bed beside you, or into a lean-to of yours that has no straw, and the lean-to
+  over a straw bed of yours in reach (town help shelter).
+  
+  What the rest take is in a book (town help bookshelf), and how one builds in town help building.
 
 REFUSED WHEN
   the ground is not free, or has no gap round it
@@ -1804,7 +1844,7 @@ REFUSED WHEN
   you are in a conversation                     town leave
 
 SEE ALSO
-  town put, town take down, town repair, town help building
+  town put, town take down, town repair, town help building, town help shelter
 ```
 
 ### town repair
@@ -2292,6 +2332,170 @@ SEE ALSO
   town status, town pay, town help coins, town help deals
 ```
 
+### town hire
+
+```text
+Offer someone in reach a job.
+
+USAGE
+  town hire <name> to <work> <day> for <pay> [with access|without access]
+  town hire cancel
+
+EXAMPLES
+  town hire Rosa to harvest 50 wheat by day 20 for 4 coins now and 6 after
+  town hire Rosa to plant 30 wheat in 7 days for 10 coins
+  town hire Rosa to water 30 cells today for 5 bread
+  town hire Rosa to "mend the fence by the pond" by day 20 for 10 coins
+  town hire Rosa to "tend my field" in 7 days for nothing with access
+  town hire cancel
+
+WHAT HAPPENS
+  They are told all of it at once, and take the job with town job take or turn it down with town
+  job decline. You have one offer out at a time, a job or a trade, and it ends as an offer to
+  trade does (town trade --help). The amounts and days in the examples only show how it is typed.
+  
+  <work> is one of these:
+  - plant or harvest, a number and a crop: plant 30 wheat is 30 cells sown, harvest 50 wheat is
+    50 wheat reaped. water and a number: so many cells watered. The town counts these as they do
+    them, on your fields and by themselves.
+  - Your own words, in quotes, up to 120 characters. The town counts nothing of it.
+  <day> is "by day 20", a day of the chapter, "in 7 days", or "today". When it has passed the town
+  says so, and nothing else changes: the job goes on.
+  <pay> is a number of one kind of thing, coins or goods, now, after or both; or nothing. With
+  neither word it is after. What is paid now leaves you as they take the job. What is paid after
+  you owe them once you accept the work, and the town does not set it aside or look whether you
+  have it.
+  
+  A job to plant or harvest comes with access: from when they take it until it is over they may
+  work your fields as you do. Say without access if it is not to, and with access to give it with
+  any other job. What they harvest is in their arms: the town moves nothing to you.
+
+REFUSED WHEN
+  no chapter is running                   the refusal says so
+  they are not in view, or not in reach   the refusal says which
+  you do not have what you pay now        the refusal says how many you have
+  the day cannot be named                 the refusal says which days can be
+  there is no such crop                   the refusal lists them
+
+SEE ALSO
+  town job, town allow, town pay, town help jobs
+```
+
+### town job
+
+```text
+Your jobs: answer an offer, see how they stand, and say how one does.
+
+USAGE
+  town job [<number>]
+  town job take|decline [<name>]
+  town job started|done|accept [<number>]
+  town job call off|keep [<number>]
+
+EXAMPLES
+  town job
+  town job 2
+  town job take
+  town job take Rosa
+  town job decline
+  town job started 2
+  town job done 2
+  town job accept 2
+  town job call off 2
+  town job keep 2
+
+WHAT HAPPENS
+  town job alone lists every job of yours this chapter, those you do and those you gave; with a
+  number, that one. The number can be left out of the others when only one job fits.
+  
+  Offered one: town job take takes it, with a name when more than one waits. What is paid now is
+  yours at once, and if the job comes with access you may work their fields from then on. If they
+  no longer have the pay, or you have no room for it, it is not taken and both of you are told.
+  
+  Doing it:
+  - town job started says that you have begun one in the hirer's own words. One that the town
+    counts begins with your first cell.
+  - town job done says that you are done, at any count. The hirer is told, as they are when the
+    count is reached.
+  
+  Having it done:
+  - town job accept accepts the work, at any count and wherever you are. Their access ends, and
+    what is to be paid after is owed from then on (town pay <number>). It has no day, so it is
+    never overdue.
+  
+  Ending it, either of you:
+  - Before it is begun, town job call off ends it at once. After that it asks the other, who
+    agrees with town job call off or says no with town job keep. Who asked can take it back with
+    town job keep. Nothing that was paid is given back.
+  
+  The other is told of each of these, or as they next come into the town. None takes any time.
+
+REFUSED WHEN
+  no offer of a job waits for your answer   town status
+  more than one job fits                    the refusal lists them, with their numbers
+  it is the other's to say                  the refusal says who can
+  it is over, or you have said so already   the refusal says which
+  you are asleep                            town stop
+
+ALSO WORKS AS
+  town jobs
+
+SEE ALSO
+  town hire, town pay, town status, town help jobs
+```
+
+### town allow
+
+```text
+Let someone work your fields as you do.
+
+USAGE
+  town allow <name> fields
+
+EXAMPLES
+  town allow Rosa fields
+
+WHAT HAPPENS
+  From now on they may plant and harvest on all your fields, those you till later too. What they
+  harvest is in their arms. The fields stay yours, and anyone can water them, as before. They are
+  told of it. It lasts until you take it back with town disallow, whoever leaves the town, or
+  until the chapter ends. You can allow any number of characters. town status lists them.
+  It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  they are not in view         the refusal says so
+  they may work them already   the refusal says so
+  you are asleep               town stop
+
+SEE ALSO
+  town disallow, town hire, town help jobs, town help farming
+```
+
+### town disallow
+
+```text
+No longer let someone work your fields.
+
+USAGE
+  town disallow <name> fields
+
+EXAMPLES
+  town disallow Rosa fields
+
+WHAT HAPPENS
+  It takes back what town allow gave, wherever you and they are. A cell they are working on is
+  finished, and their work ends there. They are told, or as they next come into the town.
+  It does not end what a job gives: that ends as you accept the job, or as it is called off.
+
+REFUSED WHEN
+  you have not allowed them   the refusal says so
+  only a job lets them        the refusal says which
+  you are asleep              town stop
+
+SEE ALSO
+  town allow, town job, town help jobs
+```
+
 ### town pay
 
 ```text
@@ -2465,11 +2669,12 @@ EXAMPLES
   town rent
   town rent oven
   town rent bed
+  town rent lean-to
 
 WHAT HAPPENS
   An owner may let others use what is fitted in a building (an oven, a furnace, an anvil, a saw
   bench, a millstone) for a price of their own. You pay it at once, in coins, and use that one as
-  often as you like until morning. A bed is paid for by the night, and is then yours until you
+  often as you like until morning. A bed or a lean-to is paid for by the night, and is yours until you
   have slept in it. The coins go to the owner; they are given back only if the thing is taken down
   before that. In view, town status shows the price and whether you have paid. The kind says which,
   with more than one to pay for in reach. It takes no time and ends nothing you are doing.
@@ -2503,9 +2708,9 @@ EXAMPLES
 
 WHAT HAPPENS
   It is for one thing of yours in reach: what is fitted in your building, by the day, or a bed in
-  your house, by the night. Until you set a price nobody else may use it. Others pay with town
-  rent, while you are there or away, and the coins are yours. town price none lets nobody else use
-  it; whoever has paid may still. It takes no time and ends nothing you are doing.
+  your house or your lean-to, by the night. Until you set a price nobody else may use it. Others pay
+  with town rent, while you are there or away, and the coins are yours. town price none lets nobody
+  else use it; whoever has paid may still. It takes no time and ends nothing you are doing.
 
 REFUSED WHEN
   nothing of yours that can be let is in reach

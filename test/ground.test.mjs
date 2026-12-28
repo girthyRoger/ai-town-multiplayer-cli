@@ -218,7 +218,7 @@ test('town look <thing> says all about one thing, as sent; a name nothing has is
   const older = await standin({ before: groundView(), served: ['0.4.17', '0.3.0', '0.2.1'] });
   const mismatch = await run(town, older.home, ['look', 'the', 'windmill']);
   assert.equal(mismatch.code, 3);
-  assert.match(mismatch.err, /^error: This CLI needs player contract 0\.4\.20, which this town's server does not serve yet/);
+  assert.match(mismatch.err, /^error: This CLI needs player contract 0\.4\.19, which this town's server does not serve yet/);
   older.close();
 });
 

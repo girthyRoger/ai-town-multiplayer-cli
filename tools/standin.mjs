@@ -99,6 +99,15 @@ export const board = (actions = []) => ({ ...chest(actions), id: 'board:1', kind
 /** The workbench next to Ada (contract 0.4.18, town-p59.8), as look tells it by its cell. */
 export const workbench = (actions = []) => ({ id: 'workbench:1', kind: 'workbench', where: '(4, 3)', inReach: true, actions });
 /** The board and the map of the town there, likewise (town-8lk.40, town-b4k.13). */
+const HARVEST_JOB = { work: { doing: 'harvesting', crop: 'wheat', count: 50 }, by: 20, access: true, after: { what: 'coins', count: 6 } };
+const HARVEST_TERMS = 'harvest 50 wheat by day 20, 7 days from now, for 4 coins now and 6 coins after';
+/** One done for Ada, one that Moss asks to call off, and one that Ada does. */
+const JOB_DONE = { number: 1, mine: true, with: { name: 'Moss' }, work: { doing: 'own', words: 'mend the fence' }, by: 14, access: false, done: 0, state: 'taken', after: { what: 'coins', count: 10 }, started: true, ready: true,
+  text: 'Moss works for you: "mend the fence" by day 14, in 1 day. It is done, and waits for you to accept it. 10 coins are owed once you accept it.', actions: ['accept', 'callOff'] };
+const JOB_ASKED = { number: 2, mine: true, with: { name: 'Moss' }, work: { doing: 'watering', count: 30 }, by: 14, access: false, done: 4, state: 'taken', started: true,
+  text: 'Moss works for you: water 30 cells by day 14, in 1 day. 4 of 30 done. Moss asks to call it off.', actions: ['accept', 'callOff', 'keep'] };
+const JOB_MINE = { number: 3, mine: false, with: { name: 'Moss' }, by: 20, ...HARVEST_JOB, now: { what: 'coins', count: 4 }, done: 38, state: 'taken', started: true,
+  text: 'You work for Moss: harvest 50 wheat by day 20, in 7 days. 38 of 50 done. You were paid 4 coins when it was taken; 6 coins are owed once Moss accepts it.', actions: ['done', 'callOff'] };
 const noticeBoard = { id: 'board:1', kind: 'board', where: '(4, 5)', inReach: true, actions: ['read', 'notice'] };
 const townMap = { id: 'town-map:1', kind: 'town map', where: '(4, 3)', inReach: true, text: 'The whole town is on it, by its cells.', actions: ['read map'] };
 // A tool as a player is told of one: on the ground, in the arms and on the belt.
@@ -682,6 +691,18 @@ export const SCENES = {
   'trade, a tool': { argv: ['trade', 'Moss', '1', 'wooden', 'axe', 'for', '2', 'coins'], before: view({ me: { belt: [{ ...AXE, wear: 'nearly worn out' }] } }),
     after: view({ me: { belt: [{ ...AXE, wear: 'nearly worn out' }], myOffer: { id: 'p:1/1', give: [{ what: 'wooden axe', count: 1, when: 'now', wear: 'nearly worn out' }], want: [{ what: 'coins', count: 2, when: 'now' }], secondsLeft: 60, with: withMoss, text: 'You offer Moss 1 nearly worn out wooden axe for 2 coins.', actions: ['trade cancel'] } } }),
     calls: { trade: { did: 'offered', offer: 'p:1/1', with: 'Moss', give: [{ what: 'wooden axe', count: 1, when: 'now', wear: 'nearly worn out' }], want: [{ what: 'coins', count: 2, when: 'now' }], secondsLeft: 60, text: 'You offer Moss 1 nearly worn out wooden axe for 2 coins.' }, listen: idle } },
+  // Jobs, and working another's fields (town-g8u.7). The replies are those of convex/api/offers.ts and permissions.ts in ai-town-multiplayer.
+  hire: { argv: ['hire', 'Moss', 'to', 'harvest', '50', 'wheat', 'by', 'day', '20', 'for', '4', 'coins', 'now', 'and', '6', 'after'], before: view({ players: [{ ...MOSS, distance: 1, actions: ['invite', 'trade', 'hire'] }] }),
+    after: view({ players: [{ ...MOSS, distance: 1, actions: ['invite', 'trade', 'hire'] }], me: { myOffer: { id: 'p:1/1', give: [{ what: 'coins', count: 4, when: 'now' }], want: [], job: HARVEST_JOB, secondsLeft: 60, with: withMoss, text: `You offer Moss a job (${HARVEST_TERMS}).`, actions: ['hire cancel'] } } }),
+    calls: { hire: { did: 'offered', offer: 'p:1/1', with: 'Moss', give: [{ what: 'coins', count: 4, when: 'now' }], want: [], job: HARVEST_JOB, secondsLeft: 60, text: `You offer Moss a job (${HARVEST_TERMS}). With it they may work your fields until it is over.` }, listen: idle } },
+  'hire cancel': { argv: ['hire', 'cancel'], before: view(), calls: { hire: { did: 'cancelled', offer: 'p:1/1', with: 'Moss', text: `You no longer offer Moss a job (${HARVEST_TERMS}).` }, listen: idle } },
+  'status, jobs': { argv: ['status'], before: view({ me: { jobs: [JOB_DONE, JOB_ASKED, JOB_MINE], allowed: [{ mine: true, with: { name: 'Rosa' }, what: 'fields', text: 'Rosa may work your fields.' }, { mine: false, with: withMoss, what: 'fields', job: 3, text: "You may work Moss's fields while job 3 is open." }],
+    offers: [{ id: 'p:2/1', give: [], want: [], job: HARVEST_JOB, secondsLeft: 60, with: withMoss, text: `Moss offers you a job (${HARVEST_TERMS}).`, actions: ['job take', 'job decline'] }] } }) },
+  job: { argv: ['job'], before: view(), calls: { job: { did: 'shown', jobs: [JOB_DONE, JOB_MINE], text: `1. ${JOB_DONE.text}\n3. ${JOB_MINE.text}` } } },
+  'job, take': { argv: ['job', 'take'], before: view(), calls: { job: { did: 'took', job: 3, with: 'Moss', coins: 4, text: "You took Moss's job: harvest 50 wheat by day 20. It is job 3. You got 4 coins. You may work Moss's fields until it is over." }, listen: idle } },
+  'job, accept': { argv: ['job', 'accept', '1'], before: view(), calls: { job: { did: 'accepted', job: 1, with: 'Moss', state: 'accepted', owes: { what: 'coins', count: 10 }, text: 'You accepted job 1 ("mend the fence"). You owe Moss 10 coins for it: town pay 1, next to them or at the board.' }, listen: idle } },
+  allow: { argv: ['allow', 'Moss', 'fields'], before: view(), calls: { allow: { did: 'allowed', with: 'Moss', what: 'fields', text: 'Moss may work your fields. It stays so until you take it back.' } } },
+  disallow: { argv: ['disallow', 'Moss', 'fields'], before: view(), calls: { disallow: { did: 'disallowed', with: 'Moss', what: 'fields', text: 'Moss may no longer work your fields.' } } },
   // Notices, and the map of the town.
   notice: { argv: ['notice', 'I mill flour for 1 coin each'], before: groundView({ things: [noticeBoard] }), calls: { notice: { did: 'putUp', title: 'I mill flour for 1 coin each', notice: '', text: 'Your notice is on the board, for 7 days: "I mill flour for 1 coin each"' } } },
   'notice, removed': { argv: ['notice', 'remove'], before: groundView({ things: [noticeBoard] }), calls: { notice: { did: 'tookDown', text: 'You took your notice down.' } } },
@@ -988,7 +1009,9 @@ export async function standin(scene) {
       if (lost === 'fault') return res.end(JSON.stringify({ status: 'error', errorMessage: '[Request ID: 1] Server Error' }));
       res.end(lost ? '<html>Bad gateway</html>' : JSON.stringify({ status: 'success', value }));
     };
-    if (scene.served) {
+    // The contract that this call asks for, or a later addition to it.
+    const isServed = scene.served?.some((s) => { const [a, b] = [s, args.contract ?? ''].map((v) => v.split('.')); return a[0] === b[0] && a[1] === b[1] && Number(a[2]) >= Number(b[2]); });
+    if (scene.served && !isServed) {
       if (fn === 'version') return reply({ compatible: false, update: 'server', contracts: scene.served, server: { version: '0.13.1', build: 'test' }, signIn: null });
       res.statusCode = 400;
       // Its arguments are checked before the contract.
@@ -1005,7 +1028,7 @@ export async function standin(scene) {
       return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: `There's no "${args.about}" in view, or of yours.` }));
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.20'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.22'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

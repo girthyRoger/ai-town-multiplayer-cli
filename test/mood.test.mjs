@@ -94,7 +94,7 @@ test('wait, watch and log tell a mood event in the server\'s words, and what a m
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves mood out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.20');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.22');
 });
 
 test('played through: a bread eaten, and the mood it leaves', async () => {
@@ -123,9 +123,9 @@ test('help says that mood exists and lists its words from the lowest; it names n
   assert.equal((await once({ before: view() }, ['help', 'mood'])).out.trimEnd(), topicText('needs'));
 });
 
-test('a town without contract 0.4.20 is refused as any older one is: exit 3, and the host is to update', async () => {
+test('a town without contract 0.4.19 is refused as any older one is: exit 3, and the host is to update', async () => {
   const r = await once({ before: view(), calls: { character: { refuse: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: ['0.4.6'] } } } }, ['character']);
   assert.equal(r.code, 3);
   assert.equal(r.out, '');
-  assert.match(r.err, /needs player contract 0\.4\.20, which this town's server does not serve yet \(it serves 0\.4\.6\)/);
+  assert.match(r.err, /needs player contract 0\.4\.19, which this town's server does not serve yet \(it serves 0\.4\.6\)/);
 });
