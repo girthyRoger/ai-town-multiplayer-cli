@@ -110,9 +110,12 @@ test('town wait until lonely still works', async () => {
   const idle = { status: 'ok', cursor: 5, events: [], upTo: 5, more: false, held: 0, worldId: 'w1', inWorld: true };
   const r = await once({ before: view(), calls: { wait: { waiting: 'until you are lonely' }, listen: idle } }, ['wait', 'until', 'lonely', '--timeout', '1']);
   const { args } = r.seen.find((c) => c.fn === 'wait');
-  assert.deepEqual([args.until, args.contract], ['lonely', '0.4.17']);
+  assert.deepEqual([args.until, args.contract], ['lonely', '0.4.18']);
   assert.match(r.out, /^You wait until you are lonely\./);
 });
+
+// The causes that help does name, for nothing: how one slept, and a fire (town-b4k.12, first-day.test.mjs).
+const FREE = /night on the ground lowers your mood|falling asleep close to a lit fire/;
 
 test('help says what mood is made of and the three strengths in order, and names no cause', async () => {
   const needs = topicText('needs');
@@ -122,7 +125,7 @@ test('help says what mood is made of and the three strengths in order, and names
   assert.match(said, /from weakest to strongest: a little, somewhat, a lot\./);
   assert.match(said, /Company is not a need: going without it is felt in your mood\. So is hunger at its worst\./);
   const everywhere = [...Object.keys(TOPICS).map(topicText), ...Object.keys(COMMANDS).map(commandText)]
-    .flatMap((p) => p.replace(/\s+/g, ' ').split(/(?<=[.:;]) /)).filter((x) => /\b(?:mood|feelings?)\b/i.test(x)).join('\n');
+    .flatMap((p) => p.replace(/\s+/g, ' ').split(/(?<=[.:;]) /)).filter((x) => /\b(?:mood|feelings?)\b/i.test(x) && !FREE.test(x)).join('\n');
   // The bands of hunger, listed on the page of town character, are not a cause of anything there.
   for (const text of [said, everywhere.replace('hunger (fine, hungry, starving)', 'hunger')]) assert.doesNotMatch(text, /bread|\bbeds?\b|ground|talk|starving|lonely/i);
   // Company is no longer among the needs described.

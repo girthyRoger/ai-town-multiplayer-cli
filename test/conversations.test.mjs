@@ -66,15 +66,15 @@ test('endings name everyone and who ended it; welcome is offered while someone i
   const town = (...args) => new Promise((resolve) => execFile(process.execPath, [fileURLToPath(new URL('../town.mjs', import.meta.url)), ...args],
     { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TZ: 'UTC' } }, (e, out, err) => resolve(out + err)));
 
-  const looked = await town('look');
+  const looked = await town('status');
   const welcomed = await town('welcome', 'Rowan');
   const observed = await town('observe', '--timeout', '1');
   look = after;
-  const later = await town('look');
+  const later = await town('status');
   server.close();
 
   // Sorrel is joining in and nobody has welcomed her; Rowan is welcomed already, by Ada.
-  // Status (typed here by its old name, look) shows who is joining under Conversation, and offers
+  // Status shows who is joining under Conversation, and offers
   // the welcome that is still owed as a command that runs as printed.
   assert.match(looked, /^You: Tess, at \(4, 4\), talking with Ada\.$/m);
   assert.match(looked, /^Conversation: with Ada\. Nobody has spoken yet; you speak first\.\n  Sorrel +walking over to join +not yet welcomed\n  Rowan +walking over to join +welcomed by Ada$/m, looked);

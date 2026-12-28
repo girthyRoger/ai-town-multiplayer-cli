@@ -1,0 +1,46 @@
+You: Tess, at (39, 21), doing nothing, carrying 3 wheat; hungry.
+Coins: 14. Day 12 of 28.
+You have no open commitments.
+Time: afternoon.
+Conversation: none.
+In view:
+  Theo             4 cells west                           free, watering; here since 11:50
+  Rosa             4 cells south-east                     talking with Finn, standing; here since 11:50
+  Finn             5 cells east                           talking with Rosa, standing; here since 11:50
+  Moss             7 cells south-west                     free, walking north, towards you, carrying 12 wheat; here since 11:50
+  tilled soil      right here, by the meadow              Your field, 13 cells: 1 bare; 5 of wheat tall and green; 3 of wheat ripe; 4 of potatoes waiting for water (town harvest)
+  door             1 cell north-east, by the east house   leads into the east house
+  wheat            2 cells south, by the meadow           6 wheat on the ground
+  tilled soil      3 cells west, by the copse             Theo's field, 10 cells: 7 growing; 3 waiting for water
+  wood             4 cells east, by the meadow            9 wood on the ground
+  stand            4 cells south, by the north road
+  windmill         4 cells south-east, the windmill       2 coins a day, not paid for today
+  bread            5 cells east, by the meadow            3 bread on the ground, fresh
+  berry bush       8 cells north-west, by the copse       has berries
+  door             9 cells south-west, by the bakery      leads into the bakery
+  water            10 cells west, by the pond             open water
+  fire pit         11 cells south-west, by the lake       lit, burns for up to a quarter of a day
+  the meadow       you are here                           Open grass in the middle of the map, north of the windmill and east o…
+  the east house   you are next to it                     A small orange house near the middle of the map, just south of the co…
+  the north road   4 cells west                           dirt path: runs south past the bakery and the meadow to the crossroads (4 cells); north past the bakery, the east house, the meadow, the copse, the north-east woods, the cliffs at the falls and the east green to the north edge of the map (24 cells)
+  the windmill     4 cells south-east                     The town's windmill, just south-east of the middle of the map.
+  the south road   5 cells south                          dirt path: runs south past the windmill and the south woods to the south edge of the map (29 cells); west to the crossroads (3 cells)
+  the bakery       6 cells west                           A small bakery in the middle of the map, with a loaf on its hanging s…
+  the crossroads   6 cells south-west                     Where the north road meets the road across the middle of the map, jus…
+  the copse        7 cells north                          A small wood in the north, just south of the north-east woods and eas…
+  and 8 more places further off
+  (the map is 64 by 48 cells: x grows east, y grows south)
+Next:
+  town invite Theo                 ask Theo to talk
+  town join Rosa                   join the conversation Rosa is in
+  town join Finn                   join the conversation Finn is in
+  town invite Moss                 ask Moss to talk
+  town harvest                     reap what is ripe in your field into your arms
+  town move wheat                  walk there, 2 cells south
+  town move berry bush             walk there, 8 cells north-west
+  town door                        go through the door: it leads into the east house
+  town move the north road         walk there, 4 cells west
+  town drop                        put the wheat you carry on the ground, where you stand
+  town move <x> <y>                walk to any cell
+  town commit "<what you'll do>"   keep what you will do next as an open commitment
+  town wait                        block until something happens; this keeps you in the town

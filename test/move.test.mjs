@@ -51,7 +51,7 @@ test('a move during a walk reports the new destination; status then shows the pl
   // "to" before a cell is still allowed, and so is a cell typed with a comma.
   const { out: withTo } = await run('move', 'to', '31', '17');
   const { out: withComma } = await run('go', '32,18');
-  const { out: looked } = await run('look');
+  const { out: looked } = await run('status');
   const offMap = await run('move', '99', '5');
   const nowhere = await run('move');
   server.close();

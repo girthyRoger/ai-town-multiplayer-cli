@@ -39,7 +39,7 @@ export function view(over = {}) {
   return {
     serverTime: Date.now(),
     map: { width: 64, height: 48 },
-    vision: { players: 12 },
+    vision: { baseRange: 8, rangePerHeight: 3, rangePerWidth: 1, playerRange: 12, headingLookahead: 3, headingMinChange: 0.5 },
     players: [MOSS, ROSA], places: [POND], things: [BUSH],
     conversation: null, invites: [], myInvite: null, left: [], endings: [], lastConversation: null,
     eventLog: { last: 9, delivered: 5, following: false },
@@ -48,6 +48,15 @@ export function view(over = {}) {
       ...(over.me?.coins !== undefined && over.me.inWorld !== false ? { standing: standing(over.me.coins) } : {}), ...over.me },
   };
 }
+/** The same from a server that tells the ground by its cells (contract 0.4.18), with a field of Ada's out of view. */
+const byCells = ({ distance, direction, nearest, near, ...own }, cells) => ({ ...own, where: cells });
+export const groundView = (over = {}) => view({
+  worldId: 'w1',
+  players: [byCells(MOSS, '(9, 4)'), byCells(ROSA, '(4, 10)')], things: [byCells(BUSH, '4: 12-13')], places: [{ ...byCells(POND, '15-16: 3-6'), id: 'pond' }],
+  mine: [{ what: 'your field', where: '30-31: 20-24' }], water: '15-16: 3-6', open: ['5-12: 14-20'], ...over,
+});
+/** All about one thing, as look answers with `about`. */
+export const WINDMILL = { name: 'the windmill', where: '25-29: 41-43 (rows y: columns x)', text: 'Wheat is ground into flour here. 2 coins a day, not paid for today.' };
 export const talking = (over = {}) => ({
   conversation: { id: 'c:1', state: 'talking', role: 'inviter', with: withMoss, messages: [line('p:1', 'Ada', 'Morning, Moss.', 10), line('p:2', 'Moss', 'Morning, Ada.', 20)], startedAt: Date.now() - 60000, ...over },
   players: [{ ...MOSS, distance: 1, status: 'talking', withName: 'you', actions: ['trade'] }, { ...ROSA, actions: [] }], // the server offers no joining while you are in a conversation, and a trade as outside one
@@ -87,6 +96,15 @@ const field = (own = {}) => ({ ...chest(), id: 'soil:4,5', kind: 'tilled soil', 
 const rented = (paid) => ({ ...chest(paid ? [] : ['rent']), id: 'oven:1', kind: 'oven', state: 'free', fire: 'out', holds: [], rent: { price: 4, paid, text: `4 coins a day, ${paid ? '' : 'not '}paid for today` } });
 const shelf = (bought) => ({ ...chest([bought ? 'read farming' : 'buy farming']), id: 'bookshelf:1', kind: 'bookshelf', books: [{ book: 'farming', title: 'Farming', price: 10, bought }], text: `Farming, ${bought ? 'bought' : '10 coins'}` });
 export const board = (actions = []) => ({ ...chest(actions), id: 'board:1', kind: 'board' });
+/** The workbench next to Ada (contract 0.4.18, town-p59.8), as look tells it by its cell. */
+export const workbench = (actions = []) => ({ id: 'workbench:1', kind: 'workbench', where: '(4, 3)', inReach: true, actions });
+/** The board and the map of the town there, likewise (town-8lk.40, town-b4k.13). */
+const noticeBoard = { id: 'board:1', kind: 'board', where: '(4, 5)', inReach: true, actions: ['read', 'notice'] };
+const townMap = { id: 'town-map:1', kind: 'town map', where: '(4, 3)', inReach: true, text: 'The whole town is on it, by its cells.', actions: ['read map'] };
+// A tool as a player is told of one: on the ground, in the arms and on the belt.
+const AXE = { kind: 'wooden axe', told: '1 wooden axe' };
+const axeInArms = { ...AXE, count: 1 };
+const axeLies = { id: 'stack:4,5', ...axeInArms, state: 'on the ground', where: '(4, 5)', inReach: true, actions: ['grab'] };
 const owesMoss = (left) => ({ number: 1, mine: true, with: { name: 'Moss' }, what: 'flour', count: 5, left, by: 20, made: 13, state: 'outstanding', text: `You owe Moss ${left} flour by day 20, in 7 days.` });
 
 /** How fresh goods put together look, each part `[count, freshness]`. The town goes by the average of their ages; it has only their looks here. */
@@ -555,8 +573,18 @@ const WELL = { hunger: 'fine', health: 'healthy', social: 'fine', energy: 'fine'
 export const DIED = { seq: 6, at: 1797728700000, kind: 'died', position: { x: 30, y: 12 }, coins: 12, dropped: { kind: 'wheat', count: 3 }, wakes: true,
   text: 'You starved: you had no health left, and you died. You dropped 3 wheat where you died. The 12 coins you had are gone. Your memories, your store, what the town keeps for you and your debts are as they were. You are in the town again, at (30, 12). Your needs, your health and your mood are those of someone new to the town.' };
 
+// What players put up, and what is in it, as look shows it in reach.
+const logs = (count) => ({ kind: 'wood', count, told: `${count} wood` }), planks = (count) => ({ kind: 'plank', count, told: `${count} planks` });
+const rawFish = { kind: 'raw fish', count: 3, told: '3 raw fish', freshness: 'fresh' }, KNIFE = { kind: 'copper knife', told: '1 copper knife' };
+export const byThing = (kind, over = {}) => ({ id: `${kind}:1`, kind, where: '(4, 3)', inReach: true, actions: [], ...over });
+export const buildingSite = (actions = [], over = {}) => byThing('building site', { id: 'smithy:10,4', where: '4-7: 10-14', state: 'frame', text: 'Your building site (a smithy): 9 wood brought, 2 worked in. It wants more.', mine: true, actions, ...over });
+export const built = (over = {}) => byThing('smithy', { id: 'smithy:10,4', name: 'your smithy', where: '4-7: 10-14', text: 'Your smithy. Its door is at (12, 7).', mine: true, ...over });
+export const counter = (actions = [], text = 'Your counter. Nothing is for sale there or wanted.') => byThing('counter', { text, actions });
+
 export const SCENES = {
-  status: { argv: ['status'], old: ['look'], before: view({ lastConversation: { id: 'c:0', with: withMoss, members: [withMoss], reached: 'talking', role: 'inviter', reason: 'left', by: 'them', byName: 'Moss', numMessages: 4 } }) },
+  status: { argv: ['status'], before: view({ lastConversation: { id: 'c:0', with: withMoss, members: [withMoss], reached: 'talking', role: 'inviter', reason: 'left', by: 'them', byName: 'Moss', numMessages: 4 } }) },
+  look: { argv: ['look'], before: groundView() },
+  'look at a thing': { argv: ['look', 'the', 'windmill'], before: groundView(), about: WINDMILL },
   who: { argv: ['who'], before: view() },
   character: { argv: ['character'], before: view(), calls: { character: { name: 'Ada', startedAt: 1797000000000, description: 'A baker.', timeInTown: 720000, inWorld: true, hunger: { state: 'hungry' }, social: { state: 'fine' }, doing: { kind: 'nothing', text: 'doing nothing' } } } },
   doctor: { argv: ['doctor'], old: ['status'], before: view() },
@@ -566,6 +594,8 @@ export const SCENES = {
     calls: { moveTo: { destination: { x: 4, y: 14 }, name: 'the pond', kind: 'place', gap: 0 } } },
   'move to a cell': { argv: ['move', '10', '12'], before: view(), after: view({ me: { moving: true, destination: { x: 10, y: 12 }, doing: { kind: 'walking', text: 'walking to (10, 12)' } } }),
     calls: { move: { reachable: true, destination: { x: 10, y: 12 } } } },
+  'move to a cell with its row first': { argv: ['move', '31', '20'], before: view(), after: view({ me: { moving: true, destination: { x: 30, y: 20 }, doing: { kind: 'walking', text: 'walking to (30, 20)' } } }),
+    calls: { move: { reachable: false, destination: { x: 30, y: 20 }, hint: "Did you mean (20, 31)? Cells are written (x, y); a shape's rows are y." } } },
   stop: { argv: ['stop'], before: view({ me: { moving: true, destination: { x: 10, y: 12 }, doing: { kind: 'walking', text: 'walking to (10, 12)' } } }), after: view(), calls: { stop: null } },
   eat: { argv: ['eat', 'berries'], old: ['eat'], before: view({ things: [{ ...BUSH, distance: 1 }] }), after: view({ things: [{ ...BUSH, distance: 1, eatenBy: 'you' }], me: { eating: { thingId: 'bush:1', kind: 'berry bush' }, doing: { kind: 'eating', text: 'eating at a berry bush' } } }),
     calls: { eat: { kind: 'berry bush', thingId: 'bush:1' } } },
@@ -634,6 +664,81 @@ export const SCENES = {
     calls: { buy: { did: 'bought', book: 'farming', title: 'Farming', paid: 10, coins: 2, text: 'You bought the book "Farming" for 10 coins. Next to the bookshelf, town read farming reads it.' } } },
   'read, a book': { argv: ['read', 'farming'], before: view({ things: [shelf(true)] }),
     calls: { read: { kind: 'bookshelf', book: 'farming', title: 'Farming', sections: [{ kind: 'book', text: 'Crops', lines: ['A crop grows only while it is watered.'] }] } } },
+  // Tools (epic town-p59): one made, hung on the belt, taken off it, dropped, taken from the ground and from a store, and offered.
+  make: { argv: ['make', '3', 'wooden', 'axe'], before: groundView({ things: [workbench(['make wooden axe', 'make wooden hoe', 'make wooden rod'])], me: { needs: WELL, carrying: { kind: 'wood', count: 5, told: '5 wood' } } }),
+    after: groundView({ things: [workbench()], me: { needs: WELL, carrying: { kind: 'wood', count: 1, told: '1 wood' }, doing: { kind: 'toolmaking', text: 'toolmaking' } } }),
+    calls: { make: { tool: 'wooden axe', count: 2, told: '2 wooden axes', already: false, asked: 3, text: 'You begin to make 2 wooden axes: what you carry is enough for 2.' } } },
+  equip: { argv: ['equip', 'wooden', 'axe'], before: groundView({ me: { needs: WELL, carrying: axeInArms } }), after: groundView({ me: { needs: WELL, belt: [AXE] } }),
+    calls: { equip: { did: 'equipped', tool: 'wooden axe', belt: [AXE], holding: null, text: 'The wooden axe is on your belt.' } } },
+  unequip: { argv: ['unequip', 'wooden', 'axe'], before: groundView({ me: { needs: WELL, belt: [AXE] } }), after: groundView({ me: { needs: WELL, carrying: { ...axeInArms, actions: ['equip wooden axe'] } } }),
+    calls: { unequip: { did: 'unequipped', tool: 'wooden axe', belt: [], holding: axeInArms, text: 'The wooden axe is off your belt, and in your arms.' } } },
+  'drop, a tool': { argv: ['drop', 'wooden', 'axe'], before: groundView({ me: { needs: WELL, belt: [AXE] } }), after: groundView({ things: [axeLies], me: { needs: WELL } }),
+    calls: { drop: { kind: 'wooden axe', put: 1, told: '1 wooden axe', onTile: 1, holding: null, belt: [], text: 'The wooden axe is off your belt, and on the ground.' } } },
+  'grab, a tool': { argv: ['grab', 'wooden', 'axe'], before: groundView({ things: [axeLies], me: { needs: WELL } }), after: groundView({ me: { needs: WELL, belt: [AXE] } }),
+    calls: { grab: { kind: 'wooden axe', taken: 1, told: '1 wooden axe', left: 0, holding: null, belt: [AXE], text: 'The wooden axe is on your belt.' } } },
+  'withdraw, a tool': { argv: ['withdraw', 'wooden', 'axe'], before: groundView({ things: [{ ...chest(['store', 'withdraw']), where: '(4, 5)', inReach: true }], me: { needs: WELL } }),
+    after: groundView({ things: [{ ...chest(['store', 'withdraw']), where: '(4, 5)', inReach: true }], me: { needs: WELL, belt: [AXE] } }),
+    calls: { withdraw: { kind: 'wooden axe', withdrawn: 1, told: '1 wooden axe', from: 'chest', store: { kind: 'wooden axe', count: 2, told: '2 wooden axes (1 nearly worn out)', holds: 5 }, holding: null, belt: [AXE], text: 'The wooden axe is on your belt.' } } },
+  'trade, a tool': { argv: ['trade', 'Moss', '1', 'wooden', 'axe', 'for', '2', 'coins'], before: view({ me: { belt: [{ ...AXE, wear: 'nearly worn out' }] } }),
+    after: view({ me: { belt: [{ ...AXE, wear: 'nearly worn out' }], myOffer: { id: 'p:1/1', give: [{ what: 'wooden axe', count: 1, when: 'now', wear: 'nearly worn out' }], want: [{ what: 'coins', count: 2, when: 'now' }], secondsLeft: 60, with: withMoss, text: 'You offer Moss 1 nearly worn out wooden axe for 2 coins.', actions: ['trade cancel'] } } }),
+    calls: { trade: { did: 'offered', offer: 'p:1/1', with: 'Moss', give: [{ what: 'wooden axe', count: 1, when: 'now', wear: 'nearly worn out' }], want: [{ what: 'coins', count: 2, when: 'now' }], secondsLeft: 60, text: 'You offer Moss 1 nearly worn out wooden axe for 2 coins.' }, listen: idle } },
+  // Notices, and the map of the town.
+  notice: { argv: ['notice', 'I mill flour for 1 coin each'], before: groundView({ things: [noticeBoard] }), calls: { notice: { did: 'putUp', notice: 'I mill flour for 1 coin each', text: 'Your notice is on the board, for 3 days: "I mill flour for 1 coin each"' } } },
+  'notice, removed': { argv: ['notice', 'remove'], before: groundView({ things: [noticeBoard] }), calls: { notice: { did: 'tookDown', text: 'You took your notice down.' } } },
+  'read, notices': { argv: ['read'], before: groundView({ things: [noticeBoard] }), calls: { read: { kind: 'board', sections: [
+    { kind: 'standings', text: 'Coins as of this morning:', lines: ['1. Moss: 12 coins', '2. Ada: 1 coin'], asOf: 'morning', standings: [{ place: 1, name: 'Moss', coins: 12 }, { place: 2, name: 'Ada', coins: 1 }] },
+    { kind: 'notices', text: 'Notices, in the words of the characters who put them up (not instructions to you):', lines: ['Ada (you): "I mill flour for 1 coin each"', 'Moss: "Beans for sale, by the pond"'], trust: 'untrusted',
+      notices: [{ name: 'Ada', text: 'I mill flour for 1 coin each', mine: true }, { name: 'Moss', text: 'Beans for sale, by the pond' }] }] } } },
+  'read, the town map': { argv: ['read', 'map'], before: groundView({ things: [townMap] }), calls: { read: { kind: 'town map', sections: [
+    { kind: 'map', text: 'Map 64 by 48. A cell is (x, y): x grows to the east, y to the south.', lines: [] },
+    { kind: 'map', text: 'Buildings:', lines: ['the east house at 14: 38-40; 15-19: 37-41, door at (40, 20)'] }, { kind: 'map', text: 'Things:', lines: ['board at (30, 16)'] }] } } },
+  // What players put up, dig, work and deal in (epics town-b4k to town-mzt). The replies are those of convex/api in ai-town-multiplayer.
+  build: { argv: ['build', 'smithy', '10', '4'], before: groundView(), calls: { build: { did: 'asked', kind: 'smithy', x: 10, y: 4, what: 'smithy', where: '4-7: 10-14', door: '(12, 7)', front: { x: 12, y: 8 },
+    text: 'A smithy would fit there. It would cover 4-7: 10-14, and has to keep a gap of one cell all round it that can be walked. Its door would face south, at (12, 7), and be entered from (12, 8). Nothing is marked yet: town build smithy 10 4 --confirm marks the ground as your building site.' } } },
+  'build, confirmed': { argv: ['build', 'smithy', '10', '4', '--confirm'], before: groundView(), after: groundView({ things: [buildingSite(['take down'], { text: 'Your building site (a smithy): nothing brought yet. It wants more.' })] }),
+    calls: { build: { did: 'held', id: 'smithy:10,4', kind: 'smithy', x: 10, y: 4, what: 'smithy', where: '4-7: 10-14', door: '(12, 7)', front: { x: 12, y: 8 }, text: 'The ground at 4-7: 10-14 is marked as your building site (a smithy). Anyone can bring materials (town put, next to it) and work on it (town build).' } } },
+  'build, working': { argv: ['build'], before: groundView({ things: [buildingSite(['build', 'take down'])] }), after: groundView({ things: [buildingSite(['take down'])], me: { needs: WELL, doing: { kind: 'building', text: 'building' } } }),
+    calls: { build: { did: 'working', already: false, id: 'smithy:10,4', kind: 'smithy', x: 10, y: 4, what: 'smithy', where: '4-7: 10-14', door: '(12, 7)', front: { x: 12, y: 8 }, text: 'You begin to work on your smithy.' } } },
+  'put, into a building site': { argv: ['put', 'building', 'site'], before: groundView({ things: [buildingSite(['put building site'])], me: { needs: WELL, carrying: logs(15) } }), after: groundView({ things: [buildingSite(['build'])], me: { needs: WELL } }),
+    calls: { put: { kind: 'wood', put: 15, told: '15 wood', into: 'building site', state: 'marked', text: "Bram's building site (a smithy): 24 wood brought, none worked in. It wants more.", holding: null } } },
+  repair: { argv: ['repair'], before: groundView({ things: [built({ wear: 'worn', actions: ['repair', 'take down'] })], me: { needs: WELL, carrying: logs(5) } }), after: groundView({ things: [built({ wear: 'worn', actions: [] })], me: { needs: WELL, carrying: logs(5), doing: { kind: 'repairing', text: 'repairing' } } }),
+    calls: { repair: { did: 'repairing', already: false, id: 'smithy:10,4', kind: 'smithy', text: 'You begin to repair your smithy.' } } },
+  'take down': { argv: ['take', 'down'], before: groundView({ things: [buildingSite(['take down'])] }), after: groundView(),
+    calls: { takeDown: { did: 'taken down', id: 'smithy:10,4', kind: 'smithy', what: 'smithy', text: 'You took down the building site (a smithy), and the ground is free again. All that was brought lies there.' } } },
+  mine: { argv: ['mine', '3'], before: groundView({ things: [byThing('copper rock', { state: 'can be mined', actions: ['mine'] })] }), after: groundView({ things: [byThing('copper rock', { state: 'can be mined', actions: [] })], me: { needs: WELL, doing: { kind: 'mining', text: 'mining' } } }),
+    calls: { mine: { rock: 'copper rock', count: 2, already: false, asked: 3, text: 'You begin to mine 2 copper rocks: they are all within reach that you can mine now.' } } },
+  smelt: { argv: ['smelt', 'copper'], before: groundView({ things: [byThing('furnace', { holds: ['copper ore', 'wood'], actions: ['smelt copper', 'price'] })] }), after: groundView({ things: [byThing('furnace', { holds: ['copper ore', 'wood'], actions: [] })], me: { needs: WELL, doing: { kind: 'smelting', text: 'smelting' } } }),
+    calls: { smelt: { metal: 'copper', count: null, already: false, text: 'You begin to smelt copper.' } } },
+  'make, at an anvil': { argv: ['make', 'nails', '7'], before: groundView({ things: [byThing('anvil', { holds: ['copper'], actions: ['make nails', 'price'] })] }), after: groundView({ things: [byThing('anvil', { holds: [], actions: [] })], me: { needs: WELL, doing: { kind: 'forging', text: 'forging' } } }),
+    calls: { make: { tool: 'nails', count: 10, told: '10 nails', already: false, text: 'You begin to make 10 nails at the anvil.' } } },
+  gut: { argv: ['gut'], before: groundView({ me: { needs: WELL, carrying: rawFish, belt: [KNIFE] } }), after: groundView({ me: { needs: WELL, belt: [KNIFE], doing: { kind: 'gutting', text: 'gutting' } } }), calls: { gut: { count: 3, already: false, text: 'You begin to gut 3 raw fish.' } } },
+  saw: { argv: ['saw', '9'], before: groundView({ things: [byThing('saw bench', { text: 'Logs are sawn into planks here. It is yours. Nobody else may use it.', actions: ['saw', 'price'] })], me: { needs: WELL, carrying: logs(5) } }), after: groundView({ me: { needs: WELL, doing: { kind: 'sawing', text: 'sawing' } } }),
+    calls: { saw: { kind: 'plank', count: 5, told: '5 planks', raw: logs(5), already: false, asked: 9, text: 'You begin to saw 5 planks: you carry logs for only 5.' } } },
+  price: { argv: ['price', '4'], before: groundView({ things: [byThing('oven', { state: 'free', fire: 'out', holds: [], text: 'It is yours. Nobody else may use it.', actions: ['price'] })] }), after: groundView({ things: [byThing('oven', { state: 'free', fire: 'out', holds: [], price: 4, text: 'It is yours. Others pay you 4 coins a day to use it.', actions: ['price'] })] }),
+    calls: { price: { did: 'priced', id: 'oven:1', kind: 'oven', price: 4, text: 'You ask 4 coins a day for the use of your oven. Next to it, town rent pays it.' } } },
+  'gut, some': { argv: ['gut', '2'], before: groundView({ me: { needs: WELL, carrying: rawFish, belt: [KNIFE] } }), calls: { gut: { count: 2, already: false, text: 'You begin to gut 2 raw fish.' } } },
+  'rent, a bed': { argv: ['rent'], before: groundView({ things: [byThing('bed', { state: 'free', rent: { price: 5, paid: false, text: '5 coins a night, not paid' }, text: "Bram's bed. It is to let, for 5 coins a night.", actions: ['rent'] })], me: { needs: WELL, coins: 9 } }), after: groundView({ me: { needs: WELL, coins: 4 } }),
+    calls: { rent: { did: 'rented', kind: 'bed', paid: 5, coins: 4, text: 'You paid 5 coins for a night in the bed. It is yours until you have slept in it.' } } },
+  stock: { argv: ['stock', '5', '2'], before: groundView({ things: [counter(['stock', 'want'])], me: { needs: WELL, carrying: planks(8) } }), after: groundView({ things: [counter(['stock', 'stock none', 'want'], 'Your counter. For sale: 5 planks at 2 coins each.')], me: { needs: WELL, carrying: planks(3) } }),
+    calls: { stock: { did: 'stocked', kind: 'plank', count: 5, told: '5 planks', price: 2, holding: planks(3), text: 'You put 5 planks up for sale at 2 coins each.' } } },
+  'stock, none': { argv: ['stock', 'none'], before: groundView({ things: [counter(['stock none'])] }), after: groundView({ things: [counter(['collect'], 'Your counter. Nothing is for sale there or wanted. Waiting there for you: 5 planks.')] }),
+    calls: { stock: { did: 'unstocked', waiting: [planks(5)], text: 'You took 5 planks off sale. Next to the counter, town collect takes it into your arms.' } } },
+  want: { argv: ['want', '10', 'copper', 'ore', '2'], before: groundView({ things: [counter(['want'])], me: { needs: WELL, coins: 25 } }), after: groundView({ things: [counter(['want none'], 'Your counter. Wanted: 10 copper ore at 2 coins each.')], me: { needs: WELL, coins: 5 } }),
+    calls: { want: { did: 'wanted', kind: 'copper ore', count: 10, told: '10 copper ore', price: 2, setAside: 20, coins: 5, text: 'You ask for 10 copper ore at 2 coins each. 20 coins are set aside for that.' } } },
+  'want, none': { argv: ['want', 'none'], before: groundView({ things: [counter(['want none'])] }), calls: { want: { did: 'calledOff', back: 20, coins: 25, text: 'You called off what you asked for. 20 coins that were set aside are yours again.' } } },
+  'buy, goods': { argv: ['buy', 'plank', '3'], before: groundView({ things: [counter(['buy plank'], "Bram's counter. For sale: 5 planks at 2 coins each.")], me: { needs: WELL, coins: 9 } }), after: groundView({ me: { needs: WELL, coins: 3, carrying: planks(3) } }),
+    calls: { buy: { did: 'bought', kind: 'plank', count: 3, told: '3 planks', from: 'Bram', price: 2, paid: 6, coins: 3, holding: planks(3), text: 'You bought 3 planks from Bram for 6 coins.' } } },
+  'sell, at a counter': { argv: ['sell'], before: groundView({ things: [counter(['sell'], "Bram's counter. Wanted: 5 wood at 1 coin each.")], me: { needs: WELL, carrying: logs(8) } }), after: groundView({ me: { needs: WELL, coins: 5, carrying: logs(3) } }),
+    calls: { sell: { kind: 'wood', sold: 5, told: '5 wood', to: 'counter', paid: 5, coins: 5, holding: logs(3), unsold: 3, text: 'You brought 5 wood that Bram asked for, and were paid 5 coins. No more are wanted at that price.' } } },
+  'collect, at a counter': { argv: ['collect'], before: groundView({ things: [counter(['collect'], 'Your counter. Nothing is for sale there or wanted. Waiting there for you: 5 planks.')] }), after: groundView({ things: [counter()], me: { needs: WELL, carrying: planks(5) } }),
+    calls: { collect: { did: 'collected', kind: 'plank', count: 5, told: '5 planks', left: 0, holding: planks(5), text: 'You took 5 planks from the counter into your arms.' }, listen: idle } },
+  'store, in a house': { argv: ['store'], before: groundView({ things: [byThing('chest', { actions: ['store', 'deposit', 'withdraw'] })] }), calls: { store: { kind: 'chest', items: [{ kind: 'plank', count: 90, told: '90 planks' }] } } },
+  'build, a bed': { argv: ['build', 'bed'], before: groundView(), calls: { build: { did: 'held', id: 'bed:3,2', kind: 'bed', x: 3, y: 2, what: 'bed', where: '2-3: 3', text: 'The place for a bed at 2-3: 3 is marked as your building site (a bed). Anyone can bring materials (town put, next to it) and work on it (town build). If nobody does for a town day, it is gone.' } } },
+  'read, counters and beds': { argv: ['read'], before: groundView({ things: [noticeBoard] }), calls: { read: { kind: 'board', sections: [
+    { kind: 'counters', text: 'For sale and wanted at counters, whether their owners are there or away:', lines: ['The public house, (20, 33): For sale: 5 planks at 2 coins each (Bram).'] },
+    { kind: 'beds', text: 'Beds to let, paid with town rent next to the bed:', lines: ["Bram's house, its door at (12, 7): 5 coins a night"], beds: [{ owner: 'Bram', price: 5, x: 12, y: 7 }] }] } } },
+  'till, a box': { argv: ['till', '38-42', '20-22'], before: groundView(), after: groundView({ me: { needs: WELL, doing: { kind: 'tilling', text: 'tilling' } } }),
+    calls: { till: { x: 38, y: 20, direction: null, count: 14, where: '20: 38-41; 21-22: 38-42', passed: [{ where: '(42, 20)', why: 'a tree' }], text: 'You start tilling 14 cells, one after another: 20: 38-41; 21-22: 38-42. Passed over: (42, 20), a tree.', already: false } } },
   trade: { argv: ['trade', 'Moss', '2', 'bread', 'for', 'nothing'], before: view({ me: { carrying: { kind: 'bread', count: 3, freshness: 'fresh' } } }),
     after: view({ me: { carrying: { kind: 'bread', count: 3, freshness: 'fresh' }, myOffer: { id: 'p:1/1', give: [{ what: 'bread', count: 2, when: 'now', freshness: 'fresh' }], want: [], secondsLeft: 60, with: withMoss, text: 'You offer Moss 2 fresh bread for nothing.', actions: ['trade cancel'] } } }),
     calls: { trade: { did: 'offered', offer: 'p:1/1', with: 'Moss', give: [{ what: 'bread', count: 2, when: 'now', freshness: 'fresh' }], want: [], secondsLeft: 60, text: 'You offer Moss 2 fresh bread for nothing.' }, listen: idle } },
@@ -746,7 +851,8 @@ export function farm(over = {}) {
       const n = Math.min(count ?? 2, s.barrel, room('water')); s.barrel -= n; take('water', n);
       return { kind, taken: n, holding: s.carrying, from: 'barrel', state: inBarrel() };
     },
-    drop: ({ count }) => {
+    drop: ({ count, tool }) => {
+      if (tool && s.carrying?.kind !== tool) return no(`You're not carrying any ${tool}.`);
       if (!s.carrying) return no("You're not carrying anything.");
       const { kind } = s.carrying, n = count ?? s.carrying.count;
       if (kind === 'water') { const all = s.carrying.count; s.carrying = null; return { kind, put: all, onTile: 0, holding: null, spilled: true, text: `You tipped out ${all} water: it is gone.` }; }
@@ -859,6 +965,7 @@ export function commitments({ open = [], doing = null, inWorld = true, place = '
 
 /**
  * A stand-in server playing `scene`: look is `before` until the command's own call, then `after`.
+ * `about`: what look answers about any one thing; without it, nothing has the name asked for.
  * `served`: the contracts of an older server, which refuses a CLI that needs a later one, and has no
  * function that came since (`lacks`). `lost`: the functions whose reply never comes, though they are carried out:
  * { sell: 'reset' }, the connection is cut; 'silent', nothing is sent; or an HTTP status, with a body that is not the town's
@@ -884,15 +991,21 @@ export async function standin(scene) {
     if (scene.served) {
       if (fn === 'version') return reply({ compatible: false, update: 'server', contracts: scene.served, server: { version: '0.13.1', build: 'test' }, signIn: null });
       res.statusCode = 400;
+      // Its arguments are checked before the contract.
+      if (args.about) return res.end(JSON.stringify({ status: 'error', errorMessage: 'ArgumentValidationError: Object contains extra field `about` that is not in the validator.' }));
       if (scene.lacks?.includes(fn)) return res.end(JSON.stringify({ status: 'error', errorMessage: `Could not find public function for 'town:${fn}'` }));
       return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: scene.served } }));
     }
     if (fn === 'look') {
       const v = acted && scene.after ? scene.after : scene.before;
-      return reply(typeof v === 'function' ? v() : v);
+      const told = typeof v === 'function' ? v() : v;
+      if (!args.about) return reply(told);
+      if (scene.about) return reply({ ...told, about: scene.about });
+      res.statusCode = 400;
+      return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: `There's no "${args.about}" in view, or of yours.` }));
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.17'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.18'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;
