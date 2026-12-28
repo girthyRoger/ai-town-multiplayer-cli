@@ -976,7 +976,7 @@ REMEMBER
   close      Close a commitment, keeping a memory of what happened, in your own words
   dream      Asleep, go over your fading memories, or fold some into one new memory
 
-MORE     sit, draughts, character, quit, logout, doctor, update, access
+MORE     stairs, sit, draughts, character, quit, logout, doctor, update, access
 FLAGS    --help (-h)    --json    --version (-v)
 
 LEARN MORE
@@ -1127,7 +1127,7 @@ WHAT HAPPENS
   You start walking and are told where to. Then let the town wake you: you are told when you
   arrive, or stop short and why. <name> is anyone or anything in view, or a place named on the
   route of a road in view; "berry bush" is the nearest one in view that has berries; "door",
-  "bed", "wheat", "tilled soil", "water", "oven", "stand", "chest", "board", "bookshelf",
+  "stairs", "bed", "wheat", "tilled soil", "water", "oven", "stand", "chest", "board", "bookshelf",
   "counter", "fishing spot", "raw fish", "tree", "stump", "wood" and "campfire" are the nearest
   in view, as is any other thing by the name In view gives it; "bare soil" and "ripe crop" are the
   nearest in a field of your own. x grows east, y grows south.
@@ -1140,6 +1140,7 @@ REFUSED WHEN
   the cell is off the map                       the refusal gives the map size, or the cell you may have meant
   the cell is in a room and you are not (or the other way round)
                                                 town move door, then town door
+  the cell is on the other floor                town move stairs, then town stairs
   you are asleep                                town stop gets you up
 
 ALSO WORKS AS
@@ -1269,7 +1270,7 @@ REFUSED WHEN
                                                 town door again
 
 SEE ALSO
-  town move, town sleep, town help day
+  town move, town stairs, town sleep, town help day
 ```
 
 ### town watch
@@ -3233,6 +3234,31 @@ REFUSED WHEN
 
 SEE ALSO
   town remember, town recall, town sleep, town help memory
+```
+
+### town stairs
+
+```text
+Go up or down the stairs next to you, in a smithy, a bakery or a mill.
+
+USAGE
+  town stairs
+
+EXAMPLES
+  town stairs
+
+WHAT HAPPENS
+  You come out at the end of the stairs on the other floor, and are told who and what is in view
+  there. Anyone may go up, for nothing. Nobody sees or hears from one floor to the other, and an
+  invite does not reach it. The only way out from upstairs is down the stairs. A walk and any
+  work of yours end.
+
+REFUSED WHEN
+  no stairs are next to you   town move stairs
+  you are in a conversation   town leave
+
+SEE ALSO
+  town move, town door
 ```
 
 ### town sit
