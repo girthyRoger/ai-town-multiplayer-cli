@@ -1078,7 +1078,7 @@ function thingRows(things) {
 function groundBlock(v, { people, things, whole, hungry, heard }) {
   const ps = v.players || [], ts = (v.things || []).slice(0, things), pls = whole ? v.places || [] : [];
   const more = ps.slice(people), left = (v.things || []).length - ts.length;
-  const yours = new Set(v.mine.map((m) => m.where)), isYours = (t) => t.mine || yours.has(t.where);
+  const isYours = (t) => t.mine || v.mine.some((m) => m.where === t.where && m.what === t.name);
   const own = ts.filter(isYours);
   const told = new Set(ts.map((t) => t.where)), named = new Set(pls.map((p) => p.name));
   const near = pls.filter((p) => !p.far), far = pls.filter((p) => p.far);
@@ -2737,19 +2737,14 @@ async function cmdEat() {
 async function cmdSleep() {
   const r = await mutate('sleep', because());
   const view = await confirm((v) => !!v.me.asleep, 3000).then((c) => c.view, () => null);
-  // The reply is given before the town has laid you down: the bed may be lost to another meanwhile, and then you are not asleep.
-  if (view && !view.me.asleep) await notAsleep();
+  // The reply is given before the town has laid you down. The bed may be lost to another meanwhile: then the event `notDone` says why.
+  const news = view && !view.me.asleep ? await newEvents() : [], lost = news.find((e) => e.kind === 'notDone' && e.command === 'sleep');
+  if (lost) fail(eventText(lost), { context: since(news.filter((e) => e !== lost)), hint: ['town sleep     in a free bed next to you, else on the ground', 'town status    shows where you are and what you can do'] });
   // And where you do sleep is said by how things stand after.
   const on = view?.me.sleepingOn;
   if (on && on !== r.on) Object.assign(r, { on, where: on === 'bed' ? 'in a bed' : 'on the ground' });
   done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when you become starving, weak or dying; town stop gets you up sooner.`, droppedLine(r),
-    r.fading ? `You have ${r.fading} fading memories to go over while you sleep: town dream` : ''].filter(Boolean), { json: r });
-}
-
-/** Told that you sleep, and awake after all: why, in the town's sentence (the event `notDone`), with whatever else waited. */
-async function notAsleep() {
-  const news = await newEvents(), why = news.find((e) => e.kind === 'notDone' && e.command === 'sleep');
-  fail(why ? eventText(why) : 'You are not asleep.', { context: since(news.filter((e) => e !== why)), hint: ['town sleep     in a free bed next to you, else on the ground', 'town status    shows where you are and what you can do'] });
+    r.fading ? `You have ${r.fading} fading memories to go over while you sleep: town dream` : ''].filter(Boolean), { json: r, news });
 }
 
 // Sit down at the draughts table next to you (town-7lw.1), on the nearest free chair.
@@ -3357,13 +3352,12 @@ async function cmdWatch() {
   const l = listener(true);
   const beat = heartbeats();
   const note = (s) => (flags.json ? process.stderr.write(s + '\n') : out(s));
-  let remade = false;
   // One read. While there is no town, it is waited for: said once, in the town's words, and once more when there is one again.
   const read = async (args, ...rest) => {
     for (let away = false; ; await sleep(NO_TOWN_RETRY_MS)) {
       try {
         const got = await reading(() => l.read({ ...(away ? { replace: true } : args), observe: true }), ...rest);
-        if (away) { remade = true; note('The town is back.'); }
+        if (away) note('The town is back.');
         return got;
       } catch (e) {
         if (!(e instanceof Fail) || !NO_TOWN.test(e.message)) throw e;
@@ -3379,7 +3373,7 @@ async function cmdWatch() {
   let world = r.worldId;
   const stop = async () => { try { await l.release(after); } catch {} process.exit(0); };
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, stop);
-  const startedInTown = r.inWorld;
+  const startedInTown = r.inWorld, startedIn = world;
   if (startedInTown) note(`${r.tookOver ? `Took over from the watch started at ${hhmmss(r.tookOver.since)}. ` : ''}Watching after #${after}: each time the town wakes you, what happened and how things stand. Act on a wake, then end your turn. This goes on until you leave the town or stop it (Ctrl-C); if its lines do not wake you, stop it and use town wait.`);
   let trouble = false;
   for (;;) {
@@ -3411,7 +3405,7 @@ async function cmdWatch() {
     // the lease go (town-bdq).
     if (!r.inWorld && !r.more) {
       try { await l.release(after); } catch {}
-      if (startedInTown) { note(remade ? REMADE_TOWN : LEFT_TOWN); process.exit(0); }
+      if (startedInTown) { note(world === startedIn ? LEFT_TOWN : REMADE_TOWN); process.exit(0); }
       fail('You are not in the town, so there is nothing to watch.', { hint: ['town enter    then: town watch'] });
     }
     beat();

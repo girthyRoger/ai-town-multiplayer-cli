@@ -138,7 +138,9 @@ test('the busy spot by its cells is no longer than it was by distances; the firs
 });
 
 // crowded-spot-ground.json: what stood around (51, 26) in the town that the end-to-end run built up (40 things and more, 11 places), put
-// together from the replies recorded there so that CLI 0.20.0 as it was prints the reply it gave there, to the letter. Its view took
+// together, for no reply was kept from that very spot, out of those recorded around it, so that CLI 0.20.0 as it was prints what it
+// printed there, to the letter. Modelled on others of their kind, for no recorded reply has them, are two doors, two workbenches, two
+// campfires, and the houses at (49, 1) and (55, 1) with their places; the rest is as the server sent it, but for reach. Its view took
 // 4,410 characters, where CLI 0.19.1 took 2,324 for the old form.
 const CROWDED = 2700;
 
