@@ -632,8 +632,24 @@ const inTurn = (n, what = '', then = '') => (n === 1 ? '' : `, one ${what}after 
 const coins = (n) => `${n} coin${n === 1 ? '' : 's'}`;
 // Where someone or something is: its cells, as the server tells them (`where`, contract 0.4.18): "(30, 16)", or a shape
 // row by row, "20: 38, 41-42; 21: 38-42". From a server from before, the distance and 8-way direction it reports.
+/**
+ * A shape as it is printed, with its axes named in its first row: "y 20: x 38, 41-42; 21: 38-42". A cell is (x, y), and what one types
+ * is x first, so that a shape without them was read the wrong way round, and walked to so (the end-to-end run, F-1). Named in every
+ * row, they made the busy spot longer than it may be.
+ */
+const shown = (cells) => (/^\d/.test(cells ?? '') ? `y ${cells.replace(': ', ': x ')}` : cells);
+/** Said once wherever a shape is printed; the town's own sentences have them without the names of the axes. */
+const SHAPE_KEY = 'a shape is told as y: x; town move takes x, then y';
+const HAS_SHAPE = /(?:^|[\s(])\d+(?:-\d+)?: (?:x )?\d+(?:-\d+)?(?=[,;.\s)]|$)/;
+const shapeKey = (lines) => (lines.some((l) => HAS_SHAPE.test(l)) ? [`  (${SHAPE_KEY})`] : []);
+/** The cells of one, as "x,y". */
+const cellsIn = (where) => {
+  const range = (text) => { const [from, to = from] = text.split('-').map(Number); return Array.from({ length: to - from + 1 }, (_, i) => from + i); };
+  const point = /^\((\d+), (\d+)\)$/.exec(where);
+  return point ? [`${point[1]},${point[2]}`] : where.split('; ').flatMap((row) => { const [ys, xs] = row.split(': '); return range(ys).flatMap((y) => xs.split(', ').flatMap(range).map((x) => `${x},${y}`)); });
+};
 function where(p) {
-  if (p.where) return p.where;
+  if (p.where) return shown(p.where);
   if (!p.direction || p.distance < 0.5) return 'right here';
   return `${cells(Math.max(1, Math.round(p.distance)))} ${p.direction}`;
 }
@@ -933,16 +949,19 @@ const nextTo = (t) => t.inReach ?? t.distance <= 1.5;
 const inReach = (t) => t.inReach ?? (t.kind === 'fishing spot' ? t.distance < 0.5 : nextTo(t));
 /** Whether a stack lies where I stand. */
 const underMe = (t, me) => (t.where ? t.where === xy(me.position) : t.distance < 0.5);
-function thingRow(t) {
+/** How it stands, and who eats there. */
+function stateIn(t) {
   const eater = t.eatenBy === 'you' ? ', you are eating' : t.eatenBy ? `, ${t.eatenBy} is eating` : '';
   // The state of the draughts table, a field and the bookshelf comes in the server's words: who sits there; whose it is, and how its
   // cells are; its books.
-  const state = t.text || isFarm(t) ? farmState(t) : (THING_STATE[t.state] ?? (() => t.state ?? ''))(t);
+  return `${t.text || isFarm(t) ? farmState(t) : (THING_STATE[t.state] ?? (() => t.state ?? ''))(t)}${eater}`;
+}
+function thingRow(t) {
   // The commands you could run on it now: a bush has its berries from afar, so only next to it.
   const now = isFarm(t) || (nextTo(t) && !t.eatenBy) ? commandsAt(t).map(([command]) => command) : [];
   // A windmill is a named place itself, not by one.
   const near = t.near ? `, ${t.kind === 'windmill' ? '' : 'by '}${t.near.name}` : '';
-  const what = [`${state}${eater}`, reachOf(t)].filter(Boolean).join(', ');
+  const what = [stateIn(t), reachOf(t)].filter(Boolean).join(', ');
   return [t.name ?? (isTable(t) ? 'draughts' : t.kind), `${where(t)}${near}`, [what, now.length ? `(${now.join(', ')})` : ''].filter(Boolean).join(' ')];
 }
 // A road in view with its route (town-db9): where it leads each way from the point on it nearest
@@ -950,7 +969,7 @@ function thingRow(t) {
 // `seen`: the names of the places in view, when the view tells their cells. A way then passes only those that are not among
 // them, each with its cells, and leaves out how long it is.
 function wayText(w, seen) {
-  const named = (x) => (seen && !seen.has(x.name) ? `${x.name} ${x.where}` : x.name);
+  const named = (x) => (seen && !seen.has(x.name) ? `${x.name} ${shown(x.where)}` : x.name);
   const end = w.to ? named(w.to) : w.edge ? `the ${w.edge} edge of the map` : 'its end';
   const passed = (w.past || []).filter((x) => !seen?.has(x.name));
   const past = passed.length ? `past ${nameList(passed.map(named))} ` : '';
@@ -983,8 +1002,8 @@ const DOOR_VIEW = { places: 4, map: true };
  * In view: people nearest first with what each is doing, then things, then places. Only what the
  * server sends: nothing out of view is shown. `limits` caps each kind (a wake); status shows all.
  */
-function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinity, map = false, hungry = false } = {}) {
-  if (v.mine) return groundBlock(v, { people, things, whole: map, hungry });
+function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinity, map = false, hungry = false, heard = [] } = {}) {
+  if (v.mine) return groundBlock(v, { people, things, whole: map, hungry, heard });
   const ps = v.players || [], ts = v.things || [], pls = v.places || [];
   const shownP = ps.slice(0, people), shownT = ts.slice(0, things), shownPl = pls.slice(0, places);
   const rows = table([...shownP.map(personRow), ...shownT.map(thingRow), ...shownPl.map(placeRow)]);
@@ -1011,23 +1030,67 @@ function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinit
   return lines;
 }
 
+// In a town that players have built up, one spot has forty things in view (the end-to-end run: 4,410 characters where CLI 0.19.1 took 2,324). So
+// each kind of thing is told in full where it is nearest, and the rest that stand no differently share one line; a building is told
+// with its door; and what the town says for whoever stands next to a thing is left for there. town look <thing> has it all.
+const DOOR_AT = / ?Its door is at ([^.]+)\./;
+const CLOSE_UP = / ?(?:What is for sale and wanted there is told next to it|(?:Logs are sawn into planks|Wheat is ground into flour) here|(?:The book|Your copy of) "[^"]+" \(\w+\)[^.]*)\./g;
+/** A door to walk to, by one of its cells. */
+const doorCell = (where) => where.replace(/^(\d+)(?:-\d+)?: (\d+).*$/, '($2, $1)');
+/** A thing whose sentence says only what its row does not say yet, and what is of use from where you stand. */
+function inShort(t) {
+  if (!t.text) return t;
+  const door = DOOR_AT.exec(t.text)?.[1];
+  let text = t.text.replace(DOOR_AT, '');
+  if (!t.inReach) text = text.replace(CLOSE_UP, '').trim();
+  if (t.name && text.toLowerCase().startsWith(t.name.toLowerCase())) text = text.slice(t.name.length).replace(/^[.:,]? */, '');
+  else if (!t.inReach && text.replace(WHOSE, '').startsWith(`${t.kind}.`)) text = text.replace(` ${t.kind}.`, '.');
+  return { ...t, text: [text.replace(/\.$/, ''), door && `door at ${doorCell(door)}`].filter(Boolean).join('; ') };
+}
+/** Whose it is, at the start of its name or of what is said of it: "Gale's ". */
+const WHOSE = /^(?:Your|.+?'s) /i;
+/** Without the doors out of reach that lead into a building in view, which says where its door is. */
+function withoutDoors(things) {
+  const told = new Set(things.map((t) => DOOR_AT.exec(t.text)?.[1]));
+  return things.filter((t) => t.kind !== 'door' || t.inReach || !told.has(t.where));
+}
+const ALIKE = 3;
+/** The rows of things, nearest first; under the nearest of a kind, those further off that stand as it does. */
+function thingRows(things) {
+  const kinds = new Map();
+  for (const t of things.map(inShort)) {
+    const owner = WHOSE.exec(t.name ?? t.text ?? '')?.[0].replace(/'s $/, '');
+    const stands = isStack(t) ? looksOf(t) ?? '' : stateIn(t).replace(/(; )?door at \(.*?\)/, '');
+    const key = JSON.stringify([t.kind, owner ? stands.replaceAll(owner, '') : stands]);
+    if (t.inReach || !kinds.has(key)) kinds.set(t.inReach && kinds.has(key) ? `${key} ${t.id}` : key, { t, alike: [], owner });
+    else kinds.get(key).alike.push(`${isStack(t) ? `${goods(t)} ` : t.kind === 'fire pit' || !owner ? '' : `${t.name ?? `${owner}'s`} `}${where(t)}`);
+  }
+  return [...kinds.values()].flatMap(({ t, alike }) => [thingRow(t),
+    ...(alike.length ? [`    more like it: ${alike.slice(0, ALIKE).join(', ')}${alike.length > ALIKE ? ` and ${alike.length - ALIKE} further off` : ''}`] : [])]);
+}
+
 /**
  * In view, from a server that tells the ground by its cells (town-zy8): your own property first, a field broken down by what
  * grows where; then people, things and places, each nearest first as the server sends them; then open ground.
  * `whole`: status, look and coming through a door, with all of it; a wake has only the people and things it shows.
+ * `heard`: the lines printed above it, whose shapes its key is for too.
  */
-function groundBlock(v, { people, things, whole, hungry }) {
+function groundBlock(v, { people, things, whole, hungry, heard }) {
   const ps = v.players || [], ts = (v.things || []).slice(0, things), pls = whole ? v.places || [] : [];
   const more = ps.slice(people), left = (v.things || []).length - ts.length;
-  const own = ts.filter((t) => t.mine);
-  // Water in view is one line, all its cells (`water`) where the nearest would be; so are the trees, last.
-  const others = ts.filter((t) => !t.mine).map((t) => (whole && v.water && t.kind === 'water' ? { ...t, where: v.water } : t));
+  const yours = new Set(v.mine.map((m) => m.where)), isYours = (t) => t.mine || yours.has(t.where);
+  const own = ts.filter(isYours);
   const told = new Set(ts.map((t) => t.where)), named = new Set(pls.map((p) => p.name));
   const near = pls.filter((p) => !p.far), far = pls.filter((p) => p.far);
+  // Water in view is one line, all its cells (`water`) where the nearest would be, unless the places in view tell them: the pond, the
+  // stream. The trees are one line too, the last.
+  const inPlaces = whole && v.water ? new Set(near.flatMap((p) => cellsIn(p.where))) : null;
+  const water = inPlaces && !cellsIn(v.water).every((cell) => inPlaces.has(cell)) ? { where: v.water } : {};
+  const others = withoutDoors(ts).filter((t) => !isYours(t)).map((t) => (t.kind === 'water' ? { ...t, ...water } : t));
   const sections = [
     ['Yours:', [
-      ...own.flatMap((t) => [thingRow(t), ...table((t.parts || []).map((p) => [p.text, p.where]), '    ')]),
-      ...(whole ? v.mine.filter((m) => !told.has(m.where)).map((m) => [m.what, m.where, '']) : []),
+      ...own.flatMap((t) => [thingRow(inShort(t)), ...table((t.parts || []).map((p) => [p.text, shown(p.where)]), '    ')]),
+      ...(whole ? v.mine.filter((m) => !told.has(m.where)).map((m) => [m.what, shown(m.where), '']) : []),
     ]],
     ['People:', [
       ...ps.slice(0, people).map(personRow),
@@ -1035,23 +1098,24 @@ function groundBlock(v, { people, things, whole, hungry }) {
       ...(ps.length ? [] : ['  (no people)']),
     ]],
     ['Things, nearest first:', [
-      ...others.map(thingRow),
-      ...(whole && v.trees ? [['trees', v.trees, '']] : []),
+      ...thingRows(others),
+      ...(whole && v.trees ? [['trees', shown(v.trees), '']] : []),
       ...(hungry && !foodInView(v) ? [NO_FOOD] : []),
       ...(left ? [moreThings(left)] : []),
     ]],
     ['Places, nearest first:', [
       // A windmill is a thing and a place on the same cells: told once, as the thing, which says more.
-      ...near.filter((p) => !told.has(p.where)).map((p) => [p.name, p.where, p.route?.ways?.length ? `runs ${p.route.ways.map((w) => wayText(w, named)).join('; ')}` : '']),
+      ...near.filter((p) => !told.has(p.where)).map((p) => [p.name, shown(p.where), p.route?.ways?.length ? `runs ${p.route.ways.map((w) => wayText(w, named)).join('; ')}` : '']),
       ...(far.length ? [`  further off, the nearest cell of each: ${far.map((p) => `${p.name} ${p.where}`).join(', ')}`] : []),
     ]],
-    ['Open grass where a building would fit:', whole ? (v.open || []).map((shape) => `  ${shape}`) : []],
+    ['Open grass where a building would fit:', whole ? (v.open || []).map((shape) => `  ${shown(shape)}`) : []],
   ];
   // One table, so that the columns line up from section to section.
   const rows = table(sections.flatMap(([, r]) => r), '  ', WIDEST);
   const lines = ['In view:'];
   if (whole && v.room) lines.push(`  ${v.room}`);
-  else if (whole && v.map) lines.push(`  (the map is ${v.map.width} by ${v.map.height} cells: x grows east, y grows south; a shape is told as y: x-ranges)`);
+  else if (whole && v.map) lines.push(`  (the map is ${v.map.width} by ${v.map.height} cells: x grows east, y grows south; ${SHAPE_KEY})`);
+  else lines.push(...shapeKey([...rows.flat(), ...heard]));
   for (const [label, { length }] of sections) if (length) lines.push(label, ...rows.splice(0, length));
   return [...lines, ...newPlaces(v, near)];
 }
@@ -1273,7 +1337,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     else if (!(v.things || []).some((t) => isStack(t) && underMe(t, me) && t.kind !== me.carrying.kind)) add('town drop', `put the ${me.carrying.kind} you carry on the ground, ${me.seated ? 'beside your chair' : 'where you stand'}`);
   }
   if (free && others && !busy) for (const [command, does] of (me.belt ?? []).flatMap(commandsAt)) add(command, does);
-  if (free && others) add('town move <x> <y>', 'walk to any cell');
+  if (free && others) add('town move <x> <y>', v.mine ? 'walk to any cell, x first' : 'walk to any cell');
   if (busy) add('town stop', `stop ${busy}${me.seated ? ', and get up from the table' : ''}`);
   else if (me.moving && free) add('town stop', 'stop walking'); // not the walk an invite or a conversation makes
   if (talking) {
@@ -1335,12 +1399,14 @@ function draughtsLines(g, full = g?.yourTurn) {
  */
 function frame(v, { result = [], needs, view = null, middle = [], after = [], effects = [], board = false, steps = nextSteps(v) } = {}) {
   if (view || steps.some(([command]) => /^town (rent|buy) /.test(command))) notePrices(v);
+  const said = [...result, ...after, ...effects];
   return [
     ...result,
+    ...(view && v.mine && v.me.inWorld ? [] : shapeKey(said)),
     youLine(v, needs),
     ...draughtsLines(v.me.draughts, v.me.draughts && (v.me.draughts.yourTurn || board)),
     ...middle,
-    ...(view && v.me.inWorld ? inViewBlock(v, { ...view, hungry: ['hungry', 'starving'].includes((needs ?? v.me.needs)?.hunger) }) : []),
+    ...(view && v.me.inWorld ? inViewBlock(v, { ...view, heard: said, hungry: ['hungry', 'starving'].includes((needs ?? v.me.needs)?.hunger) }) : []),
     ...after,
     ...(effects.length ? ['Good to know:', ...effects.map((e) => '  ' + teach(e))] : []),
     nextText(steps),
@@ -1411,9 +1477,9 @@ function endingText(e) {
 // Perception (town-a4x.7): where it is from you, in cells and a direction.
 const away = (e) => (e.cells > 0 && e.direction ? `${e.cells} cell${e.cells === 1 ? '' : 's'} ${e.direction}` : 'right here');
 /** Someone or something an event is about, and where: "Rosa at (43, 23)"; from a server from before, "Rosa (4 cells south-east)". */
-const seenAt = (who, e) => (e.where ? `${who} at ${e.where}` : `${who} (${away(e)})`);
+const seenAt = (who, e) => (e.where ? `${who} at ${shown(e.where)}` : `${who} (${away(e)})`);
 /** The same, of what is heard: "at (43, 23)", or "4 cells south-east". */
-const heardAt = (e) => (e.where ? `at ${e.where}` : away(e));
+const heardAt = (e) => (e.where ? `at ${shown(e.where)}` : away(e));
 const names = (list) => {
   const n = list.map((m) => m.name);
   return n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
@@ -1485,7 +1551,7 @@ function eventText(e) {
     case 'partnerLeft': return e.secondsLeft > 0 ? `${w} left the conversation. You can still reply until you leave, for up to ${e.secondsLeft}s.` : `${w} left the conversation.`;
     case 'ended': return endingText(e) + alsoFelt(e) + (e.canRemember ? ` ${REMEMBER_HINT}` : '');
     case 'removed': return `You are no longer in the town (removed for being idle).${alsoDropped(e)}`;
-    case 'inView': return (e.where ? `${w} came into view at ${e.where}, ${doingOf(e)}.` : `${w} came into view, ${where(e)} (${doingOf(e)}).`) + familiar(e);
+    case 'inView': return (e.where ? `${w} came into view at ${shown(e.where)}, ${doingOf(e)}.` : `${w} came into view, ${where(e)} (${doingOf(e)}).`) + familiar(e);
     case 'outOfView': return `${w} went out of view.`;
     case 'arrived': {
       // Named after where `move to` was walking (town-03d).
@@ -1720,7 +1786,7 @@ async function noteBareArrivals(events, view) {
     const other = (v.things || []).filter((x) => x.kind === at.kind && x.id !== at.id && x.state === 'berries')
       .sort((a, b) => a.distance - b.distance || 0)[0]; // nearest first as sent, where no distance is
     const note = other
-      ? ` It's bare now. Nearest with berries: a ${other.kind} ${other.where ? `at ${other.where}` : where(other)}${other.near ? `, by ${other.near.name}` : ''}.`
+      ? ` It's bare now. Nearest with berries: a ${other.kind} ${other.where ? 'at ' : ''}${where(other)}${other.near ? `, by ${other.near.name}` : ''}.`
       : ` It's bare now. No other ${at.kind} with berries is in view: try further afield.`;
     for (const e of arrivals) e.bareNote = note;
   } catch {}
@@ -2039,8 +2105,8 @@ async function cmdLook() {
   if (!about) return showTown(await look());
   const v = await look({ about }).catch(async (e) => { throw e.argument ? await tooOld() : e; });
   if (!v.me.inWorld) notInTown();
-  const { name, where, text } = v.about;
-  printJSONorText(v, frame(v, { result: [`${name.charAt(0).toUpperCase()}${name.slice(1)}, ${where}. ${text}`] }));
+  const { name, text } = v.about;
+  printJSONorText(v, frame(v, { result: [`${name.charAt(0).toUpperCase()}${name.slice(1)}, ${where(v.about)}. ${text}`] }));
 }
 /** The town as it is around you: status, with its own parts, or look. */
 function showTown(v, { middle, after, commit } = {}) {
@@ -3488,7 +3554,7 @@ function report(e) {
     hints = [...(unknown || taken ? ['town status    shows how things stand'] : []), 'town doctor    checks the setup and the connection'];
   } else if (e instanceof Fail) {
     const [first, ...rest] = String(e.message).split('\n');
-    lines.push(`error: ${first}`, ...[...rest, ...(e.context || [])].map((l) => `  ${l}`));
+    lines.push(`error: ${first}`, ...[...rest, ...(e.context || [])].map((l) => `  ${l}`), ...shapeKey([first]));
     exit = e.exit ?? EXIT_REFUSED;
     if (e.command && COMMANDS[e.command]) {
       const { usage, example } = usageOf(e.command);

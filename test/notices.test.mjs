@@ -66,7 +66,7 @@ test('the board and the town map say what can be done there', async () => {
 test('town read map prints the map part by part', async () => {
   const r = await played(SCENES['read, the town map']);
   assert.deepEqual(r.sent, [{ fn: 'read', args: { book: 'map' } }]);
-  assert.deepEqual(above(r), ['You read the town map:', '  Map 64 by 48. A cell is (x, y): x grows to the east, y to the south.', '  Buildings:', '    the east house at 14: 38-40; 15-19: 37-41, door at (40, 20)', '  Things:', '    board at (30, 16)']);
+  assert.deepEqual(above(r), ['You read the town map:', '  Map 64 by 48. A cell is (x, y): x grows to the east, y to the south.', '  Buildings:', '    the east house at 14: 38-40; 15-19: 37-41, door at (40, 20)', '  Things:', '    board at (30, 16)', '  (a shape is told as y: x; town move takes x, then y)']);
   const far = await played({ before: groundView(), calls: { read: { refuse: "There's no map of the town within reach. Nearest: a town map at (30, 16)." } } }, ['read', 'map']);
   assert.match(far.err, /\nhint: town move town map /);
 });

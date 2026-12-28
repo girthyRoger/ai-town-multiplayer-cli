@@ -81,45 +81,45 @@ test('the view by cells: your own first and by what grows where, then people, th
   const view = inViewOf(again);
   assert.equal(view, [
     'In view:',
-    '  (the map is 64 by 48 cells: x grows east, y grows south; a shape is told as y: x-ranges)',
+    '  (the map is 64 by 48 cells: x grows east, y grows south; a shape is told as y: x; town move takes x, then y)',
     'Yours:',
-    '  your field       20: 38, 41-42; 21: 38-42; 22: 38-41; 23: 40   13 cells, in reach (town harvest)',
+    '  your field       y 20: x 38, 41-42; 21: 38-42; 22: 38-41; 23: 40   13 cells, in reach (town harvest)',
     '    bare soil                    (40, 23)',
-    '    tall and green wheat         21: 38-42',
-    '    ripe wheat                   20: 38, 41-42',
-    '    potatoes waiting for water   22: 38-41',
+    '    tall and green wheat         y 21: x 38-42',
+    '    ripe wheat                   y 20: x 38, 41-42',
+    '    potatoes waiting for water   y 22: x 38-41',
     'People:',
-    '  Theo             (35, 20)       free, watering; here since 11:50',
-    '  Rosa             (43, 23)       talking with Finn, standing; here since 11:50',
-    '  Finn             (44, 23)       talking with Rosa, standing; here since 11:50',
-    '  Moss             (34, 26)       free, walking north, towards you, carrying 12 wheat; here since 11:50',
+    '  Theo             (35, 20)           free, watering; here since 11:50',
+    '  Rosa             (43, 23)           talking with Finn, standing; here since 11:50',
+    '  Finn             (44, 23)           talking with Rosa, standing; here since 11:50',
+    '  Moss             (34, 26)           free, walking north, towards you, carrying 12 wheat; here since 11:50',
     'Things, nearest first:',
-    '  door             (40, 20)       leads into the east house, in reach',
-    '  wheat            (39, 23)       6 wheat on the ground',
-    "  Theo's field     14: 36-37; 15-22: 36   10 cells: 7 growing; 3 waiting for water",
-    '  wood             (43, 20)       9 wood on the ground',
-    '  stand            25: 36-38',
-    '  windmill         25-29: 41-43   2 coins a day, not paid for today',
-    '  bread            (44, 22)       3 bread on the ground, fresh',
-    '  berry bush       16-17: 30-32   has berries',
-    '  door             25: 30-31      leads into the bakery',
-    '  water            15-16: 29; 17-19: 28-29',
-    '  campfire         (34, 31)       lit, burns for up to a quarter of a day',
-    '  trees            9: 39; 10-11: 37-40; 12: 32-33, 36-39; 13: 31-33, 36-39',
+    '  door             (40, 20)           leads into the east house, in reach',
+    '  wheat            (39, 23)           6 wheat on the ground',
+    "  Theo's field     y 14: x 36-37; 15-22: 36   10 cells: 7 growing; 3 waiting for water",
+    '  wood             (43, 20)           9 wood on the ground',
+    '  stand            y 25: x 36-38',
+    '  windmill         y 25-29: x 41-43   2 coins a day, not paid for today',
+    '  bread            (44, 22)           3 bread on the ground, fresh',
+    '  berry bush       y 16-17: x 30-32   has berries',
+    '  door             y 25: x 30-31      leads into the bakery',
+    '  water            (29, 19)',
+    '  campfire         (34, 31)           lit, burns for up to a quarter of a day',
+    '  trees            y 9: x 39; 10-11: 37-40; 12: 32-33, 36-39; 13: 31-33, 36-39',
     'Places, nearest first:',
-    '  the meadow       15-16: 36, 42-49; 17-19: 36, 42-50; 20: 36-38, 41-50; 21: 36-51',
-    '  the east house   14: 38-40; 15-19: 37-41; 20: 39-40',
-    '  the north road   10: 35; 11-25: 34-35   runs south to the crossroads; north to the north edge of the map',
-    '  the south road   26-27: 36-39; 28: 38-39; 29: 38-40; 30: 39-43; 31: 39-45; 32: 43   runs south to the south edge of the map; west to the crossroads',
-    '  the bakery       20: 30-32; 21-25: 29-33',
-    '  the crossroads   26-27: 34-35',
-    '  the copse        9: 39; 10: 36-40; 11: 33, 36-40; 12: 32-33, 36-40; 13: 31-33, 36-40; 14: 30-33, 36-37',
-    '  the east green   10: 41-43; 11: 41-45; 12: 41-46; 13: 41-47; 14: 41-48',
-    '  the pond         15-16: 29; 17-19: 28-29',
+    '  the meadow       y 15-16: x 36, 42-49; 17-19: 36, 42-50; 20: 36-38, 41-50; 21: 36-51',
+    '  the east house   y 14: x 38-40; 15-19: 37-41; 20: 39-40',
+    '  the north road   y 10: x 35; 11-25: 34-35   runs south to the crossroads; north to the north edge of the map',
+    '  the south road   y 26-27: x 36-39; 28: 38-39; 29: 38-40; 30: 39-43; 31: 39-45; 32: 43   runs south to the south edge of the map; west to the crossroads',
+    '  the bakery       y 20: x 30-32; 21-25: 29-33',
+    '  the crossroads   y 26-27: x 34-35',
+    '  the copse        y 9: x 39; 10: 36-40; 11: 33, 36-40; 12: 32-33, 36-40; 13: 31-33, 36-40; 14: 30-33, 36-37',
+    '  the east green   y 10: x 41-43; 11: 41-45; 12: 41-46; 13: 41-47; 14: 41-48',
+    '  the pond         y 15-16: x 29; 17-19: 28-29',
     '  further off, the nearest cell of each: the cliffs at the falls (31, 11), the lake (37, 34), the south woods (41, 34), the north-east woods (52, 14), the waterfall (26, 13), the high pool (28, 8)',
     'Open grass where a building would fit:',
-    '  17-30: 45-55',
-    '  9-16: 43-47',
+    '  y 17-30: x 45-55',
+    '  y 9-16: x 43-47',
     '',
   ].join('\n'));
   // On first sight each place is described, in full; status and look have the one view, and one memory of it.
@@ -135,6 +135,35 @@ test('the busy spot by its cells is no longer than it was by distances; the firs
   const [first, again] = (await printed(now, ['look'], ['look'])).map((text) => inViewOf(text).length);
   assert.ok(again <= LENGTH_BEFORE, `${again} characters, ${LENGTH_BEFORE} before`);
   assert.ok(first <= FIRST_SIGHT, `${first} characters at first sight, at most ${FIRST_SIGHT}`);
+});
+
+// crowded-spot-ground.json: what stood around (51, 26) in the town that the end-to-end run built up (40 things and more, 11 places), put
+// together from the replies recorded there so that CLI 0.20.0 as it was prints the reply it gave there, to the letter. Its view took
+// 4,410 characters, where CLI 0.19.1 took 2,324 for the old form.
+const CROWDED = 2700;
+
+test('a spot crowded with buildings is told in brief: like things share a line, doors go with their buildings, and what is close by is whole', async () => {
+  const [first, again] = await printed(JSON.parse(fixture('crowded-spot-ground.json')), ['look'], ['look']);
+  const view = inViewOf(again);
+  assert.ok(view.length <= CROWDED, `${view.length} characters, at most ${CROWDED}`);
+  assert.ok(inViewOf(first).length <= CROWDED + 1200, `${inViewOf(first).length} characters with the places described`);
+  // Yours are together, wherever they stand, each with the cell its door is at.
+  assert.match(view, /\nYours:\n  your smithy +y 28-33: x 43-47 +door at \(44, 33\)\n  your house [^\n]*door at \(60, 26\)\n/);
+  // The nearest of a kind has its line; those that stand no differently, a name and cells each, and past three their number.
+  assert.match(view, /\n  Elsa's house +y 20-26: x 45-49 +a bed to let, 4 coins a night; door at \(48, 26\)\n    more like it: Iris's house y 32-38: x 49-53, [^\n]* and 4 further off\n/);
+  assert.match(view, /\n  campfire +\(49, 29\) +out\n    more like it: \(49, 17\), \(53, 17\), \(41, 27\) and 5 further off\n/);
+  // In reach, both the building and its door have theirs; out of reach the building tells the door.
+  assert.match(view, /\n  door +y 25: x 52-53 +leads into Cormac's bakery, in reach\n/);
+  assert.equal(view.match(/\n  door /g).length, 1);
+  // What the town says for whoever stands there is left for there.
+  assert.doesNotMatch(view, /told next to it|are sawn into planks|is ground into flour/);
+});
+
+test('things of a kind share a line only where they stand alike, and never one that is in reach', async () => {
+  const bush = (n, state, own = {}) => ({ id: `bush:${n}`, kind: 'berry bush', state, where: `(${n}, 9)`, actions: [], ...own });
+  const [out] = await printed(groundView({ players: [], places: [], things: [bush(1, 'ripe', { inReach: true }), bush(2, 'ripe', { inReach: true }), bush(3, 'ripe'), bush(4, 'bare'), bush(5, 'ripe')] }), ['look']);
+  const rows = inViewOf(out).split('\n').filter((l) => /, 9\)/.test(l)).map((l) => l.trim().replace(/ +/g, ' '));
+  assert.deepEqual(rows, ['berry bush (1, 9) ripe, in reach', 'more like it: (3, 9), (5, 9)', 'berry bush (2, 9) ripe, in reach', 'berry bush (4, 9) bare, still growing']);
 });
 
 test('a place is described once in a world: --json counts for none, a new place is, and in a new world all are again', async () => {
@@ -166,17 +195,17 @@ test('your own property is listed wherever you are; a road passes what is out of
   const road = { id: 'road', name: 'the road', where: '9: 1-8', route: { ways: [
     { direction: 'east', length: 9, past: [{ name: 'the pond', where: '15-16: 3-6' }, { name: 'the mill', where: '(20, 9)' }], to: { name: 'the lake', where: '(30, 9)' } }] } };
   const [out] = await printed(groundView({ places: [road, ...groundView().places] }), ['look']);
-  assert.match(out, /\nYours:\n  your field +30-31: 20-24\nPeople:\n/);
-  assert.match(out, /\n  the road +9: 1-8 +runs east past the mill \(20, 9\) to the lake \(30, 9\)\n/);
+  assert.match(out, /\nYours:\n  your field +y 30-31: x 20-24\nPeople:\n/);
+  assert.match(out, /\n  the road +y 9: x 1-8 +runs east past the mill \(20, 9\) to the lake \(30, 9\)\n/);
   const room = 'You are inside the west house; its door leads out to (10, 5).';
   const [inside] = await printed(groundView({ players: [], things: [], places: [], water: undefined, open: [], room, me: { inside: { id: 'west-house', name: 'the west house' }, needs: { hunger: 'fine' } } }), ['look']);
-  assert.equal(inViewOf(inside), `In view:\n  ${room}\nYours:\n  your field   30-31: 20-24\nPeople:\n  (no people)\n`);
+  assert.equal(inViewOf(inside), `In view:\n  ${room}\nYours:\n  your field   y 30-31: x 20-24\nPeople:\n  (no people)\n`);
 });
 
 test('town look <thing> says all about one thing, as sent; a name nothing has is refused; a server without it is a mismatch', async () => {
   const s = await standin({ before: groundView(), about: WINDMILL });
   const r = await run(town, s.home, ['look', 'the', 'windmill']);
-  assert.match(r.out, /^The windmill, 25-29: 41-43\. Wheat is ground into flour here\. 2 coins a day, not paid for today\.\nYou: Ada, at \(4, 4\)[^\n]*\nNext:\n/);
+  assert.match(r.out, /^The windmill, y 25-29: x 41-43\. Wheat is ground into flour here\. 2 coins a day, not paid for today\.\n  \(a shape is told as y: x; town move takes x, then y\)\nYou: Ada, at \(4, 4\)[^\n]*\nNext:\n/);
   assert.equal(s.seen[0].args.about, 'the windmill');
   s.close();
   const none = await standin({ before: groundView() });
@@ -212,7 +241,7 @@ test('an event tells where by a cell, and a wake with any event opens with your 
     [{ kind: 'inView', with: una, where, status: 'free', movement: { kind: 'walking', heading: 'south' } }, 'Una came into view at (34, 14), free, walking south.'],
     [{ kind: 'outOfView', with: una }, 'Una went out of view.'],
     [{ kind: 'activityChanged', with: una, where, activity: 'tilling', was: 'standing' }, 'Una at (34, 14) started tilling.'],
-    [{ kind: 'thingChanged', where: '20: 38-41', thing: 'the wheat by the copse', change: 'ripe' }, 'The wheat by the copse at 20: 38-41 is ripe.'],
+    [{ kind: 'thingChanged', where: '20: 38-41', thing: 'the wheat by the copse', change: 'ripe' }, 'The wheat by the copse at y 20: x 38-41 is ripe.'],
     [{ kind: 'thingChanged', where, thing: 'the berry bush', change: 'eating' }, 'Someone started eating at the berry bush at (34, 14).'],
     [{ kind: 'overheard', speaker: una, members: [], where, text: 'Hello' }, 'You overhear Una, at (34, 14): "Hello"'],
     [{ kind: 'talkingNearby', members: [una, { name: 'Bo' }], where }, 'Una and Bo are talking, at (34, 14); too far to make out the words.'],
@@ -251,7 +280,8 @@ test('a wake keeps its view short: six people and then names with cells, and onl
   const s = await standin({ before: groundView({ players }), calls: { listen } });
   const view = inViewOf((await run(town, s.home, ['wait', '--timeout', '1'])).out);
   s.close();
-  assert.match(view, /\n  P5 [^\n]*\n  and P6 \(11, 4\), P7 \(12, 4\), P8 \(13, 4\) and 1 other\nThings, nearest first:\n  berry bush +4: 12-13 +has berries\n$/);
+  assert.match(view, /\n  P5 [^\n]*\n  and P6 \(11, 4\), P7 \(12, 4\), P8 \(13, 4\) and 1 other\nThings, nearest first:\n  berry bush +y 4: x 12-13 +has berries\n$/);
+  assert.match(view, /^In view:\n  \(a shape is told as y: x; town move takes x, then y\)\n/);
   assert.doesNotMatch(view, /Yours|Places|Open grass|New to you|the map is/);
 });
 
@@ -271,6 +301,8 @@ test('a refusal that names the nearest by its cells is answered with the walk th
     const s = await standin({ before: groundView(), calls: { harvest: { refuse } } });
     const r = await run(town, s.home, ['harvest']);
     s.close();
-    assert.equal(r.err, `error: ${refuse.replace('within reach', 'in reach')}\nhint: town move ${name}    walks to it\n`);
+    // The town's sentence stands as sent; how to read a shape in it is told under it.
+    const key = /\d: \d/.test(refuse) ? '  (a shape is told as y: x; town move takes x, then y)\n' : '';
+    assert.equal(r.err, `error: ${refuse.replace('within reach', 'in reach')}\n${key}hint: town move ${name}    walks to it\n`);
   }
 });

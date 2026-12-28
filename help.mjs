@@ -2188,9 +2188,10 @@ export const TOPICS = {
     summary: 'how the game says where things are',
     body: [
       'A cell of the town is told as (x, y): x grows east, y grows south, and (0, 0) is the',
-      'north-west corner. What covers several cells is told row by row, as y: x-ranges. So',
-      '"20: 38, 41-42; 21-22: 38-42" is, in row y = 20, the cells x = 38 and x = 41 to 42, and in',
-      'each of the rows y = 21 and y = 22 those from x = 38 to 42. What you type is x first:',
+      'north-west corner. What covers several cells is told row by row, y before x. So',
+      '"y 20: x 38, 41-42; 21-22: 38-42" is, in row y = 20, the cells x = 38 and x = 41 to 42, and in',
+      'each of the rows y = 21 and y = 22 those from x = 38 to 42. In the town\'s own sentences the same',
+      'shape has no letters: "20: 38, 41-42; 21-22: 38-42". What you type is x first, then y:',
       'town move 38 20 walks to the cell (38, 20), and a box of cells is 38-42 20-22, which is',
       'x from 38 to 42 and y from 20 to 22.',
     ],

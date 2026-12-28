@@ -108,7 +108,7 @@ test('a server without a command is a mismatch, and says so', async () => {
 });
 
 test('the view says whose a thing is, how worn, what it holds and what it costs, each once', async () => {
-  assert.match(await row(built({ wear: 'worn', actions: ['repair', 'take down'] })), /\n  your smithy +4-7: 10-14 +Your smithy\. Its door is at \(12, 7\); worn, in reach \(town repair, town take down\)\n/);
+  assert.match(await row(built({ wear: 'worn', actions: ['repair', 'take down'] })), /\n  your smithy +y 4-7: x 10-14 +door at \(12, 7\); worn, in reach \(town repair, town take down\)\n/);
   assert.match(await row(buildingSite(['build'])), /9 wood brought, 2 worked in\. It wants more, in reach \(town build\)\n/);
   assert.match(await row(byThing('oven', { state: 'free', fire: 'lit', holds: ['flour'], text: "Bram's oven.", rent: { price: 4, paid: false, text: '4 coins a day, not paid for today' }, actions: ['rent'] })), /  free; lit; Bram's oven; holds flour; 4 coins a day, not paid for today, in reach \(town rent oven\)\n/);
   const bed = await row(byThing('bed', { state: 'taken', sleeper: 'Una', text: "Bram's bed. It is to let, for 5 coins a night.", rent: { price: 5, paid: false, text: '5 coins a night, not paid' }, actions: ['rent'] }));
