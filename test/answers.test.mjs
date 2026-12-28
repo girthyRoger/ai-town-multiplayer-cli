@@ -44,6 +44,9 @@ test('a cell off the map is the town\'s to answer if it is on the map the other 
   const y = map.height + 2, text = `(20, ${y}) is outside the map (${map.width}x${map.height}). Did you mean (${y}, 20)? Cells are written (x, y); a shape's rows are y.`;
   const r = await refused(text, ['move', '20', String(y)]);
   assert.deepEqual([r.code, r.err], [1, `error: ${text}\nhint: town move ${y} 20    walk there instead\n`]);
+  // It asks about no cell that cannot be meant: then it is told as any cell off the map is, with how far the map goes.
+  const unmeant = await refused(`(20, ${y}) is outside the map (${map.width}x${map.height})`, ['move', '20', String(y)]);
+  assert.equal(unmeant.err, `error: (20, ${y}) is off the map: it is ${map.width} by ${map.height} cells (x 0 to ${map.width - 1}, y 0 to ${map.height - 1}).\nhint: town status    lists what is in view\n`);
   const off = await refused('never asked', ['move', '99', '5']);
   assert.match(off.err, /^error: \(99, 5\) is off the map: /);
   assert.ok(!off.sent.some((c) => c.fn === 'move'));

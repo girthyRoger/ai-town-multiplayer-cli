@@ -2248,9 +2248,10 @@ async function cmdMove() {
     // In a room the cells are the room's (beside the town on the same grid): the server says which.
     // Off the map, but on it the other way round, the town answers: it knows whether that cell was meant.
     const onMap = (x, y) => x >= 0 && y >= 0 && x < v.map.width && y < v.map.height;
-    if (!v.me.inside && !onMap(target.x, target.y) && !onMap(target.y, target.x))
-      fail(`${xy(target)} is off the map: it is ${v.map.width} by ${v.map.height} cells (x 0 to ${v.map.width - 1}, y 0 to ${v.map.height - 1}).`, { hint: ['town status    lists what is in view'] });
-    const r = await mutate('move', { ...target, ...because() });
+    const offMap = () => fail(`${xy(target)} is off the map: it is ${v.map.width} by ${v.map.height} cells (x 0 to ${v.map.width - 1}, y 0 to ${v.map.height - 1}).`, { hint: ['town status    lists what is in view'] });
+    const isOff = !v.me.inside && !onMap(target.x, target.y);
+    if (isOff && !onMap(target.y, target.x)) offMap();
+    const r = await mutate('move', { ...target, ...because() }).catch((e) => { if (isOff && / is outside the map /.test(e.message) && !meantStep(e.message).length) offMap(); throw e; });
     if (r && r.reachable === false) {
       unreachable = target;
       target = r.destination;
