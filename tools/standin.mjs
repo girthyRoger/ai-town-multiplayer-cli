@@ -56,7 +56,7 @@ export const groundView = (over = {}) => view({
   mine: [{ what: 'your field', where: '30-31: 20-24' }], water: '15-16: 3-6', open: ['5-12: 14-20'], ...over,
 });
 /** All about one thing, as look answers with `about`. */
-export const WINDMILL = { name: 'the windmill', where: '25-29: 41-43', text: 'Wheat is ground into flour here. 2 coins a day, not paid for today.' };
+export const WINDMILL = { name: 'the windmill', where: '25-29: 41-43 (rows y: columns x)', text: 'Wheat is ground into flour here. 2 coins a day, not paid for today.' };
 export const talking = (over = {}) => ({
   conversation: { id: 'c:1', state: 'talking', role: 'inviter', with: withMoss, messages: [line('p:1', 'Ada', 'Morning, Moss.', 10), line('p:2', 'Moss', 'Morning, Ada.', 20)], startedAt: Date.now() - 60000, ...over },
   players: [{ ...MOSS, distance: 1, status: 'talking', withName: 'you', actions: ['trade'] }, { ...ROSA, actions: [] }], // the server offers no joining while you are in a conversation, and a trade as outside one
@@ -594,6 +594,8 @@ export const SCENES = {
     calls: { moveTo: { destination: { x: 4, y: 14 }, name: 'the pond', kind: 'place', gap: 0 } } },
   'move to a cell': { argv: ['move', '10', '12'], before: view(), after: view({ me: { moving: true, destination: { x: 10, y: 12 }, doing: { kind: 'walking', text: 'walking to (10, 12)' } } }),
     calls: { move: { reachable: true, destination: { x: 10, y: 12 } } } },
+  'move to a cell with its row first': { argv: ['move', '31', '20'], before: view(), after: view({ me: { moving: true, destination: { x: 30, y: 20 }, doing: { kind: 'walking', text: 'walking to (30, 20)' } } }),
+    calls: { move: { reachable: false, destination: { x: 30, y: 20 }, hint: "Did you mean (20, 31)? Cells are written (x, y); a shape's rows are y." } } },
   stop: { argv: ['stop'], before: view({ me: { moving: true, destination: { x: 10, y: 12 }, doing: { kind: 'walking', text: 'walking to (10, 12)' } } }), after: view(), calls: { stop: null } },
   eat: { argv: ['eat', 'berries'], old: ['eat'], before: view({ things: [{ ...BUSH, distance: 1 }] }), after: view({ things: [{ ...BUSH, distance: 1, eatenBy: 'you' }], me: { eating: { thingId: 'bush:1', kind: 'berry bush' }, doing: { kind: 'eating', text: 'eating at a berry bush' } } }),
     calls: { eat: { kind: 'berry bush', thingId: 'bush:1' } } },

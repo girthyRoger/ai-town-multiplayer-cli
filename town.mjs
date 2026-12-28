@@ -637,11 +637,13 @@ const coins = (n) => `${n} coin${n === 1 ? '' : 's'}`;
  * is x first, so that a shape without them was read the wrong way round, and walked to so (the end-to-end run, F-1). Named in every
  * row, they made the busy spot longer than it may be.
  */
-const shown = (cells) => (/^\d/.test(cells ?? '') ? `y ${cells.replace(': ', ': x ')}` : cells);
-/** Said once wherever a shape is printed; the town's own sentences have them without the names of the axes. */
+const shown = (cells) => (/^\d/.test(cells ?? '') ? `y ${cells.replace(TOWN_KEY, '').replace(': ', ': x ')}` : cells);
+/** How the town says it, in its own sentences, after the first shape of a reply. */
+const TOWN_KEY = ' (rows y: columns x)';
+/** Said once wherever a shape is printed without the town's own key to it. */
 const SHAPE_KEY = 'a shape is told as y: x; town move takes x, then y';
 const HAS_SHAPE = /(?:^|[\s(])\d+(?:-\d+)?: (?:x )?\d+(?:-\d+)?(?=[,;.\s)]|$)/;
-const shapeKey = (lines) => (lines.some((l) => HAS_SHAPE.test(l)) ? [`  (${SHAPE_KEY})`] : []);
+const shapeKey = (lines) => (lines.some((l) => HAS_SHAPE.test(l) && !l.includes(TOWN_KEY)) ? [`  (${SHAPE_KEY})`] : []);
 /** The cells of one, as "x,y". */
 const cellsIn = (where) => {
   const range = (text) => { const [from, to = from] = text.split('-').map(Number); return Array.from({ length: to - from + 1 }, (_, i) => from + i); };
@@ -1353,6 +1355,17 @@ function nextSteps(v, { all = false, commit = null } = {}) {
   if (until === undefined) wait(streaming ? 'something happens' : 'something happens; this keeps you in the town');
   return steps;
 }
+/**
+ * The books that the town's sentence sends one to, as steps: `The book "Hammer and Tongs" (smithing), at the bookshelf in the public
+ * house, tells …` is one to buy, and `Your copy of "…" (smithing) says …: it is read at the bookshelf …` one to read. By its word, and where.
+ */
+const bookSteps = (text) => [...text.matchAll(/(Your copy of|The book) "[^"]+" \((\w+)\)[^.]*? at (the bookshelf in [^.,]+)/g)]
+  .map(([, whose, book, place]) => [`town ${whose === 'The book' ? 'buy' : 'read'} ${book}`, `at ${place}`]);
+/** With the books that these answers or events name, but for what a player said. */
+const withBooks = (steps, told) => {
+  const more = told.filter((e) => e?.text && !['message', 'overheard'].includes(e.kind)).flatMap((e) => bookSteps(String(e.text)));
+  return [...steps, ...new Map(more.filter(([command]) => !steps.some(([known]) => known === command)).map((step) => [step[0], step])).values()];
+};
 const nextText = (steps) => ['Next:', ...table(steps)].join('\n');
 
 // Every event shows its number and the time, so a repeat can be recognised.
@@ -1416,7 +1429,7 @@ function frame(v, { result = [], needs, view = null, middle = [], after = [], ef
 function done(view, result, { news = [], json = {}, effects = [], board = false, first = [] } = {}) {
   // The action happened even if the look after it could not be read: then only what it did.
   if (!view) return printJSONorText({ ok: true, ...json, look: null }, [...result, ...since(news)].join('\n'));
-  const steps = [...first, ...nextSteps(view)];
+  const steps = withBooks([...first, ...nextSteps(view)], [json, ...news]);
   printJSONorText({ ok: true, ...json, look: view }, frame(view, { result: [...result, ...since(news)], effects, board, steps }), steps);
 }
 
@@ -1676,7 +1689,7 @@ const OWN_MORE_TEXT = {
   keptSpoiled: 'something kept for you spoiled',
   toolWorn: 'a tool of yours is nearly worn out', toolBroke: 'a tool of yours broke', worked: 'your work ended',
   notDone: 'a command of yours was not done after all',
-  takings: 'you were paid, or had coins back',
+  takings: 'you were paid, or had coins back', withered: 'crops of yours withered',
   built: 'something was built', lapsed: 'something that was put up is gone, or nobody\'s', takenDown: 'something was taken down', movedAside: 'you were moved aside',
 };
 // Servers before 0.18.1 count news of your own as "others" too, with no name: there is nobody to count then.
@@ -1710,7 +1723,7 @@ function wakeText(w, v) {
   if (w.last && !w.why.some((e) => e.seq === w.last.seq)) result.push(`Last: ${eventText(w.last)}`);
   if (!v?.me?.inWorld) return [...result, nextText([['town enter', 'walk into the town']])].join('\n');
   // Its open commitments (town-w80.2) come with a wake only when it finds you doing nothing.
-  return frame(v, { result, needs: w.needs ?? {}, middle: [...standingLines(w.standing), ...commitmentLines(w.commitments)], view: WAKE_VIEW, effects: w.effects || [], steps: nextSteps(v, { all: true, commit: w.commitments }) });
+  return frame(v, { result, needs: w.needs ?? {}, middle: [...standingLines(w.standing), ...commitmentLines(w.commitments)], view: WAKE_VIEW, effects: w.effects || [], steps: withBooks(nextSteps(v, { all: true, commit: w.commitments }), w.why) });
 }
 
 // As JSON (--json, --forward-to): the event as the server gives it, plus `line`, the text shown.
@@ -2203,6 +2216,8 @@ async function cmdCharacter() {
   ].join('\n'));
 }
 
+/** The cell that the town asks about when the two numbers seem to be the other way round, "Did you mean (38, 20)? …", as a step; none: []. */
+const meantStep = (text) => { const cell = /Did you mean \((\d+), (\d+)\)\?/.exec(text ?? ''); return cell ? [[`town move ${cell[1]} ${cell[2]}`, 'walk there instead']] : []; };
 // `town move <name>` or `town move <x> <y>` ("to" before either is allowed, as it was required).
 async function cmdMove() {
   // What was typed is checked before anything is sent.
@@ -2218,7 +2233,7 @@ async function cmdMove() {
   let target, label, named = null;
   const startPos = v.me.position;
   // A spot that can't be reached: the server picks the nearest one that can, said up front (town-5gf).
-  let unreachable = null;
+  let unreachable = null, hint;
   if (!cell) {
     // The server resolves the name among the people, places and things you can see, and picks the
     // spot on or next to it that is shortest to walk to (or none if you are already there).
@@ -2231,14 +2246,17 @@ async function cmdMove() {
   } else {
     target = { x: Math.round(Number(cell[1])), y: Math.round(Number(cell[2])) };
     // In a room the cells are the room's (beside the town on the same grid): the server says which.
-    if (!v.me.inside && (target.x < 0 || target.y < 0 || target.x >= v.map.width || target.y >= v.map.height))
+    // Off the map, but on it the other way round, the town answers: it knows whether that cell was meant.
+    const onMap = (x, y) => x >= 0 && y >= 0 && x < v.map.width && y < v.map.height;
+    if (!v.me.inside && !onMap(target.x, target.y) && !onMap(target.y, target.x))
       fail(`${xy(target)} is off the map: it is ${v.map.width} by ${v.map.height} cells (x 0 to ${v.map.width - 1}, y 0 to ${v.map.height - 1}).`, { hint: ['town status    lists what is in view'] });
     const r = await mutate('move', { ...target, ...because() });
     if (r && r.reachable === false) {
       unreachable = target;
       target = r.destination;
+      hint = r.hint;
       if (samePos(target, startPos))
-        return done(v, [`You can't reach ${xy(unreachable)}; you are already at the nearest spot you can, ${xy(startPos)}.`], { json: { target, requested: unreachable } });
+        return done(v, [`You can't reach ${xy(unreachable)}; you are already at the nearest spot you can, ${xy(startPos)}.`, ...(hint ? [hint] : [])], { json: { target, requested: unreachable, ...(hint ? { hint } : {}) }, first: meantStep(hint) });
     }
   }
   state.lastMoveTarget = { ...target, ...(named || {}) };
@@ -2254,7 +2272,7 @@ async function cmdMove() {
     : unreachable
     ? `You can't reach ${xy(unreachable)}; walking to the nearest spot you can, ${xy(target)}.`
     : `Walking ${label ?? `to ${xy(view.me.destination ?? target)}`}. You are told when you arrive.`;
-  done(view, [view.me.moving ? walking : `You are at ${xy(view.me.position)}.`], { json: { ok, target, ...(unreachable ? { requested: unreachable } : {}) } });
+  done(view, [view.me.moving ? walking : `You are at ${xy(view.me.position)}.`, ...(hint ? [hint] : [])], { json: { ok, target, ...(unreachable ? { requested: unreachable } : {}), ...(hint ? { hint } : {}) }, first: meantStep(hint) });
 }
 
 async function cmdStop() {
@@ -3553,7 +3571,8 @@ function hintsIn(text) {
       replaces = !!on?.endsWith(', or town ');
     }
   }
-  return [...found].slice(0, 3);
+  const step = ([command, does]) => `${command}    ${does}`;
+  return [...meantStep(told).map(step), ...found, ...bookSteps(text).map(step)].slice(0, 3);
 }
 function report(e) {
   const lines = [];
