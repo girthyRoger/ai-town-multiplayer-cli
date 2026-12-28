@@ -1024,8 +1024,8 @@ function stateIn(t) {
   return `${t.text || isFarm(t) ? farmState(t) : (THING_STATE[t.state] ?? (() => t.state ?? ''))(t)}${eater}`;
 }
 function thingRow(t) {
-  // The commands you could run on it now: a bush has its berries from afar, so only next to it.
-  const now = isFarm(t) || (nextTo(t) && !t.eatenBy) ? commandsAt(t).map(([command]) => command) : [];
+  // The commands you could run on it now: a bush has its berries from afar, so only next to it. What the merchant sells is told already.
+  const now = isFarm(t) || (nextTo(t) && !t.eatenBy) ? (t.wares?.length && t.actions?.length ? ['town buy <what>'] : commandsAt(t).map(([command]) => command)) : [];
   // A windmill is a named place itself, not by one.
   const near = t.near ? `, ${t.kind === 'windmill' ? '' : 'by '}${t.near.name}` : '';
   const what = [stateIn(t), reachOf(t)].filter(Boolean).join(', ');
@@ -3817,7 +3817,7 @@ function commandAt(text, replaces) {
   // `town wait`, `town trade` and `town job` have words of their own.
   if (name === 'wait') args = /^ (?:until (?:someone comes|<name> is free|berries|hungry|lonely|tired)|for a while)/.exec(rest)?.[0] ?? args;
   if (name === 'trade') args = /^ (?:cancel|accept|decline)\b/.exec(rest)?.[0] ?? args;
-  if (name === 'move') args = /^ board\b/.exec(rest)?.[0] ?? args;
+  if (name === 'move') args = /^ (?:board|merchant)\b/.exec(rest)?.[0] ?? args;
   if (name === 'hire') args = /^ cancel(?: \d+)?\b/.exec(rest)?.[0] ?? args;
   if (name === 'job') args = /^ (?:take|decline|(?:started|done|accept|call off|keep)(?: \d+)?)\b/.exec(rest)?.[0] ?? args;
   // What only the player can choose is left open, so the hint still reads as a command.
