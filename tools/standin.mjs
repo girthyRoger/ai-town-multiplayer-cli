@@ -988,7 +988,9 @@ export async function standin(scene) {
       if (lost === 'fault') return res.end(JSON.stringify({ status: 'error', errorMessage: '[Request ID: 1] Server Error' }));
       res.end(lost ? '<html>Bad gateway</html>' : JSON.stringify({ status: 'success', value }));
     };
-    if (scene.served) {
+    // The contract that this call asks for, or a later addition to it.
+    const isServed = scene.served?.some((s) => { const [a, b] = [s, args.contract ?? ''].map((v) => v.split('.')); return a[0] === b[0] && a[1] === b[1] && Number(a[2]) >= Number(b[2]); });
+    if (scene.served && !isServed) {
       if (fn === 'version') return reply({ compatible: false, update: 'server', contracts: scene.served, server: { version: '0.13.1', build: 'test' }, signIn: null });
       res.statusCode = 400;
       // Its arguments are checked before the contract.

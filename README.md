@@ -107,7 +107,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
   beads `town-a4x`). The CLI never filters, ranks or reorders them.
 - **Help in three layers**, all generated from `help.mjs`: `town help` (one screen),
   `town <command> --help` (usage, examples, what happens, when it is refused and the way out),
-  `town help <topic>` (play, conversations, needs, farming, tools, building, metal, homes,
+  `town help <topic>` (play, conversations, needs, farming, tools, building, metal, homes, shelter,
   counters, campfire, coins, chest, board, bookshelf, deals, chapter, day, sight, cells, events,
   watch, memory, setup, humans).
 - **Your own standing is a fact, never a push.** Each wake has one line with the character's own coins
@@ -135,7 +135,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town join <name>` | join the conversation someone is in | `town join-in <name>` |
 | `town decline [<name>]` | say no to an invite | `town reject` |
 | `town log [-n N]` | what you have been told, to read again | new (needs a server with contract 0.4.3) |
-| `town sleep` | sleep in the free bed next to you, else on the ground | new in 0.11.0 (needs a server with contract 0.4.4) |
+| `town sleep` | sleep in the free bed, lean-to or straw bed next to you, else on the ground | new in 0.11.0 (needs a server with contract 0.4.4) |
 | `town sit` | sit down at the draughts table next to you; `town stop` gets you up | new in 0.14.0 (needs a server with contract 0.4.8) |
 | `town draughts [<name>]`, `town draughts <move>`, `town draughts pause\|draw\|resign` | play draughts across the table: ask or agree, see the board, move, stop | new in 0.14.0 (needs a server with contract 0.4.8) |
 | `town dream`, `town dream "<text>" --from <numbers>` | asleep: list your fading memories, or fold some into one new memory | new in 0.15.0 (needs a server with contract 0.4.9) |
