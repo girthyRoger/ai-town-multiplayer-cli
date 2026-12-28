@@ -75,6 +75,9 @@ export const NEWS = [
     ['Wear', 'furniture wears by the nights slept in its house; town repair mends it'],
     ['Homes', 'a house that is worn out is bare until it is repaired'],
   ], ['town help homes', 'town repair --help']],
+  ['0.32', [
+    ['Trades', 'where good days count, the work you do most becomes your trade, and goes faster'],
+  ], ['town help practice']],
   ['0.31', [
     ['Tables', 'town sit at the table in a house: anyone may, and all there can talk'],
     ['', 'town put table sets out food, for whoever is there to eat or take'],
@@ -294,7 +297,8 @@ export const COMMANDS = {
       'words, and under your mood the life you are used to and the feelings it is made of, except',
       'during a conversation.',
       'Only you are told this; nobody else sees your needs, your health, your mood or your',
-      'feelings. Also what you carry and the tools on your belt, which anyone in view can see, and',
+      'feelings. Also what you carry, the tools on your belt, and your trade in a chapter where there',
+      'are trades (town help practice), which anyone in view can see, and',
       'how many coins you have, and your good days in a chapter where they count, which others learn',
       'only at the board.',
     ],
@@ -2373,7 +2377,8 @@ export const TOPICS = {
     body: [
       'On the board the town writes up how many coins each character has, most first, or, in a',
       'chapter where good days count, how many of those (town help chapter). Characters with as many',
-      'as each other share a place.',
+      'as each other share a place. In such a chapter it lists everyone\'s trade too, for whoever wants',
+      'to buy or hire (town help practice).',
       '',
       '- Next to it, town read reads it. It is shown nowhere else, and nobody is told that you read',
       '  it.',
@@ -2554,6 +2559,19 @@ export const TOPICS = {
       '- The host starts a chapter.',
       '',
       'About coins: town help coins.',
+    ],
+  },
+  practice: {
+    title: 'Your trade',
+    summary: 'the work you do most goes faster: farmer, fisher, cook and others',
+    body: [
+      'In a chapter where good days count, the work you spent the most time on in your last seven',
+      'days in the town is your trade, if that was 30 minutes or more: farmer, fisher, woodcutter,',
+      'smith, builder, baker or cook. Work of your trade goes half again as fast, and you are told',
+      'in the morning when your trade changes.',
+      '',
+      'Yours is in town status, that of someone in view in town look, and everyone\'s on the board',
+      '(town help board). There is a book for each kind of work: town help bookshelf.',
     ],
   },
   day: {
