@@ -2714,7 +2714,7 @@ async function cmdCook() {
 // Eat what is named (town-ryd.6): berries at the bush in reach (town-3xm.2), or goods that are food
 // (FOODS), carried or in reach. With nothing named the server refuses, with each command that works here. It also says
 // why and where the nearest food in view is, when there is none in reach.
-const NO_BUSH_HINT = 'town status    lists the places you can walk to; a berry bush shows under In view once one is in sight';
+const NO_BUSH_HINT = 'town status    lists the places you can walk to; town read map, in the public house, tells where every berry bush is';
 async function cmdEat() {
   const food = pos.join(' ').trim();
   let r;
@@ -3467,12 +3467,12 @@ const TOPIC_NAMES = {
   memories: 'memory', dreaming: 'memory', dreams: 'memory', fading: 'memory', commitment: 'memory', commitments: 'memory', login: 'setup', 'sign-in': 'setup', security: 'setup', exit: 'setup', 'exit-codes': 'setup', errors: 'setup',
   farm: 'farming', soil: 'farming', field: 'farming', wheat: 'farming', flour: 'farming', bread: 'farming', water: 'farming', barrel: 'farming', windmill: 'farming', oven: 'farming',
   tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', fishing: 'farming', 'fishing spot': 'farming', 'raw fish': 'farming', chopping: 'farming', wood: 'farming', tree: 'farming', trees: 'farming', stump: 'farming', stumps: 'farming', cooking: 'farming', 'cooked fish': 'farming', fire: 'farming', fires: 'farming', 'fire pit': 'campfire', campfires: 'campfire', roasting: 'campfire', hearth: 'campfire', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
-  fields: 'farming', crop: 'farming', crops: 'farming', potato: 'farming', potatoes: 'farming', pumpkin: 'farming', pumpkins: 'farming', watering: 'farming', picking: 'farming', berries: 'needs',
+  fields: 'farming', crop: 'farming', crops: 'farming', potato: 'farming', potatoes: 'farming', pumpkin: 'farming', pumpkins: 'farming', watering: 'farming', picking: 'farming', berries: 'needs', starving: 'needs', stove: 'needs', 'public house': 'needs',
   books: 'bookshelf', book: 'bookshelf', shelf: 'bookshelf',
   renting: 'coins', fee: 'coins', fees: 'coins',
   tool: 'tools', belt: 'tools', belts: 'tools', axe: 'tools', hoe: 'tools', rod: 'tools', pickaxe: 'tools', hammer: 'tools', mallet: 'tools', workbench: 'tools', bench: 'tools', knife: 'tools', 'watering can': 'tools', toolmaking: 'tools', making: 'tools',
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
-  chapters: 'chapter',
+  chapters: 'chapter', trades: 'bookshelf', materials: 'building',
   deal: 'deals', debt: 'deals', debts: 'deals', owe: 'deals', owing: 'deals', owed: 'deals', loan: 'deals', loans: 'deals', promise: 'deals', paying: 'deals', collecting: 'deals',
   stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board', notice: 'board', notices: 'board', map: 'board',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',

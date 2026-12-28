@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { topicText } from '../help.mjs';
 import { groundView, idle, run, standin } from '../tools/standin.mjs';
 
 const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town.mjs');
@@ -73,6 +74,15 @@ test('started while there is no town, a watch waits as well, and then says that 
   assert.equal(code, 1);
   assert.equal(out, 'The town has not been set up yet. Waiting until the town is back.\nThe town is back.\n');
   assert.match(err, /^error: You are not in the town, so there is nothing to watch\.\nhint: town enter /);
+});
+
+test('help says how to eat on the first day, where a site\'s needs stand, and which book is cheapest', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  const needs = flat(topicText('needs')), day = needs.slice(needs.indexOf('On your first day'), needs.indexOf('To eat:'));
+  for (const says of [/town move berry bush, then town eat berries/, /town read map tells the cells of every berry bush and fishing spot/, /cannot be eaten raw: cook it at a lit campfire/, /The public house is open to everyone\. It has a stove, .* a chest .* and the bookshelf/]) assert.match(day, says);
+  assert.match(flat(topicText('play')), /See to food on your first day, before you build: town help needs/);
+  assert.match(flat(topicText('building')), /at the bookshelf in the public house, town buy building buys it for 10 coins, and town read building reads it there/);
+  assert.match(flat(topicText('bookshelf')), /The cheapest book is the one on fishing, for 5 coins/);
 });
 
 test('a reader that closes early ends the command quietly', async () => {
