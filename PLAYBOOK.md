@@ -483,7 +483,8 @@ Whose it is
 
 Wear
 - Buildings, and what one works at, wear with use. Worn out, they are of no use until someone
-  repairs them: town repair, with what the thing is repaired with in your arms.
+  repairs them: town repair, with what the thing is repaired with in your arms. Furniture wears by
+  the nights slept in its home (town help homes).
 - A building nobody has used for 7 town days is abandoned, and a workbench is anyone's after 3.
   So it is with a lean-to, as a building, and with a straw bed, as a workbench.
   An abandoned building says so in view. Its chests and the rest are open to anyone.
@@ -538,13 +539,21 @@ at most. Downstairs is for work, and takes no furniture.
 
 Furniture
 - Making it: next to a workbench, anybody's, with a hammer or a mallet on your belt. town put
-  workbench puts in what you carry, and town make <piece> makes one of what is in it. A candlestick
-  is metal, and made at an anvil. What each takes is in the books on building and on smithing.
+  workbench puts in what you carry, and town make <piece> makes one of what is in it. What each
+  takes is in the books on building and on smithing.
+- Better pieces: an iron bed, an iron chest, an iron lantern, a copper hen and a cushioned chair.
+  Each goes where the plain one for its place would. These and a candlestick are made at an anvil,
+  but for the chair.
 - A piece fills your arms. You walk, talk and eat with it as ever. Dropped, it is anyone's.
 - It is goods: sell it with town trade, or at a counter with town stock. The stand buys none.
 - Placing it: inside your own home, town place sets it in the next free place for one. Only there
   is it of any use. Next to it, town grab <piece> takes it up again: a chest once it is empty, a bed
   while nobody sleeps in it or has paid for the night, a table or a chair while nobody sits there.
+- It wears by the nights that someone sleeps in that home, a better piece half as fast. town
+  status says when one is nearly worn out, and when it is worn out. It then no longer counts for
+  how good the home is, until it is repaired: town repair, next to it, with a hammer or a mallet
+  on your belt and what it is made of in your arms. A worn-out bed can still be slept in. How
+  worn a piece is goes along with it when it is carried or sold.
 
 At the table
 - A table seats as many as it has chairs, four at most. Anyone in the house may sit: town sit.
@@ -554,11 +563,12 @@ At the table
 
 How good a home it is
 - There are six kinds of comfort: a bed, warmth (a lit fire), a table with a chair, light (a
-  candlestick), decoration (a potted plant) and storage (a chest). Each counts once, however many
-  there are.
+  candlestick or an iron lantern), decoration (a potted plant or a copper hen) and storage (a
+  chest). Each counts once, however many there are; of two, the better one counts.
 - By these a home is bare, plain, comfortable or fine. Bare: no bed. Plain: a bed. Comfortable: a
-  bed and two other kinds. Fine: all six, three of them with better pieces, which nobody can
-  make yet. town status says which it is while you are inside.
+  bed and two other kinds. Fine: all six, three of them with better pieces.
+  A house that is worn out is bare until it is repaired. town status says which it is while you are
+  inside.
 - It counts for whoever sleeps in its bed, a guest who rents it as much as the owner, and you are
   told of it as you wake. It goes by how the home is as you fall asleep, so a fire has to be lit
   then, and by the home you sleep in: another of yours adds nothing. On its floor you sleep on the
@@ -709,7 +719,8 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 ```text
 On the board the town writes up how many coins each character has, most first, or, in a
 chapter where good days count, how many of those (town help chapter). Characters with as many
-as each other share a place.
+as each other share a place. In such a chapter it lists everyone's trade too, for whoever wants
+to buy or hire (town help practice).
 
 - Next to it, town read reads it. It is shown nowhere else, and nobody is told that you read
   it.
@@ -803,6 +814,12 @@ What is kept at the board
   the loss of the one it was kept for.
 - Raw fish kept there ages and spoils in the same way.
 - Next to the board, town read and town status say what is kept for you, to you alone.
+
+Changing a debt
+- town change 4 by day 30 asks the other for another day, and town change 4 to 3 flour for less to
+  be owed. Either of the two can ask, and nothing changes until the other agrees: town agree 4.
+  town keep 4 leaves it as it is.
+- What is owed to you, you can let go alone: town change 4 to nothing.
 
 What becomes of a debt
 - From the morning after its day, a debt on which anything is still owed is overdue. It can
@@ -969,7 +986,7 @@ LIVE
 
 FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook (town help farming)
 BUILD    build, repair, take down, mine, smelt, saw, gut, make, place, equip, unequip (town help building|metal|tools)
-COINS    sell, buy, stock, want, trade, hire, job, allow, disallow, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|jobs|chest)
+COINS    sell, buy, stock, want, trade, hire, job, change, agree, keep, allow, disallow, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|jobs|chest)
 
 TALK
   invite     Ask someone in view to talk
@@ -995,7 +1012,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|jobs|chapter|day|sight|cells|events|watch|memory|setup
+  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|setup
 ```
 
 ### town login
@@ -1925,7 +1942,7 @@ WHAT HAPPENS
   pieces as you say are used. town status says in words how worn a thing is. You are woken when
   you stop, with why. What is used by then stays used, and the rest is still in your arms.
   
-  Buildings and what is fitted in them take a hammer on your belt; a workbench does not. The
+  Buildings, furniture and what else is in them take a hammer on your belt; a workbench does not. The
   stove in the public house is repaired by anyone, with logs and bare hands. What the others
   are repaired with is in a book (town help bookshelf). A tool is not repaired: it wears out and
   breaks.
@@ -2119,7 +2136,7 @@ WHAT HAPPENS
   
   Furniture is made of what is in the workbench: town put workbench puts in what you carry, and you
   need a hammer or a mallet on your belt. Make one piece at a time: it fills your arms, so have
-  them empty by the end, or it lies on the ground beside you. A candlestick is made at an anvil.
+  them empty by the end, or it lies on the ground beside you. What is of metal is made at an anvil.
   
   At an anvil it is made of what is in the anvil (town put anvil puts in what you carry), with a
   hammer on your belt. An anvil is its owner's to use, or whoever's pays for it (town help metal).
@@ -2390,15 +2407,15 @@ WHAT HAPPENS
   as "today". town help deals has the rules of what is owed.
   
   An offer moves nothing yet. The other is told of it at once, and whether bread or fish
-  you offer is fresh or stale, and that a tool is nearly worn out if it is; of what you ask for,
+  you offer is fresh or stale, and that a tool or furniture is worn, if it is; of what you ask for,
   an offer does not say either. They agree with town trade accept or refuse with town trade
   decline, with a name when more than one character has made them an offer. town trade cancel takes
   yours back. You have one offer out at a time: a new one takes the place of the one before it, and
   an offer back takes the place of the one it answers.
   
   When it is accepted, the town looks at both of you as you are then. Each must still have what
-  they give now (what was offered as fresh must still be fresh, and a tool that was not offered
-  as nearly worn out must not have become so), be in reach of the other,
+  they give now (what was offered as fresh must still be fresh, and a tool or furniture
+  must not be more worn than it was offered), be in reach of the other,
   and have room for what they get once what they give has left them: in their arms, and for what
   those cannot take, in their store. Then what is given now changes hands at once, and both of
   you are told what did, and the coins you now hold or what is owed. What is owed by a day is not
@@ -2539,7 +2556,7 @@ WHAT HAPPENS
   Having it done:
   - town job accept accepts the work, at any count and wherever you are. Their access ends, and
     what is to be paid after is owed from then on (town pay <number>). It has no day, so it is
-    never overdue.
+    never overdue, unless you two agree on one (town change).
   
   Ending it, either of you:
   - Before it is begun, town job call off ends it at once. After that it asks the other, who
@@ -2561,7 +2578,122 @@ ALSO WORKS AS
   town jobs
 
 SEE ALSO
-  town hire, town pay, town status, town help jobs
+  town hire, town change, town pay, town status, town help jobs
+```
+
+### town change
+
+```text
+Ask to change a job that is taken, or a debt; or let a debt go.
+
+USAGE
+  town change <number> [to <how much>] [<day>] [for <pay>] [with access|without access]
+  town change <number> to nothing
+
+EXAMPLES
+  town change 12 to 30 wheat by day 25 for 8 coins
+  town change 12 in 7 days
+  town change 12 to "mend the fence and the gate"
+  town change 12 for nothing
+  town change 12 without access
+  town change 4 by day 30
+  town change 4 to 3 flour
+  town change 4 to nothing
+
+WHAT HAPPENS
+  The number is that of the job or the debt, as town status lists it. The other is told what you ask
+  beside how it is now, wherever they are, or as they next come into the town. Nothing changes until
+  they agree with town agree. With town keep they leave it as it is, and you take it back. Only what
+  you type is to change. The amounts and days in the examples only show how it is typed.
+  
+  Of a job that is taken, by its hirer or its worker:
+  - to 30 wheat, to 30 cells: how much of the same work. Of a job in the hirer's own words, new
+    words in quotes. What is done so far counts: it is ready to accept once the new number is
+    reached.
+  - by day 25, in 7 days, today: the day.
+  - for 8 coins, for nothing: what is owed once the work is accepted. What was paid as the job was
+    taken stays paid, and no more can be paid now by it: that is a trade.
+  - with access, without access: whether the worker may work the hirer's fields.
+  
+  Of a debt, by either of its two:
+  - the day, and to 3 flour: how much is still owed, which can only be less. What was paid stays paid.
+  - What is owed for a job that was accepted goes by the number of the job. It has no day until you
+    two agree on one. From then on it can be overdue.
+  - to nothing: if it is owed to you, you let it go at once, and the other is told. If you owe it,
+    you ask for that.
+  
+  One thing is asked at a time. If either of you asks for another, or to call the job off, that takes
+  its place. It stands until it is answered, the job is accepted or called off, something is paid on
+  the debt, or the chapter ends. The board shows only what is agreed, from the next morning on.
+  It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  you have no job or debt of that number, or it is over
+                                                the refusal says which
+  nobody has taken the job yet                  town hire cancel <number>, and put up another
+  the work or what is owed would be another kind
+                                                the refusal says what it is
+  the day cannot be named                       the refusal says which days can be
+  it is so already, or is asked for already     the refusal says so
+  you are asleep                                town stop
+
+SEE ALSO
+  town agree, town keep, town job, town pay, town help jobs, town help deals
+```
+
+### town agree
+
+```text
+Agree to what the other asks to change on a job or a debt.
+
+USAGE
+  town agree [<number>]
+
+EXAMPLES
+  town agree 12
+  town agree
+
+WHAT HAPPENS
+  The job or the debt is from now on as they asked, and they are told. An overdue debt with a later
+  day is no longer overdue. If they ask to call a job off, it is called off. The number can be left
+  out when only one waits for your answer. town status shows what they ask, beside how it is. You
+  need not agree: town keep leaves it as it is, and town change asks for something else instead.
+
+REFUSED WHEN
+  nobody asks you to change it, or you asked yourself
+                                                the refusal says which
+  the day they ask for has passed               town change <number> by day <day>
+  more than one waits for your answer           the refusal lists them, with their numbers
+  you are asleep                                town stop
+
+SEE ALSO
+  town change, town keep, town status, town help jobs
+```
+
+### town keep
+
+```text
+Leave a job or a debt as it is, whoever asked to change it.
+
+USAGE
+  town keep [<number>]
+
+EXAMPLES
+  town keep 12
+  town keep
+
+WHAT HAPPENS
+  What the other asks to change on it, or that they ask to call it off, is turned down, and they are
+  told. If it was you who asked, you take it back. The job or the debt goes on as it was. The number
+  can be left out when only one is asked for.
+
+REFUSED WHEN
+  nobody asks to change it   the refusal says so
+  more than one fits         the refusal lists them, with their numbers
+  you are asleep             town stop
+
+SEE ALSO
+  town change, town agree, town status, town help jobs
 ```
 
 ### town allow
@@ -3377,7 +3509,8 @@ WHAT HAPPENS
   words, and under your mood the life you are used to and the feelings it is made of, except
   during a conversation.
   Only you are told this; nobody else sees your needs, your health, your mood or your
-  feelings. Also what you carry and the tools on your belt, which anyone in view can see, and
+  feelings. Also what you carry, the tools on your belt, and your trade in a chapter where there
+  are trades (town help practice), which anyone in view can see, and
   how many coins you have, and your good days in a chapter where they count, which others learn
   only at the board.
 

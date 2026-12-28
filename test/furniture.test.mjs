@@ -58,8 +58,23 @@ test('inside a home the You line says how good it is, in the town\'s word; a tow
 
 test('help names the six kinds of comfort, and what each word for a home takes', () => {
   const text = topicText('homes').replace(/\s+/g, ' ');
-  assert.match(text, /six kinds of comfort: a bed, warmth \(a lit fire\), a table with a chair, light \(a candlestick\), decoration \(a potted plant\) and storage \(a chest\)/);
+  assert.match(text, /six kinds of comfort: a bed, warmth \(a lit fire\), a table with a chair, light \(a candlestick or an iron lantern\), decoration \(a potted plant or a copper hen\) and storage \(a chest\)/);
   assert.match(text, /Bare: no bed\. Plain: a bed\. Comfortable: a bed and two other kinds\. Fine: all six/);
+});
+
+test('how worn a piece is shows where it stands and as it is carried, and what is worn is repaired', async () => {
+  const iron = { ...placed, id: 'iron-bed:3,6', kind: 'iron bed', text: 'Your iron bed.', wear: 'worn out', actions: ['sleep', 'repair', 'grab iron bed'] };
+  const chest = { id: 'iron-chest:3,6', kind: 'iron chest', text: 'Your iron chest.', wear: 'nearly worn out', actions: ['store', 'withdraw'], ...at };
+  const own = (await played({ before: groundView({ me: tired, things: [iron, chest] }) }, ['status'])).out;
+  assert.match(own, /iron bed .*Your iron bed; worn out/);
+  assert.match(own, /iron chest .*Your iron chest; nearly worn out/);
+  assert.match(own, /town sleep +sleep in the bed next to you/);
+  assert.match(own, /town repair +repair the iron bed with what you carry/);
+  assert.match(own, /town grab iron bed +take the iron bed up from its place/);
+  const carrying = { kind: 'copper hen', count: 1, told: '1 copper hen', wear: 'worn out', actions: ['place copper hen'] };
+  const out = (await played({ before: groundView({ me: { carrying } }) }, ['status'])).out;
+  assert.match(out, /carrying 1 copper hen \(worn out\)/);
+  assert.match(out, /town place copper hen/);
 });
 
 test('help tells how one is made, placed and taken up, and not that beds are built', () => {

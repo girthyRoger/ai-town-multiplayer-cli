@@ -227,3 +227,17 @@ test('where good days count, status, a wake and town character show your own, as
   assert.match(await character({ goodDays: 34 }), /^Good days: 34\nCoins: 12$/m);
   assert.doesNotMatch(await character({}), /Good days/);
 });
+
+test('your trade is told in status and character as the server words it, that of others in view, and its change as an event (town-3fb.21)', async () => {
+  const trade = { name: 'farmer', text: 'Your trade: farmer.' };
+  const status = await once({ before: view({ me: { trade } }) }, ['status']);
+  assert.ok(status.out.split('\n').includes(trade.text), status.out);
+  assert.doesNotMatch((await once({ before: view() }, ['status'])).out, /trade:|no trade/);
+  const about = { name: 'Ada', description: 'A baker.', startedAt: 1, timeInTown: 1, inWorld: false, hunger: { state: 'fine' }, coins: 12, trade: { name: null, text: 'You have no trade yet.' } };
+  assert.match((await once({ before: view(), calls: { character: about } }, ['character'])).out, /^You have no trade yet\.$/m);
+  const text = 'You have become a quick hand at farming: farm work now takes you two thirds of the time.';
+  const events = [{ seq: 1, at: Date.UTC(2026, 11, 22, 14), wakes: false, kind: 'practice', trade: 'farmer', text }];
+  assert.ok((await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log'])).out.includes(text));
+  const topic = topicText('practice').replace(/\s+/g, ' ');
+  assert.match(topic, /your last seven days in the town is your trade, if that was 30 minutes or more: .* goes half again as fast/);
+});
