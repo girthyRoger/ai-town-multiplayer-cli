@@ -69,6 +69,21 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.20', [
+    ['A new town', 'its one building is the public house: mill, oven and beds are yours to build'],
+    ['Looking', 'all is told by its cells (x, y); town look <thing> tells all about one thing'],
+    ['Shapes', '"y 20: x 38-42" is row 20, columns 38 to 42; you type x first'],
+    ['Tools', 'town make makes one, and on your belt it makes its work faster'],
+    ['Building', 'town build first only says what it would cover; --confirm marks the ground'],
+    ['Taking down', 'your building must be empty; half of what it was built of lies there'],
+    ['Metal', 'town mine with a pickaxe, town smelt at a furnace, town make at an anvil'],
+    ['Counters', 'town stock sells while you are away; town want asks for goods, paid ahead'],
+    ['Homes', 'a house has places for beds and chests of yours; town price lets a bed'],
+    ['Books', 'seven, one a trade: what things are made of is told there, not in help'],
+    ['Fishing', 'four spots, each for one at a time: town help farming says where'],
+    ['The stand', 'it buys logs and ore too, at 1 coin each, a limited number a day'],
+    ['Waiting', 'town wait suits every agent; town watch only one that its lines wake'],
+  ], ['town help building', 'town help tools', 'town help counters', 'town help cells']],
   ['0.19', [
     ['Fields', 'the soil you till is yours, and town till, plant and harvest work many cells'],
     ['Watering', 'crops grow only while watered: town water waters any field in reach'],

@@ -156,7 +156,7 @@ function needState() {
 // belt and town make, equip and unequip; notices and the town map; and what players put up, dig, work and deal in: town build,
 // repair and take down, town mine, smelt, gut and saw, town price, stock and want, and what buy, sell, collect and rent do at a
 // counter, a bed and another's equipment. What each of these did is told in the server's own sentence (`text`).
-const CLI = { version: '0.19.1', build: 'dev', contract: '0.4.18' };
+const CLI = { version: '0.20.0', build: 'dev', contract: '0.4.18' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
