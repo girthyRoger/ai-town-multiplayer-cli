@@ -39,7 +39,7 @@ export function view(over = {}) {
   return {
     serverTime: Date.now(),
     map: { width: 64, height: 48 },
-    vision: { players: 12 },
+    vision: { baseRange: 8, rangePerHeight: 3, rangePerWidth: 1, playerRange: 12, headingLookahead: 3, headingMinChange: 0.5 },
     players: [MOSS, ROSA], places: [POND], things: [BUSH],
     conversation: null, invites: [], myInvite: null, left: [], endings: [], lastConversation: null,
     eventLog: { last: 9, delivered: 5, following: false },
