@@ -160,8 +160,9 @@ function needState() {
 // Contract 0.4.20 (town-4rn.19) adds rough shelter: the thing kinds `straw bed` and `lean-to`, built, slept in and, the lean-to, let.
 // Contract 0.4.21 (town-g8u.7) adds letting others work your fields, town allow and disallow; and jobs: town hire and town job, the open ones
 // in look, and the debts for them, which have no day.
+// Contract 0.4.22 (town-eno.20) tells what life you are used to (`usedTo`): in look and character, and as an event when it changes.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.23.0', build: 'dev', contract: '0.4.19', asks: '0.4.21' };
+const CLI = { version: '0.24.0', build: 'dev', contract: '0.4.19', asks: '0.4.22' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -851,6 +852,8 @@ function youLine(v, needs = v.me.needs) {
 // ("  slept on the ground: lowers your mood a lot, for about a day"). None sent, or none held: nothing.
 const feelingLines = (feelings) => (feelings?.length
   ? ['Feelings:', ...feelings.map((f) => `  ${f.text.charAt(0).toLowerCase()}${f.text.slice(1).replace(/\.$/, '')}`)] : []);
+// What life you are used to (town-eno.20), in the server's sentence; it sends none during a conversation.
+const usedToLine = (usedTo) => (usedTo?.text ? [usedTo.text] : []);
 // "walking to the copse (because: I'm hungry)" (town-a4x.4), for town character.
 const doingLine = (d) => `Doing: ${d.text}${d.because ? ` (because: ${d.because})` : ''}`;
 
@@ -1664,11 +1667,12 @@ function eventText(e) {
     }[e.reason] || 'You stop eating.';
     // Day, night and rest (town-4rn): the server sends each sentence; these are for one that doesn't.
     case 'energy': return e.text ?? (e.state === 'exhausted' ? 'You are exhausted.' : 'You are tired.');
-    // Mood (town-eno.1): the word, and what moved it, in the server's sentence; never what would. What
+    // Mood (town-eno.1): the word, in the server's sentence; never what would move it. What
     // a meal or a sleep did to it is already at the end of that event's `text`; `moodText` and
     // `feelingText` repeat it, so they are not printed. A feeling no other event tells of is `feeling`.
     case 'feeling': return e.text ?? e.feelingText ?? 'You feel something new.';
     case 'mood': return e.text ?? `You feel ${e.state}.`;
+    case 'usedTo': return e.text ?? 'The life you are used to has changed.';
     // The server's text counts the fading memories; the command that lists them is this CLI's.
     case 'fellAsleep': return e.text ? e.text.replace(/(fading memories to go over while you sleep)\./, '$1: town dream.') : 'You fall asleep where you stand.';
     case 'wokeUp': return e.text ?? 'You wake up.';
@@ -1743,7 +1747,7 @@ const MORE_TEXT = {
 };
 // And news of your own, about nobody else: a sentence without a name.
 const OWN_MORE_TEXT = {
-  hunger: 'your hunger got worse', health: 'your health changed', died: 'you died', social: 'you got lonelier', energy: 'you got more tired', mood: 'your mood changed', feeling: 'you have a new feeling', timeOfDay: 'the time of day changed',
+  hunger: 'your hunger got worse', health: 'your health changed', died: 'you died', social: 'you got lonelier', energy: 'you got more tired', mood: 'your mood changed', usedTo: 'the life you are used to changed', feeling: 'you have a new feeling', timeOfDay: 'the time of day changed',
   arrived: 'you arrived', stopped: 'you stopped walking', stoppedEating: 'you stopped eating', waitEnded: 'your wait ended', fellAsleep: 'you fell asleep', wokeUp: 'you woke up', fainted: 'you fainted', woke: 'you came round',
   removed: 'you were taken out of the town', admitted: 'you joined a conversation',
   tilled: 'your tilling ended', planted: 'your planting ended', watered: 'your watering ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
@@ -2181,7 +2185,7 @@ const timeLine = (v) => (v.time?.phase ? [`Time: ${v.time.phase}.`] : []);
 async function cmdStatus() {
   if (!signedIn(state)) return startScreen();
   const [v, recent] = await Promise.all([look(), recentLines(5)]);
-  showTown(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...jobLines(v), ...debtLines(v), ...allowedLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
+  showTown(v, { middle: [...usedToLine(v.me.usedTo), ...feelingLines(v.me.feelings), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...jobLines(v), ...debtLines(v), ...allowedLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
 }
 // `town look`: You, In view and Next of status, without your account. `town look <thing>`: all there is to say about one thing
 // in view or of your own (contract 0.4.18), in the server's words, the description told on first sight among them.
@@ -2277,6 +2281,7 @@ async function cmdCharacter() {
     ...(c.health ? [`Health: ${c.health.state}`] : []),
     ...(c.energy ? [`Energy: ${c.energy.state}${c.energy.asleep ? '; you are asleep' : ''}`] : []),
     ...(c.mood ? [`Mood: ${c.mood.state}`] : []),
+    ...usedToLine(c.usedTo),
     ...feelingLines(c.feelings), // company is told here, not among the needs (town-eno.6)
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),

@@ -580,7 +580,7 @@ const EFFECTS = {
 const WELL = { hunger: 'fine', health: 'healthy', social: 'fine', energy: 'fine' };
 /** Dying, as the server tells the one who died (contract 0.4.15, convex/aiTown/health.ts there). */
 export const DIED = { seq: 6, at: 1797728700000, kind: 'died', position: { x: 30, y: 12 }, coins: 12, dropped: { kind: 'wheat', count: 3 }, wakes: true,
-  text: 'You starved: you had no health left, and you died. You dropped 3 wheat where you died. The 12 coins you had are gone. Your memories, your store, what the town keeps for you and your debts are as they were. You are in the town again, at (30, 12). Your needs, your health and your mood are those of someone new to the town.' };
+  text: 'You starved: you had no health left, and you died. You dropped 3 wheat where you died. The 12 coins you had are gone. Your memories, your store, what the town keeps for you and your debts are as they were. You are in the town again, at (30, 12). Your needs and your health are those of someone new to the town, and what you felt is behind you.' };
 
 // What players put up, and what is in it, as look shows it in reach.
 const logs = (count) => ({ kind: 'wood', count, told: `${count} wood` }), planks = (count) => ({ kind: 'plank', count, told: `${count} planks` });
@@ -929,7 +929,7 @@ export function farm(over = {}) {
       const event = { seq: ++seq, at: Date.now(), wakes: true, ...END[s.doing]() };
       s.doing = null;
       // A change of mood's word is an event of its own, after the one that tells what happened.
-      const felt = s.mood === mood ? [] : [{ seq: ++seq, at: Date.now(), wakes: false, kind: 'mood', state: s.mood, text: `You ate a bread. You feel ${s.mood}.` }];
+      const felt = s.mood === mood ? [] : [{ seq: ++seq, at: Date.now(), wakes: false, kind: 'mood', state: s.mood, text: `You feel ${s.mood}.` }];
       return { ...idle, events: [event, ...felt], upTo: seq, wake: { reasons: ['activityEnded'], why: [event, ...felt], more: [], heard: [], talking: [], ...howSheIs() } };
     },
   };
@@ -1028,7 +1028,7 @@ export async function standin(scene) {
       return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: `There's no "${args.about}" in view, or of yours.` }));
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.21'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.22'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;
