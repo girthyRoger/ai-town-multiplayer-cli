@@ -25,7 +25,7 @@ test('the next steps are to make a piece of what is in the workbench, to place t
   assert.match(making, /holds 12 planks/);
   assert.match(making, /town make bed +make a bed of what is in the workbench/);
   assert.match(making, /town make wooden axe +make a wooden axe of what you carry/);
-  assert.match((await played({ before: groundView({ me: { carrying: { ...bed, actions: ['place bed'] } } }) }, ['status'])).out, /town place bed +set it in the next free place for one in this house/);
+  assert.match((await played({ before: groundView({ me: { carrying: { ...bed, actions: ['place bed'] } } }) }, ['status'])).out, /town place bed +set it in the next free place for one in here/);
   const own = (await played({ before: groundView({ me: tired, things: [placed] }) }, ['status'])).out;
   assert.match(own, /town sleep +sleep in the bed next to you/);
   assert.match(own, /town grab bed +take the bed up from its place, into your arms/);
@@ -57,13 +57,29 @@ test('what is typed is sent, and what became of it is said in the words of the t
 test('inside a home the You line says how good it is, in the town\'s word; a town from before says nothing', async () => {
   const you = async (inside) => (await played({ before: groundView({ me: { inside } }) }, ['status'])).out.match(/^You: .*$/m)[0];
   assert.match(await you({ id: 'house:4,4', name: "Bram's house", home: 'comfortable' }), / inside Bram's house, a comfortable home, doing nothing/);
+  assert.match(await you({ id: 'smithy:4,4:upstairs', name: "the upstairs of Bram's smithy", floor: 'upstairs', building: "Bram's smithy", home: 'plain' }), / upstairs in Bram's smithy, a plain home, doing nothing/);
   assert.match(await you({ id: 'house:4,4', name: "Bram's house" }), / inside Bram's house, doing nothing/);
 });
 
 test('help names the six kinds of comfort, and what each word for a home takes', () => {
   const text = topicText('homes').replace(/\s+/g, ' ');
-  assert.match(text, /six kinds of comfort: a bed, warmth \(a lit fire\), a table with a chair, light \(a candlestick\), decoration \(a potted plant\) and storage \(a chest\)/);
+  assert.match(text, /six kinds of comfort: a bed, warmth \(a lit fire\), a table with a chair, light \(a candlestick or an iron lantern\), decoration \(a potted plant or a copper hen\) and storage \(a chest\)/);
   assert.match(text, /Bare: no bed\. Plain: a bed\. Comfortable: a bed and two other kinds\. Fine: all six/);
+});
+
+test('how worn a piece is shows where it stands and as it is carried, and what is worn is repaired', async () => {
+  const iron = { ...placed, id: 'iron-bed:3,6', kind: 'iron bed', text: 'Your iron bed.', wear: 'worn out', actions: ['sleep', 'repair', 'grab iron bed'] };
+  const chest = { id: 'iron-chest:3,6', kind: 'iron chest', text: 'Your iron chest.', wear: 'nearly worn out', actions: ['store', 'withdraw'], ...at };
+  const own = (await played({ before: groundView({ me: tired, things: [iron, chest] }) }, ['status'])).out;
+  assert.match(own, /iron bed .*Your iron bed; worn out/);
+  assert.match(own, /iron chest .*Your iron chest; nearly worn out/);
+  assert.match(own, /town sleep +sleep in the bed next to you/);
+  assert.match(own, /town repair +repair the iron bed with what you carry/);
+  assert.match(own, /town grab iron bed +take the iron bed up from its place/);
+  const carrying = { kind: 'copper hen', count: 1, told: '1 copper hen', wear: 'worn out', actions: ['place copper hen'] };
+  const out = (await played({ before: groundView({ me: { carrying } }) }, ['status'])).out;
+  assert.match(out, /carrying 1 copper hen \(worn out\)/);
+  assert.match(out, /town place copper hen/);
 });
 
 test('help tells how one is made, placed and taken up, and not that beds are built', () => {

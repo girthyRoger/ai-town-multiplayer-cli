@@ -62,11 +62,11 @@ test('a tool goes on the belt and off it by its name, in the town\'s words', asy
 test('your belt is told with the word for its wear and never a number, and another\'s with the names alone', async () => {
   const me = { needs: {}, carrying: { kind: 'wood', count: 2, told: '2 wood' }, belt: [WORN, HOE] };
   const { players } = groundView();
-  const scene = { before: groundView({ players: [{ ...players[0], belt: ['wooden hoe', 'wooden axe'] }, players[1]], me }) };
+  const scene = { before: groundView({ players: [{ ...players[0], belt: ['wooden hoe', 'wooden axe'], trade: 'farmer' }, players[1]], me }) };
   for (const command of ['status', 'look']) {
     const { out } = await played(scene, [command]);
     assert.match(out, /^You: Ada, at \(4, 4\), doing nothing, carrying 2 wood, on your belt: 1 wooden axe \(nearly worn out\) and 1 wooden hoe\.\n/);
-    assert.match(out, /\n  Moss +\(9, 4\) +free, standing, with a wooden hoe and a wooden axe on their belt;/);
+    assert.match(out, /\n  Moss +\(9, 4\) +free, standing, with a wooden hoe and a wooden axe on their belt; a farmer;/);
     assert.match(out, /\n  Rosa +\(4, 10\) +talking with Rowan, standing\n/);
   }
   const character = { ...SCENES.character.calls.character, carrying: null };
