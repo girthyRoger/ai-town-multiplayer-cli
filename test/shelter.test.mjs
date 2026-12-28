@@ -1,4 +1,4 @@
-// Rough shelter (contract 0.4.19, town-4rn.19): how a straw bed and a lean-to are told, slept in, built and let; and that a town from
+// Rough shelter (contract 0.4.20, town-4rn.19): how a straw bed and a lean-to are told, slept in, built and let; and that a town from
 // before them is played as ever. The rules and the sentences are the server's (convex/aiTown/shelter.ts in ai-town-multiplayer).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,24 +36,24 @@ test('status tells of both, and the next steps are to sleep there, build over th
 test('tired, with enough wheat and nothing to sleep on, a straw bed is offered before the ground', async () => {
   const me = tired({ carrying: { kind: 'wheat', count: 5, told: '5 wheat' } });
   assert.match((await played({ before: groundView({ me }) }, ['status'])).out, /town build straw bed +make a straw bed of 5 of the wheat you carry/);
-  assert.doesNotMatch((await played({ before: groundView({ me }), served: ['0.4.18'] }, ['status'])).out, /straw bed/);
+  assert.doesNotMatch((await played({ before: groundView({ me }), served: ['0.4.19'] }, ['status'])).out, /straw bed/);
 });
 
 test('what is typed is sent, and where one sleeps is said', async () => {
   const built = await played({ before: groundView(), calls: { build: { did: 'held', text: 'The ground is marked.' } } }, ['build', 'a', 'straw', 'bed']);
-  assert.deepEqual(built.seen.filter((c) => c.fn === 'build').map((c) => [c.args.kind, c.args.contract]), [['straw bed', '0.4.19']]);
+  assert.deepEqual(built.seen.filter((c) => c.fn === 'build').map((c) => [c.args.kind, c.args.contract]), [['straw bed', '0.4.20']]);
   const asleep = groundView({ me: { asleep: true, sleepingOn: 'lean-to' }, things: [leanTo({ state: 'taken', sleeper: 'you' })] });
   assert.match((await played({ before: groundView(), after: asleep, calls: { sleep: { on: 'lean-to', where: 'in a lean-to', already: false } } }, ['sleep'])).out, /^You go to sleep in a lean-to\./);
 });
 
 test('a town from before is played on the contract that is needed, and says that it has none of this', async () => {
-  const scene = { before: groundView(), served: ['0.4.18', '0.3.0'], calls: { build: { refuse: '"straw bed" is nothing you can build. You can build a campfire.' }, sleep: { on: 'ground', where: 'on the ground', already: false } } };
+  const scene = { before: groundView(), served: ['0.4.19', '0.3.0'], calls: { build: { refuse: '"straw bed" is nothing you can build. You can build a campfire.' }, sleep: { on: 'ground', where: 'on the ground', already: false } } };
   const r = await played(scene, ['build', 'straw', 'bed']);
   assert.equal(r.code, 1);
   assert.match(r.err, /^error: This town's server has no straw beds or lean-tos yet: the host needs to update it\.\nhint: town sleep/);
   // Asked once for more, and from then on for what is served.
-  assert.deepEqual([...new Set(r.seen.map((c) => c.args.contract))], ['0.4.19', '0.4.18']);
-  assert.equal(r.seen.filter((c) => c.args.contract === '0.4.19').length, 1);
+  assert.deepEqual([...new Set(r.seen.map((c) => c.args.contract))], ['0.4.20', '0.4.19']);
+  assert.equal(r.seen.filter((c) => c.args.contract === '0.4.20').length, 1);
 });
 
 test('help tells for nothing what each takes, and what a night there does', () => {

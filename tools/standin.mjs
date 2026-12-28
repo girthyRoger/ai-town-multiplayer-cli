@@ -48,7 +48,7 @@ export function view(over = {}) {
       ...(over.me?.coins !== undefined && over.me.inWorld !== false ? { standing: standing(over.me.coins) } : {}), ...over.me },
   };
 }
-/** The same from a server that tells the ground by its cells (contract 0.4.18), with a field of Ada's out of view. */
+/** The same from a server that tells the ground by its cells (contract 0.4.19), with a field of Ada's out of view. */
 const byCells = ({ distance, direction, nearest, near, ...own }, cells) => ({ ...own, where: cells });
 export const groundView = (over = {}) => view({
   worldId: 'w1',
@@ -96,7 +96,7 @@ const field = (own = {}) => ({ ...chest(), id: 'soil:4,5', kind: 'tilled soil', 
 const rented = (paid) => ({ ...chest(paid ? [] : ['rent']), id: 'oven:1', kind: 'oven', state: 'free', fire: 'out', holds: [], rent: { price: 4, paid, text: `4 coins a day, ${paid ? '' : 'not '}paid for today` } });
 const shelf = (bought) => ({ ...chest([bought ? 'read farming' : 'buy farming']), id: 'bookshelf:1', kind: 'bookshelf', books: [{ book: 'farming', title: 'Farming', price: 10, bought }], text: `Farming, ${bought ? 'bought' : '10 coins'}` });
 export const board = (actions = []) => ({ ...chest(actions), id: 'board:1', kind: 'board' });
-/** The workbench next to Ada (contract 0.4.18, town-p59.8), as look tells it by its cell. */
+/** The workbench next to Ada (contract 0.4.19, town-p59.8), as look tells it by its cell. */
 export const workbench = (actions = []) => ({ id: 'workbench:1', kind: 'workbench', where: '(4, 3)', inReach: true, actions });
 /** The board and the map of the town there, likewise (town-8lk.40, town-b4k.13). */
 const noticeBoard = { id: 'board:1', kind: 'board', where: '(4, 5)', inReach: true, actions: ['read', 'notice'] };
@@ -683,7 +683,7 @@ export const SCENES = {
     after: view({ me: { belt: [{ ...AXE, wear: 'nearly worn out' }], myOffer: { id: 'p:1/1', give: [{ what: 'wooden axe', count: 1, when: 'now', wear: 'nearly worn out' }], want: [{ what: 'coins', count: 2, when: 'now' }], secondsLeft: 60, with: withMoss, text: 'You offer Moss 1 nearly worn out wooden axe for 2 coins.', actions: ['trade cancel'] } } }),
     calls: { trade: { did: 'offered', offer: 'p:1/1', with: 'Moss', give: [{ what: 'wooden axe', count: 1, when: 'now', wear: 'nearly worn out' }], want: [{ what: 'coins', count: 2, when: 'now' }], secondsLeft: 60, text: 'You offer Moss 1 nearly worn out wooden axe for 2 coins.' }, listen: idle } },
   // Notices, and the map of the town.
-  notice: { argv: ['notice', 'I mill flour for 1 coin each'], before: groundView({ things: [noticeBoard] }), calls: { notice: { did: 'putUp', notice: 'I mill flour for 1 coin each', text: 'Your notice is on the board, for 3 days: "I mill flour for 1 coin each"' } } },
+  notice: { argv: ['notice', 'I mill flour for 1 coin each'], before: groundView({ things: [noticeBoard] }), calls: { notice: { did: 'putUp', title: 'I mill flour for 1 coin each', notice: '', text: 'Your notice is on the board, for 7 days: "I mill flour for 1 coin each"' } } },
   'notice, removed': { argv: ['notice', 'remove'], before: groundView({ things: [noticeBoard] }), calls: { notice: { did: 'tookDown', text: 'You took your notice down.' } } },
   'read, notices': { argv: ['read'], before: groundView({ things: [noticeBoard] }), calls: { read: { kind: 'board', sections: [
     { kind: 'standings', text: 'Coins as of this morning:', lines: ['1. Moss: 12 coins', '2. Ada: 1 coin'], asOf: 'morning', standings: [{ place: 1, name: 'Moss', coins: 12 }, { place: 2, name: 'Ada', coins: 1 }] },
@@ -1007,7 +1007,7 @@ export async function standin(scene) {
       return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: `There's no "${args.about}" in view, or of yours.` }));
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.18'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.19'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

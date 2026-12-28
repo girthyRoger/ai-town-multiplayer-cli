@@ -1,6 +1,6 @@
 // What a player is called is that player's own choice, and stands inside sentences of the town's. It must never be read as a command,
 // nor be rewritten: not in a refusal, an event, the board or the view. A name has letters, digits, spaces, "_" and "-", up to 24 of
-// them, and since contract 0.4.18 does not begin with "town " (validatePlayerName in ai-town-multiplayer).
+// them, and since contract 0.4.19 does not begin with "town " (validatePlayerName in ai-town-multiplayer).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
