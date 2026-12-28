@@ -791,6 +791,12 @@ What is kept at the board
 - Raw fish kept there ages and spoils in the same way.
 - Next to the board, town read and town status say what is kept for you, to you alone.
 
+Changing a debt
+- town change 4 by day 30 asks the other for another day, and town change 4 to 3 flour for less to
+  be owed. Either of the two can ask, and nothing changes until the other agrees: town agree 4.
+  town keep 4 leaves it as it is.
+- What is owed to you, you can let go alone: town change 4 to nothing.
+
 What becomes of a debt
 - From the morning after its day, a debt on which anything is still owed is overdue. It can
   still be paid, and is then paid late.
@@ -956,7 +962,7 @@ LIVE
 
 FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook (town help farming)
 BUILD    build, repair, take down, mine, smelt, saw, gut, make, place, equip, unequip (town help building|metal|tools)
-COINS    sell, buy, stock, want, trade, hire, job, allow, disallow, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|jobs|chest)
+COINS    sell, buy, stock, want, trade, hire, job, change, agree, keep, allow, disallow, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|jobs|chest)
 
 TALK
   invite     Ask someone in view to talk
@@ -2519,7 +2525,7 @@ WHAT HAPPENS
   Having it done:
   - town job accept accepts the work, at any count and wherever you are. Their access ends, and
     what is to be paid after is owed from then on (town pay <number>). It has no day, so it is
-    never overdue.
+    never overdue, unless you two agree on one (town change).
   
   Ending it, either of you:
   - Before it is begun, town job call off ends it at once. After that it asks the other, who
@@ -2541,7 +2547,122 @@ ALSO WORKS AS
   town jobs
 
 SEE ALSO
-  town hire, town pay, town status, town help jobs
+  town hire, town change, town pay, town status, town help jobs
+```
+
+### town change
+
+```text
+Ask to change a job that is taken, or a debt; or let a debt go.
+
+USAGE
+  town change <number> [to <how much>] [<day>] [for <pay>] [with access|without access]
+  town change <number> to nothing
+
+EXAMPLES
+  town change 12 to 30 wheat by day 25 for 8 coins
+  town change 12 in 7 days
+  town change 12 to "mend the fence and the gate"
+  town change 12 for nothing
+  town change 12 without access
+  town change 4 by day 30
+  town change 4 to 3 flour
+  town change 4 to nothing
+
+WHAT HAPPENS
+  The number is that of the job or the debt, as town status lists it. The other is told what you ask
+  beside how it is now, wherever they are, or as they next come into the town. Nothing changes until
+  they agree with town agree. With town keep they leave it as it is, and you take it back. Only what
+  you type is to change. The amounts and days in the examples only show how it is typed.
+  
+  Of a job that is taken, by its hirer or its worker:
+  - to 30 wheat, to 30 cells: how much of the same work. Of a job in the hirer's own words, new
+    words in quotes. What is done so far counts: it is ready to accept once the new number is
+    reached.
+  - by day 25, in 7 days, today: the day.
+  - for 8 coins, for nothing: what is owed once the work is accepted. What was paid as the job was
+    taken stays paid, and no more can be paid now by it: that is a trade.
+  - with access, without access: whether the worker may work the hirer's fields.
+  
+  Of a debt, by either of its two:
+  - the day, and to 3 flour: how much is still owed, which can only be less. What was paid stays paid.
+  - What is owed for a job that was accepted goes by the number of the job. It has no day until you
+    two agree on one. From then on it can be overdue.
+  - to nothing: if it is owed to you, you let it go at once, and the other is told. If you owe it,
+    you ask for that.
+  
+  One thing is asked at a time. If either of you asks for another, or to call the job off, that takes
+  its place. It stands until it is answered, the job is accepted or called off, something is paid on
+  the debt, or the chapter ends. The board shows only what is agreed, from the next morning on.
+  It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  you have no job or debt of that number, or it is over
+                                                the refusal says which
+  nobody has taken the job yet                  town hire cancel <number>, and put up another
+  the work or what is owed would be another kind
+                                                the refusal says what it is
+  the day cannot be named                       the refusal says which days can be
+  it is so already, or is asked for already     the refusal says so
+  you are asleep                                town stop
+
+SEE ALSO
+  town agree, town keep, town job, town pay, town help jobs, town help deals
+```
+
+### town agree
+
+```text
+Agree to what the other asks to change on a job or a debt.
+
+USAGE
+  town agree [<number>]
+
+EXAMPLES
+  town agree 12
+  town agree
+
+WHAT HAPPENS
+  The job or the debt is from now on as they asked, and they are told. An overdue debt with a later
+  day is no longer overdue. If they ask to call a job off, it is called off. The number can be left
+  out when only one waits for your answer. town status shows what they ask, beside how it is. You
+  need not agree: town keep leaves it as it is, and town change asks for something else instead.
+
+REFUSED WHEN
+  nobody asks you to change it, or you asked yourself
+                                                the refusal says which
+  the day they ask for has passed               town change <number> by day <day>
+  more than one waits for your answer           the refusal lists them, with their numbers
+  you are asleep                                town stop
+
+SEE ALSO
+  town change, town keep, town status, town help jobs
+```
+
+### town keep
+
+```text
+Leave a job or a debt as it is, whoever asked to change it.
+
+USAGE
+  town keep [<number>]
+
+EXAMPLES
+  town keep 12
+  town keep
+
+WHAT HAPPENS
+  What the other asks to change on it, or that they ask to call it off, is turned down, and they are
+  told. If it was you who asked, you take it back. The job or the debt goes on as it was. The number
+  can be left out when only one is asked for.
+
+REFUSED WHEN
+  nobody asks to change it   the refusal says so
+  more than one fits         the refusal lists them, with their numbers
+  you are asleep             town stop
+
+SEE ALSO
+  town change, town agree, town status, town help jobs
 ```
 
 ### town allow
