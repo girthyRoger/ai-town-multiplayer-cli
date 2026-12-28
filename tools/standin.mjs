@@ -101,6 +101,8 @@ export const workbench = (actions = []) => ({ id: 'workbench:1', kind: 'workbenc
 /** The board and the map of the town there, likewise (town-8lk.40, town-b4k.13). */
 const HARVEST_JOB = { work: { doing: 'harvesting', crop: 'wheat', count: 50 }, by: 20, access: true, after: { what: 'coins', count: 6 } };
 const HARVEST_TERMS = 'harvest 50 wheat by day 20, 7 days from now, for 4 coins now and 6 coins after';
+/** One of Ada's on the board (town-g8u.23). */
+const JOB_POST = { number: 7, ...HARVEST_JOB, now: { what: 'coins', count: 4 }, text: `On the board for anyone: ${HARVEST_TERMS}. Nobody has taken it yet.`, actions: ['hire cancel'] };
 /** One done for Ada, one that Moss asks to call off, and one that Ada does. */
 const JOB_DONE = { number: 1, mine: true, with: { name: 'Moss' }, work: { doing: 'own', words: 'mend the fence' }, by: 14, access: false, done: 0, state: 'taken', after: { what: 'coins', count: 10 }, started: true, ready: true,
   text: 'Moss works for you: "mend the fence" by day 14, in 1 day. It is done, and waits for you to accept it. 10 coins are owed once you accept it.', actions: ['accept', 'callOff'] };
@@ -699,6 +701,10 @@ export const SCENES = {
   'status, jobs': { argv: ['status'], before: view({ me: { jobs: [JOB_DONE, JOB_ASKED, JOB_MINE], allowed: [{ mine: true, with: { name: 'Rosa' }, what: 'fields', text: 'Rosa may work your fields.' }, { mine: false, with: withMoss, what: 'fields', job: 3, text: "You may work Moss's fields while job 3 is open." }],
     offers: [{ id: 'p:2/1', give: [], want: [], job: HARVEST_JOB, secondsLeft: 60, with: withMoss, text: `Moss offers you a job (${HARVEST_TERMS}).`, actions: ['job take', 'job decline'] }] } }) },
   job: { argv: ['job'], before: view(), calls: { job: { did: 'shown', jobs: [JOB_DONE, JOB_MINE], text: `1. ${JOB_DONE.text}\n3. ${JOB_MINE.text}` } } },
+  'hire, anyone': { argv: ['hire', 'anyone', 'to', 'harvest', '50', 'wheat', 'by', 'day', '20', 'for', '4', 'coins', 'now', 'and', '6', 'after'], before: view(), after: view({ me: { jobPosts: [JOB_POST] } }),
+    calls: { hire: { did: 'posted', job: 7, work: HARVEST_JOB.work, by: 20, access: true, text: `You put up on the board, for anyone to take, a job (${HARVEST_TERMS}). It is job 7. Whoever takes it may work your fields until it is over. To take it down: town hire cancel 7.` }, listen: idle } },
+  'hire cancel, a job on the board': { argv: ['hire', 'cancel', '7'], before: view({ me: { jobPosts: [JOB_POST] } }), after: view(), calls: { hire: { did: 'cancelled', job: 7, text: 'You took job 7 (harvest 50 wheat) off the board.' }, listen: idle } },
+  'job, take, on the board': { argv: ['job', 'take', '7'], before: view(), calls: { job: { did: 'took', job: 7, with: 'Moss', got: [{ what: 'coins', count: 4, when: 'now' }], coins: 4, holding: null, text: "You took Moss's job: harvest 50 wheat by day 20. It is job 7. You got 4 coins. You may work Moss's fields until it is over." }, listen: idle } },
   'job, take': { argv: ['job', 'take'], before: view(), calls: { job: { did: 'took', job: 3, with: 'Moss', coins: 4, text: "You took Moss's job: harvest 50 wheat by day 20. It is job 3. You got 4 coins. You may work Moss's fields until it is over." }, listen: idle } },
   'job, accept': { argv: ['job', 'accept', '1'], before: view(), calls: { job: { did: 'accepted', job: 1, with: 'Moss', state: 'accepted', owes: { what: 'coins', count: 10 }, text: 'You accepted job 1 ("mend the fence"). You owe Moss 10 coins for it: town pay 1, next to them or at the board.' }, listen: idle } },
   allow: { argv: ['allow', 'Moss', 'fields'], before: view(), calls: { allow: { did: 'allowed', with: 'Moss', what: 'fields', text: 'Moss may work your fields. It stays so until you take it back.' } } },
@@ -1028,7 +1034,7 @@ export async function standin(scene) {
       return res.end(JSON.stringify({ status: 'error', errorMessage: 'Uncaught ConvexError', errorData: `There's no "${args.about}" in view, or of yours.` }));
     }
     if (fn === 'heartbeat') return reply(null);
-    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.22'], server: { version: '0.11.0', build: 'test' }, signIn: null });
+    if (fn === 'version') return reply({ compatible: true, contracts: ['0.4.23'], server: { version: '0.11.0', build: 'test' }, signIn: null });
     const calls = scene.calls || {};
     if (!(fn in calls)) {
       res.statusCode = 400;

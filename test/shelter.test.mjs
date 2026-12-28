@@ -41,7 +41,7 @@ test('tired, with enough wheat and nothing to sleep on, a straw bed is offered b
 
 test('what is typed is sent, and where one sleeps is said', async () => {
   const built = await played({ before: groundView(), calls: { build: { did: 'held', text: 'The ground is marked.' } } }, ['build', 'a', 'straw', 'bed']);
-  assert.deepEqual(built.seen.filter((c) => c.fn === 'build').map((c) => [c.args.kind, c.args.contract]), [['straw bed', '0.4.22']]);
+  assert.deepEqual(built.seen.filter((c) => c.fn === 'build').map((c) => [c.args.kind, c.args.contract]), [['straw bed', '0.4.23']]);
   const asleep = groundView({ me: { asleep: true, sleepingOn: 'lean-to' }, things: [leanTo({ state: 'taken', sleeper: 'you' })] });
   assert.match((await played({ before: groundView(), after: asleep, calls: { sleep: { on: 'lean-to', where: 'in a lean-to', already: false } } }, ['sleep'])).out, /^You go to sleep in a lean-to\./);
 });
@@ -52,11 +52,11 @@ test('a town from before is played on the contract that is needed, and says that
   assert.equal(r.code, 1);
   assert.match(r.err, /^error: This town's server has no straw beds or lean-tos yet: the host needs to update it\.\nhint: town sleep/);
   // Asked once for more, and from then on for what is served.
-  assert.deepEqual([...new Set(r.seen.map((c) => c.args.contract))], ['0.4.22', '0.4.19']);
-  assert.equal(r.seen.filter((c) => c.args.contract === '0.4.22').length, 1);
+  assert.deepEqual([...new Set(r.seen.map((c) => c.args.contract))], ['0.4.23', '0.4.19']);
+  assert.equal(r.seen.filter((c) => c.args.contract === '0.4.23').length, 1);
   // One that serves what came between is asked for that.
   const between = await played({ ...scene, served: ['0.4.20'], calls: { build: { did: 'held', text: 'The ground is marked.' } } }, ['build', 'straw', 'bed']);
-  assert.deepEqual([between.code, [...new Set(between.seen.map((c) => c.args.contract))]], [0, ['0.4.22', '0.4.20']]);
+  assert.deepEqual([between.code, [...new Set(between.seen.map((c) => c.args.contract))]], [0, ['0.4.23', '0.4.20']]);
 });
 
 test('help tells for nothing what each takes, and what a night there does', () => {
