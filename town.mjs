@@ -162,7 +162,7 @@ function needState() {
 // in look, and the debts for them, which have no day.
 // Contract 0.4.22 (town-eno.20) tells what life you are used to (`usedTo`): in look and character, and as an event when it changes.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.24.0', build: 'dev', contract: '0.4.19', asks: '0.4.22' };
+const CLI = { version: '0.25.0', build: 'dev', contract: '0.4.19', asks: '0.4.22' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that

@@ -69,6 +69,10 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.25', [
+    ['Meals', 'you can eat while you talk: town eat goes on, and so does the conversation'],
+    ['', 'accept an invite as you eat, and the other walks over to you'],
+  ], ['town eat --help', 'town help conversations']],
   ['0.24', [
     ['Mood', 'it follows your feelings slowly now, over days, and no longer at once'],
     ['Used to', 'after long living well it takes more to please you; town status says so'],
