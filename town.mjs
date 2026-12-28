@@ -166,8 +166,9 @@ function needState() {
 // yours that are up in look, and next to the board how many you could take.
 // Contract 0.4.25 (town-1cf.1) adds the stairs in a smithy, a bakery and a mill, town stairs, and on which floor of a building you are.
 // Contract 0.4.26 (town-eno.23) adds sitting at the table in a house, and joining a conversation from a chair there.
+// Contract 0.4.27 (town-3fb.21) adds the trade that a character has: your own (`trade`) in look and character, as an event when it changes, that of someone in view, and everyone's on the board.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.31.0', build: 'dev', contract: '0.4.19', asks: '0.4.26' };
+const CLI = { version: '0.32.0', build: 'dev', contract: '0.4.19', asks: '0.4.27' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -863,6 +864,8 @@ const feelingLines = (feelings) => (feelings?.length
   ? ['Feelings:', ...feelings.map((f) => `  ${f.text.charAt(0).toLowerCase()}${f.text.slice(1).replace(/\.$/, '')}`)] : []);
 // What life you are used to (town-eno.20), in the server's sentence; it sends none during a conversation.
 const usedToLine = (usedTo) => (usedTo?.text ? [usedTo.text] : []);
+// Your trade, or that you have none yet (town-3fb.21), likewise; nothing in a chapter without trades.
+const tradeLine = (trade) => (trade?.text ? [trade.text] : []);
 // "walking to the copse (because: I'm hungry)" (town-a4x.4), for town character.
 const doingLine = (d) => `Doing: ${d.text}${d.because ? ` (because: ${d.because})` : ''}`;
 
@@ -872,7 +875,7 @@ const reachOf = (p) => (p.inReach ? 'in reach' : null);
 const hhmm = (t) => new Date(t).toTimeString().slice(0, 5);
 const knownOf = (p) => [p.hereSince ? `here since ${hhmm(p.hereSince)}` : null, p.talkedAt ? `you talked at ${hhmm(p.talkedAt)}` : null].filter(Boolean);
 const personRow = (p) => {
-  return [p.name, where(p), [`${doingOf(p)}${theirBeltText(p)}`, reachOf(p), ...knownOf(p)].filter(Boolean).join('; ')];
+  return [p.name, where(p), [`${doingOf(p)}${theirBeltText(p)}`, p.trade ? aThing(p.trade) : null, reachOf(p), ...knownOf(p)].filter(Boolean).join('; ')];
 };
 // A thing in view (a berry bush, town-3xm.2): what a person could see (town-a4x.3): berries, or
 // bare and still growing, never when; and who is eating there.
@@ -1705,6 +1708,7 @@ function eventText(e) {
     case 'feeling': return e.text ?? e.feelingText ?? 'You feel something new.';
     case 'mood': return e.text ?? `You feel ${e.state}.`;
     case 'usedTo': return e.text ?? 'The life you are used to has changed.';
+    case 'practice': return e.text ?? 'Your trade has changed.';
     // The server's text counts the fading memories; the command that lists them is this CLI's.
     case 'fellAsleep': return e.text ? e.text.replace(/(fading memories to go over while you sleep)\./, '$1: town dream.') : 'You fall asleep where you stand.';
     case 'wokeUp': return e.text ?? 'You wake up.';
@@ -1779,7 +1783,7 @@ const MORE_TEXT = {
 };
 // And news of your own, about nobody else: a sentence without a name.
 const OWN_MORE_TEXT = {
-  hunger: 'your hunger got worse', health: 'your health changed', died: 'you died', social: 'you got lonelier', energy: 'you got more tired', mood: 'your mood changed', usedTo: 'the life you are used to changed', feeling: 'you have a new feeling', timeOfDay: 'the time of day changed',
+  hunger: 'your hunger got worse', health: 'your health changed', died: 'you died', social: 'you got lonelier', energy: 'you got more tired', mood: 'your mood changed', usedTo: 'the life you are used to changed', practice: 'your trade changed', feeling: 'you have a new feeling', timeOfDay: 'the time of day changed',
   arrived: 'you arrived', stopped: 'you stopped walking', stoppedEating: 'you stopped eating', waitEnded: 'your wait ended', fellAsleep: 'you fell asleep', wokeUp: 'you woke up', fainted: 'you fainted', woke: 'you came round',
   removed: 'you were taken out of the town', admitted: 'you joined a conversation',
   tilled: 'your tilling ended', planted: 'your planting ended', watered: 'your watering ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
@@ -2220,7 +2224,7 @@ const timeLine = (v) => (v.time?.phase ? [`Time: ${v.time.phase}.`] : []);
 async function cmdStatus() {
   if (!signedIn(state)) return startScreen();
   const [v, recent] = await Promise.all([look(), recentLines(5)]);
-  showTown(v, { middle: [...usedToLine(v.me.usedTo), ...feelingLines(v.me.feelings), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...jobLines(v), ...debtLines(v), ...allowedLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
+  showTown(v, { middle: [...usedToLine(v.me.usedTo), ...feelingLines(v.me.feelings), ...tradeLine(v.me.trade), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...jobLines(v), ...debtLines(v), ...allowedLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
 }
 // `town look`: You, In view and Next of status, without your account. `town look <thing>`: all there is to say about one thing
 // in view or of your own (contract 0.4.18), in the server's words, the description told on first sight among them.
@@ -2318,6 +2322,7 @@ async function cmdCharacter() {
     ...(c.mood ? [`Mood: ${c.mood.state}`] : []),
     ...usedToLine(c.usedTo),
     ...feelingLines(c.feelings), // company is told here, not among the needs (town-eno.6)
+    ...tradeLine(c.trade),
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),
     ...(c.belt ? [`Belt: ${c.belt.length ? myBelt(c.belt) : 'nothing'}`] : []), // kept while you are away, as coins are
@@ -3734,7 +3739,7 @@ const TOPIC_NAMES = {
   tool: 'tools', belt: 'tools', belts: 'tools', axe: 'tools', hoe: 'tools', rod: 'tools', pickaxe: 'tools', hammer: 'tools', mallet: 'tools', workbench: 'tools', bench: 'tools', knife: 'tools', 'watering can': 'tools', toolmaking: 'tools', making: 'tools',
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
   job: 'jobs', hiring: 'jobs', hire: 'jobs', work: 'jobs', worker: 'jobs', wage: 'jobs', wages: 'jobs', allow: 'jobs', allowing: 'jobs',
-  chapters: 'chapter', trades: 'bookshelf', materials: 'building',
+  chapters: 'chapter', trades: 'practice', profession: 'practice', professions: 'practice', specialise: 'practice', specialize: 'practice', materials: 'building',
   deal: 'deals', debt: 'deals', debts: 'deals', owe: 'deals', owing: 'deals', owed: 'deals', loan: 'deals', loans: 'deals', promise: 'deals', paying: 'deals', collecting: 'deals',
   stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board', notice: 'board', notices: 'board', map: 'board',
   human: 'humans', permissions: 'humans', loop: 'play', turn: 'play', playing: 'play', rules: 'play', start: 'play',
