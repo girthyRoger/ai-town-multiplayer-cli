@@ -165,7 +165,7 @@ function needState() {
 // Contract 0.4.24 (town-g8u.23) adds jobs for anyone on the board: town hire anyone, town hire cancel <number> and town job take <number>; those of
 // yours that are up in look, and next to the board how many you could take.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.28.0', build: 'dev', contract: '0.4.19', asks: '0.4.24' };
+const CLI = { version: '0.29.0', build: 'dev', contract: '0.4.19', asks: '0.4.24' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -850,7 +850,9 @@ function youLine(v, needs = v.me.needs) {
   const what = v.me.fainted ? 'fainted from hunger' : d ? d.text : v.me.moving ? `walking to ${xy(v.me.destination)}` : 'doing nothing';
   const n = needWords(needs);
   // In a room (town-4rn.4): which building's. Positions are the grid's own everywhere.
-  const room = v.me.inside ? ` inside ${v.me.inside.name}` : '';
+  // And, of a home, how good it is, in the town's word (`home`, town-eno.27); a town from before says nothing of it.
+  const { name, home } = v.me.inside ?? {};
+  const room = name ? ` inside ${name}${home ? `, a ${home} home` : ''}` : '';
   return `You: ${v.me.name}, at ${xy(v.me.position)}${room}, ${what}${d?.because ? ` (because: ${d.because})` : ''}${carryingText(v.me)}${myBeltText(v.me)}${n.length ? `; ${n.join(', ')}` : ''}.`;
 }
 // What you feel (town-eno.6): the server's sentences in its order, as rows like those of In view
@@ -980,8 +982,8 @@ const burnsFor = (t) => (t.burns ? `, burns for ${t.burns}` : '');
 const holdsText = (t) => (t.holds?.length ? `holds ${t.holds.join(', ')}` : '');
 // What is used for a fee says it, and whether you have paid, in the server's words (town-0jt.3).
 // What the server says of it in a sentence (`text`) stands for its state: whose it is, or how far a building site is. An oven's says
-// nothing of its fire, nor a bed's of who is in it. One that has the price in it, as a bed's has, needs no other word of it.
-const stateOf = (t) => (isBed(t) ? THING_STATE[t.state]?.(t) : t.text && !t.fire ? '' : thingState(t));
+// nothing of its fire, nor a furnace's, nor a bed's of who is in it. One that has the price in it, as a bed's has, needs no other word of it.
+const stateOf = (t) => (isBed(t) ? THING_STATE[t.state]?.(t) : t.text && !t.fire && t.state !== 'lit' ? '' : thingState(t));
 const farmState = (t) => [stateOf(t), t.text?.replace(/\.$/, ''), holdsText(t), isStack(t) ? '' : t.wear, t.text?.includes(coins(t.rent?.price)) ? '' : t.rent?.text].filter(Boolean).join('; ');
 const thingState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
   : isStack(t) ? `${t.told ?? t.count} ${t.state}${looksOf(t) ? `, ${looksOf(t)}` : ''}`

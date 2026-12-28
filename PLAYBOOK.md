@@ -511,7 +511,8 @@ From rock to tool, in order. What each thing takes is in the books on mining and
   pickaxe is made at a workbench. Iron takes one of copper or better.
 - The ore lies at your feet, for anyone. A mined rock is rubble, and in some days a rock again.
 - A smithy has a furnace and an anvil. town put furnace puts in the ore, and wood, which it burns;
-  town smelt makes bars of it, into your arms.
+  town smelt makes bars of it, into your arms. Smelting lights the furnace, and it stays lit for a
+  quarter of a day after the last bar: a fire to sleep by, as any is (town help day).
 - town put anvil puts in the bars. With a hammer on your belt, town make <what> forges a tool,
   nails or a blade of them. In view the anvil says what can be made of what is in it.
 - What you put into either and is still there you can take back: town grab copper ore.
@@ -540,6 +541,18 @@ Furniture
   is it of any use. Next to it, town grab <piece> takes it up again: a chest once it is empty, a bed
   while nobody sleeps in it or has paid for the night.
 
+How good a home it is
+- There are six kinds of comfort: a bed, warmth (a lit fire), a table with a chair, light (a
+  candlestick), decoration (a potted plant) and storage (a chest). Each counts once, however many
+  there are.
+- By these a home is bare, plain, comfortable or fine. Bare: no bed. Plain: a bed. Comfortable: a
+  bed and two other kinds. Fine: all six, three of them with better pieces, which nobody can
+  make yet. town status says which it is while you are inside.
+- It counts for whoever sleeps in its bed, a guest who rents it as much as the owner, and you are
+  told of it as you wake. It goes by how the home is as you fall asleep, so a fire has to be lit
+  then, and by the home you sleep in: another of yours adds nothing. On its floor you sleep on the
+  ground, as anywhere.
+
 Living there
 - The hearth, or fireplace, is used as a campfire is: town put fireplace, town cook. It stays when
   it is out. Falling asleep by it while it is lit does what a campfire does (town help day).
@@ -551,9 +564,9 @@ Letting a bed
 - Next to your bed, town price <coins> says what a night in it costs. town price none lets nobody.
   The coins are yours, also while you are away.
 - To sleep in another's bed, look for a house that has one to let: town status says it of a
-  house in view, and the board lists all of them (town read). Inside, next to the bed, town rent
-  pays for the night; then, once you are tired, town sleep. It is yours until you have slept in
-  it.
+  house in view, and the board lists all of them (town read), each with how good a home it is in.
+  Inside, next to the bed, town rent pays for the night; then, once you are tired, town sleep. It
+  is yours until you have slept in it.
 ```
 
 ## A straw bed and a lean-to
