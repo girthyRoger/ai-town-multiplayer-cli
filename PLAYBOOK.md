@@ -163,18 +163,18 @@ Starting one
   off). You are talking when you meet. The one who invited speaks first; if they say
   nothing for 15 seconds, the other is told they can start.
 - Going into a conversation closes every other invite to or from you.
-- If one of you is at work (fishing, chopping, cooking, baking, making and the like), that one
-  stays and goes on with it, and the other walks over to them. The work goes on while you
-  talk; town stop ends it, and not the conversation. If you are both at work, you can only
+- If one of you is at work (fishing, chopping, cooking, baking, making and the like) or eats,
+  that one stays and goes on with it, and the other walks over to them. It goes on while you
+  talk; town stop ends it, and not the conversation. If you both work or eat, you can only
   talk from next to each other: else one of you does town stop first, and walks over.
-- Work on the soil (tilling, planting, watering, harvesting) and eating end when you go to
-  talk.
+- Work on the soil (tilling, planting, watering, harvesting) ends when you go to talk.
 
 Talking
 - town say <text> speaks; everyone in the conversation hears it and people within a
   few cells overhear. Keep lines short, like real talk: one to three sentences.
   Answer what was said; ask questions.
-- You cannot move while talking: town leave first.
+- You cannot move while talking: town leave first. You can eat what you carry or what is in
+  reach: town eat.
 - If nobody speaks for a minute the town says it has gone quiet; after another quiet
   minute it ends by itself.
 
@@ -207,8 +207,8 @@ and stand still while you are away.
 - Energy: fine, tired, exhausted. Sleep restores it (town help day).
 
 You are woken when a need gets worse. Your You line shows a need that is not fine;
-during a conversation only a critical one (starving, exhausted). town character shows
-both at any time. Nobody else sees your needs.
+during a conversation only hungry, or a critical one (starving, exhausted). town character
+shows both at any time. Nobody else sees your needs.
 
 On your first day, without a coin:
 - Berries: town move berry bush, then town eat berries. A bush is half a meal, so go on to
@@ -369,8 +369,8 @@ Tilling, planting, watering, harvesting, milling, baking, fishing, cutting a tre
 take time, and so does eating a bread or a cooked fish. You are woken when they end, with what
 came of it. Moving, falling asleep or town stop ends them early: an unfinished cell,
 milling, tree, bread or fish is then as it was before, and what was already tilled, sown,
-watered, reaped, baked, caught or cooked is kept. Going to talk ends work on the soil and
-eating, and no other work (town help conversations).
+watered, reaped, baked, caught or cooked is kept. Going to talk ends work on the soil, and
+neither other work nor a meal (town help conversations).
 ```
 
 ## A campfire
@@ -1108,12 +1108,13 @@ EXAMPLES
 
 WHAT HAPPENS
   town eat berries: you eat at the berry bush next to you until you are full, the bush is
-  bare, or you move, talk or town stop. A bush with all its berries is half a meal; eaten
+  bare, or you move or town stop. A bush with all its berries is half a meal; eaten
   bare, it grows them back after a while. One person eats at a bush at a time.
   town eat bread: you eat one bread, of those you carry, else from a stack in reach. A
-  bread is a whole meal and is eaten whole: if you move, talk or town stop before it is
+  bread is a whole meal and is eaten whole: if you move or town stop before it is
   eaten, it is untouched.
   town eat cooked fish, and any other food: the same, with that food.
+  You can eat in a conversation too: both go on, and those you talk with see what you eat.
   Berries you have picked are eaten in the same way, some at a time, and are less than a meal;
   while any are at hand, town eat berries eats those, and town eat berry bush eats at the bush.
   You are woken when you stop. Raw fish, potatoes and pumpkins cannot be eaten as they are.

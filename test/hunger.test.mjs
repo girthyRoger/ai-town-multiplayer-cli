@@ -72,7 +72,7 @@ test('town character shows the character; eat starts eating; listen tells hunger
   // An action's outcome: what it did, You (with the need the server sends: only what is not
   // fine), and what is possible now. Eating again is not offered while you eat.
   assert.equal(ate, [
-    'You start eating at the berry bush. You stop when you are full, the bush is bare, or you move or talk; you are told when.',
+    'You start eating at the berry bush. You stop when you are full, the bush is bare, or you move; you are told when.',
     'You: Tess, at (30, 18), eating at the berry bush by the copse; starving.',
     'Next:',
     '  town wait   block until you stop eating',
