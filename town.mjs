@@ -166,7 +166,7 @@ function needState() {
 // yours that are up in look, and next to the board how many you could take.
 // Contract 0.4.25 (town-1cf.1) adds the stairs in a smithy, a bakery and a mill, town stairs, and on which floor of a building you are.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.27.0', build: 'dev', contract: '0.4.19', asks: '0.4.25' };
+const CLI = { version: '0.30.0', build: 'dev', contract: '0.4.19', asks: '0.4.25' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -851,7 +851,9 @@ function youLine(v, needs = v.me.needs) {
   const what = v.me.fainted ? 'fainted from hunger' : d ? d.text : v.me.moving ? `walking to ${xy(v.me.destination)}` : 'doing nothing';
   const n = needWords(needs);
   // In a room (town-4rn.4): which building's, and whether on the floor above (town-1cf.1). Positions are the grid's own everywhere.
-  const room = v.me.inside ? (v.me.inside.floor === 'upstairs' ? ` upstairs in ${v.me.inside.building}` : ` inside ${v.me.inside.name}`) : '';
+  // And, of a home, how good it is, in the town's word (`home`, town-eno.27); a town from before says nothing of it.
+  const { name, floor, building, home } = v.me.inside ?? {};
+  const room = name ? `${floor === 'upstairs' ? ` upstairs in ${building}` : ` inside ${name}`}${home ? `, a ${home} home` : ''}` : '';
   return `You: ${v.me.name}, at ${xy(v.me.position)}${room}, ${what}${d?.because ? ` (because: ${d.because})` : ''}${carryingText(v.me)}${myBeltText(v.me)}${n.length ? `; ${n.join(', ')}` : ''}.`;
 }
 // What you feel (town-eno.6): the server's sentences in its order, as rows like those of In view
@@ -984,8 +986,8 @@ const burnsFor = (t) => (t.burns ? `, burns for ${t.burns}` : '');
 const holdsText = (t) => (t.holds?.length ? `holds ${t.holds.join(', ')}` : '');
 // What is used for a fee says it, and whether you have paid, in the server's words (town-0jt.3).
 // What the server says of it in a sentence (`text`) stands for its state: whose it is, or how far a building site is. An oven's says
-// nothing of its fire, nor a bed's of who is in it. One that has the price in it, as a bed's has, needs no other word of it.
-const stateOf = (t) => (isBed(t) ? THING_STATE[t.state]?.(t) : t.text && !t.fire ? '' : thingState(t));
+// nothing of its fire, nor a furnace's, nor a bed's of who is in it. One that has the price in it, as a bed's has, needs no other word of it.
+const stateOf = (t) => (isBed(t) ? THING_STATE[t.state]?.(t) : t.text && !t.fire && t.state !== 'lit' ? '' : thingState(t));
 const farmState = (t) => [stateOf(t), t.text?.replace(/\.$/, ''), holdsText(t), isStack(t) ? '' : t.wear, t.text?.includes(coins(t.rent?.price)) ? '' : t.rent?.text].filter(Boolean).join('; ');
 const thingState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
   : isStack(t) ? `${t.told ?? t.count} ${t.state}${looksOf(t) ? `, ${looksOf(t)}` : ''}`
@@ -2183,7 +2185,8 @@ async function recentLines(n) {
 // `town status`: where you are, what is happening, what you can do. It shows
 // the town as it is now and never delivers an event; it does not count the ones being held
 // either (town-ol3.7). Before sign-in, or outside the town, it says which step is next.
-// Your own coins and the chapter's day (town-3fb.7), in the server's words: "Coins: 14. Day 12 of 168."
+// Your own coins and the chapter's day (town-3fb.7), in the server's words: "Coins: 14. Day 12 of 168.", or,
+// where good days count (town-3fb.17), "Good days: 7. Day 12 of 168. Coins: 14."
 // A wake prints its own `standing`, which the server leaves out during a conversation; status prints
 // look's, which is there at any time. Nobody else's coins are shown but in town read.
 const standingLines = (standing) => (standing?.text ? [standing.text] : []);
@@ -2312,6 +2315,7 @@ async function cmdCharacter() {
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),
     ...(c.belt ? [`Belt: ${c.belt.length ? myBelt(c.belt) : 'nothing'}`] : []), // kept while you are away, as coins are
+    ...(c.goodDays !== undefined ? [`Good days: ${c.goodDays}`] : []), // in a chapter where they count
     ...(c.coins !== undefined ? [`Coins: ${c.coins}`] : []), // kept while you are away
     ...(c.inWorld ? [] : ['You are not in the town now; this is how you left it.', nextText([['town enter', 'walk into the town']])]),
   ].join('\n'));
