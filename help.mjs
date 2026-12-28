@@ -69,7 +69,7 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
-  ['0.25', [
+  ['0.26', [
     ['Furniture', 'town make makes beds, chests, tables, chairs, candlesticks, potted plants'],
     ['', 'it is carried and sold as goods; town place sets it in your own house'],
     ['Beds, chests', 'made so now too, and not with town build; town grab takes one up again'],

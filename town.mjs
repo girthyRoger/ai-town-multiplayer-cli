@@ -162,7 +162,7 @@ function needState() {
 // in look, and the debts for them, which have no day.
 // Contract 0.4.23 (town-eno.24) adds furniture: made at a workbench or an anvil, carried and dealt in as goods, and set in its place in one's own house with town place.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.25.0', build: 'dev', contract: '0.4.19', asks: '0.4.23' };
+const CLI = { version: '0.26.0', build: 'dev', contract: '0.4.19', asks: '0.4.23' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
