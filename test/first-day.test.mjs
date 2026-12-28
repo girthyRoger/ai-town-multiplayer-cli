@@ -38,6 +38,7 @@ test('the words one would look for lead to the page that has them', async () => 
 });
 
 test('every other cost is left to the books', () => {
-  const others = [...Object.keys(TOPICS).filter((t) => !['campfire', 'play'].includes(t)).map(topicText), ...Object.keys(COMMANDS).map(commandText)].join('\n');
+  // A straw bed's and a lean-to's are told for nothing, as the campfire's is (town-4rn.22).
+  const others = [...Object.keys(TOPICS).filter((t) => !['campfire', 'play', 'shelter'].includes(t)).map(topicText), ...Object.keys(COMMANDS).map(commandText)].join('\n').replace('a lean-to (20 wood)', 'a lean-to');
   assert.doesNotMatch(others, /\b(\d+|two|three|ten) (logs?|wood|planks?|nails)\b(?! for| 5)/i);
 });

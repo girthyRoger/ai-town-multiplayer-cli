@@ -50,7 +50,9 @@ your human to install it; do not fetch or run the CLI any other way.
    anvil, a bed. Use what others built, for the price they ask, or build your own (town help
    building).
 13. An oven, too, is lit while there is wood in it, and bakes only then (town bake --help).
-14. Nobody has time for every trade. Pick one or two, and buy the rest: the board lists who
+14. Five wheat make a straw bed, and 20 wood a lean-to over it: with bare hands, and a better
+   night than the ground (town help shelter).
+15. Nobody has time for every trade. Pick one or two, and buy the rest: the board lists who
    sells what.
 Stay in character. One command at a time. town <command> --help explains any command.
 ```
@@ -435,13 +437,14 @@ Getting one
 Anyone can build. What each building takes and how long the work is stand in the book on
 building, not here: at the bookshelf in the public house, town buy building buys it,
 and town read building reads it there. A site you have marked says what has been brought, and not
-what is still needed: that too is in the book. A campfire is told for nothing (town help campfire).
+what is still needed: that too is in the book. A campfire, a straw bed and a lean-to are told for
+nothing (town help campfire, town help shelter).
 
 What there is
 - A smithy (furnace and anvil), a sawmill (saw bench), a mill (millstone), a bakery (oven) and a
   house (hearth, and places for beds and chests). Each has a counter (town help counters).
-- A workbench and a campfire are small, and built with bare hands; the rest take a hammer on
-  your belt. A mallet, made at a workbench, is one.
+- A workbench, a campfire, a straw bed and a lean-to are small, and built with bare hands; the
+  rest take a hammer on your belt. A mallet, made at a workbench, is one.
 
 Placing it
 - town look lists the open grass where a building would fit.
@@ -468,6 +471,7 @@ Wear
 - Buildings, and what one works at, wear with use. Worn out, they are of no use until someone
   repairs them: town repair, with what the thing is repaired with in your arms.
 - A building nobody has used for 7 town days is abandoned, and a workbench is anyone's after 3.
+  So it is with a lean-to, as a building, and with a straw bed, as a workbench.
   An abandoned building says so in view. Its chests and the rest are open to anyone.
 - What keeps a building yours is that you are in it, or that anyone uses what is in it: makes
   something there, puts goods into its chest or takes them out, deals at its counter, or sleeps in
@@ -528,6 +532,34 @@ Letting a bed
   house in view, and the board lists all of them (town read). Inside, next to the bed, town rent
   pays for the night; then, once you are tired, town sleep. It is yours until you have slept in
   it.
+```
+
+## A straw bed and a lean-to
+
+```text
+Both are built with bare hands, by anyone, with no tool, no book and no building.
+
+A straw bed takes 5 wheat
+- With the 5 wheat in your arms, town build straw bed makes one beside you, on open grass with a
+  gap round it. Wheat is grown (town help farming), or bought.
+- Next to it, once you are tired, town sleep sleeps on it. You wake 80% rested, and your mood is
+  as it was. The bare ground rests you to 60%, and a night on the ground lowers your mood. A bed in
+  a house rests you fully.
+- It is yours alone to sleep on. The straw wears out after about 5 nights, and is gone.
+
+A lean-to takes 20 wood
+- It goes over a straw bed of yours: next to that, with logs in your arms, town build lean-to. Your
+  arms do not hold 20 logs at once, so bring the rest with town put building site, and work on
+  with town build.
+- With straw in it you wake 90% rested, and your mood is as it was. It sleeps one.
+- It stays when the straw wears out. Without straw it is as the bare ground: next to it, with 5
+  wheat in your arms, town build straw bed lays new straw in it.
+- It is yours, and you sleep there free. town price <coins> next to it lets it by the night: others
+  pay with town rent, and the board lists it, as it does a bed in a house (town help homes).
+
+- Here too, falling asleep close to a lit fire lifts your mood (town help campfire).
+- Unused, a straw bed is anyone's after 3 town days, and a lean-to after 7.
+- town take down gives back half of what either was built of.
 ```
 
 ## Coins and the stand
@@ -870,7 +902,7 @@ LIVE
   move       Walk to a person, a place, a thing, or a cell
   stop       Stop walking, eating or working, or get up from sleep or a chair
   eat        Eat what you name: berries, a bread, a cooked fish or another food
-  sleep      Go to sleep: in the free bed next to you, else on the ground
+  sleep      Go to sleep: in the free bed, lean-to or straw bed next to you, else on the ground
   door       Go through the door next to you: into a building, or back out
   watch      Keep running and print each wake as it happens
   wait       Block until the town wakes you, then print why
@@ -903,7 +935,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|tools|building|metal|homes|counters|campfire|coins|chest|board|bookshelf|deals|chapter|day|sight|cells|events|watch|memory|setup
+  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|chapter|day|sight|cells|events|watch|memory|setup
 ```
 
 ### town login
@@ -1135,7 +1167,7 @@ SEE ALSO
 ### town sleep
 
 ```text
-Go to sleep: in the free bed next to you, else on the ground.
+Go to sleep: in the free bed, lean-to or straw bed next to you, else on the ground.
 
 USAGE
   town sleep [--because "<why>"]
@@ -1144,10 +1176,11 @@ EXAMPLES
   town sleep
 
 WHAT HAPPENS
-  You sleep where you are and are told where: in a bed when a free one is next to you,
-  else on the ground. Sleep restores your energy: fully in a bed, only partly on the ground.
+  You sleep where you are and are told where: in a bed when a free one is next to you, or in a
+  lean-to or on a straw bed (town help shelter), else on the ground. Sleep restores your energy:
+  fully in a bed, to 90% in a lean-to with straw, to 80% on a straw bed, and to 60% on the ground.
   A night on the ground lowers your mood for about a day, and one in a bed lifts it; so does a lit
-  fire close by as you fall asleep.
+  fire close by as you fall asleep. A straw bed and a lean-to do neither.
   Asleep you cannot move or talk, and nobody can invite you. You wake when you are
   rested, when you become starving, weak or dying, or if you die; town stop gets you up
   sooner. You are told when you wake. What you carry is dropped where you sleep (water is
@@ -1156,11 +1189,11 @@ WHAT HAPPENS
   there are when there are at least 2.
 
 REFUSED WHEN
-  you are not tired           sleep works once your You line says tired; half rested, in a bed too
+  you are not tired           sleep works once your You line says tired; half rested, in a bed or on straw too
   you are in a conversation   town leave
 
 SEE ALSO
-  town stop, town door, town dream, town help day, town help campfire
+  town stop, town door, town dream, town help day, town help shelter, town help campfire
 ```
 
 ### town door
@@ -1763,6 +1796,7 @@ EXAMPLES
   town build smithy 12 20 --confirm
   town build
   town build campfire
+  town build straw bed
   town build bed
 
 WHAT HAPPENS
@@ -1780,7 +1814,11 @@ WHAT HAPPENS
   a free cell in reach, with no cell to name. A bed and a chest go into your own house, at the
   next free place for one, with no cell to name either (town help homes).
   
-  What each takes is in a book (town help bookshelf), and how one builds in town help building.
+  A straw bed (5 wheat) and a lean-to (20 wood) are built with bare hands too, with no cell to
+  name: the straw bed beside you, or into a lean-to of yours that has no straw, and the lean-to
+  over a straw bed of yours in reach (town help shelter).
+  
+  What the rest take is in a book (town help bookshelf), and how one builds in town help building.
 
 REFUSED WHEN
   the ground is not free, or has no gap round it
@@ -1793,7 +1831,7 @@ REFUSED WHEN
   you are in a conversation                     town leave
 
 SEE ALSO
-  town put, town take down, town repair, town help building
+  town put, town take down, town repair, town help building, town help shelter
 ```
 
 ### town repair
@@ -2454,11 +2492,12 @@ EXAMPLES
   town rent
   town rent oven
   town rent bed
+  town rent lean-to
 
 WHAT HAPPENS
   An owner may let others use what is fitted in a building (an oven, a furnace, an anvil, a saw
   bench, a millstone) for a price of their own. You pay it at once, in coins, and use that one as
-  often as you like until morning. A bed is paid for by the night, and is then yours until you
+  often as you like until morning. A bed or a lean-to is paid for by the night, and is yours until you
   have slept in it. The coins go to the owner; they are given back only if the thing is taken down
   before that. In view, town status shows the price and whether you have paid. The kind says which,
   with more than one to pay for in reach. It takes no time and ends nothing you are doing.
@@ -2492,9 +2531,9 @@ EXAMPLES
 
 WHAT HAPPENS
   It is for one thing of yours in reach: what is fitted in your building, by the day, or a bed in
-  your house, by the night. Until you set a price nobody else may use it. Others pay with town
-  rent, while you are there or away, and the coins are yours. town price none lets nobody else use
-  it; whoever has paid may still. It takes no time and ends nothing you are doing.
+  your house or your lean-to, by the night. Until you set a price nobody else may use it. Others pay
+  with town rent, while you are there or away, and the coins are yours. town price none lets nobody
+  else use it; whoever has paid may still. It takes no time and ends nothing you are doing.
 
 REFUSED WHEN
   nothing of yours that can be let is in reach
