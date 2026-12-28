@@ -165,8 +165,9 @@ function needState() {
 // Contract 0.4.24 (town-g8u.23) adds jobs for anyone on the board: town hire anyone, town hire cancel <number> and town job take <number>; those of
 // yours that are up in look, and next to the board how many you could take.
 // Contract 0.4.25 (town-1cf.1) adds the stairs in a smithy, a bakery and a mill, town stairs, and on which floor of a building you are.
+// Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.30.0', build: 'dev', contract: '0.4.19', asks: '0.4.25' };
+const CLI = { version: '0.37.0', build: 'dev', contract: '0.4.19', asks: '0.4.31' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -799,7 +800,9 @@ const pricesIn = (v) => {
   const near = (v.things || []).filter(inReach), rent = {}, books = {};
   for (const t of near) if (t.rent && !t.rent.paid) rent[calledOf(t)] ??= t.rent.price; // of two alike the nearest, as the town takes them
   for (const { book, title, price, bought } of near.flatMap((t) => t.books ?? [])) if (!bought) books[book] = books[title.toLowerCase()] = price;
-  return { rent, buy: { ...forSale(near), ...books }, each: Object.keys(forSale(near)) };
+  // The visiting merchant's; a counter that sells the same is asked only where they sell none.
+  const treats = Object.fromEntries(near.flatMap((t) => t.wares ?? []).filter((w) => w.left && !w.bought).map((w) => [w.kind, w.price]));
+  return { rent, buy: { ...forSale(near), ...treats, ...books }, each: Object.keys(forSale(near)) };
 };
 function notePrices(v) {
   const s = latestState(), prices = pricesIn(v);
@@ -905,6 +908,7 @@ const isBed = (t) => (t.kind === 'bed' && !isStack(t)) || !!SHELTER[t.kind];
 const FURNITURE = new Set(['bed', 'chest', 'table', 'chair', 'potted plant', 'candlestick']);
 const THING_ACTION = {
   eat: (t, food) => [`town eat ${food}`, t.kind === 'berry bush' ? `eat at the ${t.kind} next to you` : `eat ${isMany(food) ? 'some' : 'one'} ${food}`],
+  'pour tea': () => ['town pour tea', 'pour the tea you carry for everyone in your conversation'],
   pick: () => ['town pick', 'pick berries off the bush, into your arms'],
   grab: (t, kind) => (kind && kind === t.kind ? [`town grab ${kind}`, `take the ${kind} up from its place, into your arms`] : kind ? [`town grab ${kind}`, `take ${kind} back out of the ${calledOf(t)}`] : ['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
   // What players put up (epics town-b4k to town-mzt).
@@ -938,7 +942,7 @@ const THING_ACTION = {
   rent: (t) => [`town rent ${calledOf(t)}`, `pay ${t.rent ? coins(t.rent.price) : 'the fee'} ${isBed(t) ? `for a night in the ${t.kind}` : `to use the ${t.kind} until morning`}`],
   notice: () => ['town notice "<title>" "<description>"', 'put up a notice of yours, in place of the one before'],
   read: (t, book) => (t.kind === 'town map' ? ['town read map', 'read the map of the town'] : book ? [`town read ${book}`, `read the book "${titleOf(t, book)}"`] : ['town read', `read the ${t.kind}${t.kind === 'board' && t.jobsToTake ? `: ${t.jobsToTake === 1 ? 'a job is' : `${t.jobsToTake} jobs are`} there for anyone to take` : ''}`]),
-  buy: (t, what) => [`town buy ${what}`, t.kind === 'counter' ? `buy ${isMany(what) ? 'some' : 'one'} ${what} at the ${t.kind}${forSale([t])[what] ? `, for ${coins(forSale([t])[what])}` : ''}; with a number, that many` : `buy the book "${titleOf(t, what)}"`],
+  buy: (t, what) => [`town buy ${what}`, t.wares ? `buy ${aThing(what)} from the ${t.kind}${wareOf(t, what) ? `, for ${coins(wareOf(t, what).price)}` : ''}` : t.kind === 'counter' ? `buy ${isMany(what) ? 'some' : 'one'} ${what} at the ${t.kind}${forSale([t])[what] ? `, for ${coins(forSale([t])[what])}` : ''}; with a number, that many` : `buy the book "${titleOf(t, what)}"`],
   store: (t) => ['town store', `see what is in your store in the ${t.kind}`],
   deposit: (t) => ['town deposit', `put what you carry into your store in the ${t.kind}`],
   withdraw: (t) => ['town withdraw <kind>', `take that kind out of your store in the ${t.kind}, into your arms`],
@@ -946,6 +950,8 @@ const THING_ACTION = {
   pay: () => ['town pay <number>', 'pay what you owe on that debt'],
   collect: (t, kind) => [`town collect${kind ? ` ${kind}` : ''}`, `take the ${kind ? `${kind} ` : 'goods '}kept for you at the ${t.kind} into your arms`],
 };
+/** One of the treats the visiting merchant sells (town-3fb.18). */
+const wareOf = (t, kind) => t.wares.find((w) => w.kind === kind);
 /** What is on a counter, as the server tells it in reach of one (contract 0.4.18): goods by a name of many, "planks". */
 const manyOf = (ware) => ware.told.replace(/^\d+ /, '');
 /** What others sell at these counters, by either of its names: the lowest price, at which the town sells. */
@@ -972,7 +978,7 @@ const commandsAt = (t) => (t.actions || []).map((a) => commandFor(t, a)).filter(
 // what players put up, what is fitted into it, and the rocks (epics town-b4k to town-mzt). The server gives each an action only when you could do it now.
 const isStack = (t) => t.count !== undefined;
 const BUILDINGS = ['smithy', 'sawmill', 'mill', 'bakery', 'house'];
-const FARM_KINDS = new Set(['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board', 'bookshelf', 'fishing spot', 'tree', 'stump', 'fire pit', 'workbench', 'town map',
+const FARM_KINDS = new Set(['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board', 'bookshelf', 'merchant', 'fishing spot', 'tree', 'stump', 'fire pit', 'workbench', 'town map',
   'building site', ...BUILDINGS, 'furnace', 'anvil', 'saw bench', 'millstone', 'counter', 'stove', 'fireplace', 'copper rock', 'iron rock', 'rubble']);
 const isFarm = (t) => isStack(t) || FARM_KINDS.has(t.kind);
 // Nothing is done at these from afar, so Next has no walk there. A building is gone into by its door.
@@ -1280,11 +1286,11 @@ function cancelStep(v, add) {
   if (v.me.myOffer?.actions?.includes('hire cancel')) add('town hire cancel', `take back the job you offer ${v.me.myOffer.with.name}`);
   if (v.me.myOffer?.actions?.includes('trade cancel')) add('town trade cancel', `take back your offer to ${v.me.myOffer.with.name}`);
 }
-/** What there is to eat in a conversation, which goes on meanwhile (town-eno.25): in your arms, and in reach. */
+/** What there is to eat in a conversation, which goes on meanwhile (town-eno.25): in your arms, and in reach; and tea to pour. */
 function eatSteps(v, add) {
   if (v.me.eating) return;
   for (const t of [v.me.carrying, ...(v.things || []).filter((x) => (isFarm(x) ? inReach(x) : nextTo(x)) && !x.eatenBy)]) {
-    for (const [command, does] of commandsAt({ ...t, actions: t?.actions?.filter((a) => a.startsWith('eat ')) })) add(command, does);
+    for (const [command, does] of commandsAt({ ...t, actions: t?.actions?.filter((a) => a.startsWith('eat ') || a === 'pour tea') })) add(command, does);
   }
 }
 function welcomeSteps(c, add) {
@@ -1366,6 +1372,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
       else if (a === 'join-in' || a === 'join') add(`town join ${nameArg(p.name)}`, `join the conversation ${p.name} is in`);
       else if (a === 'trade') tradeStep(p, add);
       else if (a === 'hire') hireStep(p, add);
+      else if (a === 'give') add(`town give ${nameArg(p.name)}`, `give ${p.name} the ${me.carrying?.kind ?? 'gift'} you carry, to open at once`);
       else if (a === 'pay') paySteps(p, add);
     }
   }
@@ -1713,6 +1720,7 @@ function eventText(e) {
     case 'door': return e.text ? `${seenAt(e.text.replace(/\.$/, ''), e)}.` : `${w} went through a door.`;
     case 'debt': return e.text ? debtSays(e.number, e.text) : `Debt ${e.number}: something changed.`;
     case 'tradeDone': return e.text ? tradeSays(e, w) : `You traded with ${w}.`;
+    case 'merchantPlays': return e.text ? `${e.text}${e.where ? ` They are at ${shown(e.where)}.` : ''}` : 'The merchant plays the flute.';
     // An offer that is over, and a command that was not done after all: why may be what is in reach.
     case 'tradeOver': case 'notDone': if (e.text) return teach(e.text);
     // The chapter, what spoiled in your store, or while the town kept it, and offers, told in the server's
@@ -1769,7 +1777,7 @@ const MORE_TEXT = {
   memberLeft: 'left the conversation', accepted: 'accepted your invite', talking: 'began to talk with you', quiet: "hasn't said anything yet", joining: 'is joining your conversation', joined: 'joined your conversation',
   joinEnded: 'was joining a conversation, and that is over', ended: 'had an invite or a conversation with you that is over', seen: 'came into view', notThere: 'is not in view where you went',
   deathSeen: 'died', door: 'went through a door or took the stairs', draughtsNews: 'started or ended a game of draughts',
-  tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed', job: 'had a job with you that changed', allowed: 'changed whether you may work their fields',
+  treat: 'shared something with you', tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed', job: 'had a job with you that changed', allowed: 'changed whether you may work their fields',
 };
 // And news of your own, about nobody else: a sentence without a name.
 const OWN_MORE_TEXT = {
@@ -1781,7 +1789,7 @@ const OWN_MORE_TEXT = {
   caught: 'you caught a raw fish', fished: 'your fishing ended', chopped: 'your tree cutting ended', treeGrew: 'a tree grew back where you were',
   cooked: 'your cooking ended', ateCookedFish: 'you stopped eating', ateFood: 'you stopped eating',
   chapter: 'news of the chapter', storeSpoiled: 'something in your store spoiled',
-  keptSpoiled: 'something kept for you spoiled',
+  keptSpoiled: 'something kept for you spoiled', merchant: 'news of the visiting merchant', merchantPlays: 'the merchant played the flute',
   toolWorn: 'a tool of yours is nearly worn out', toolBroke: 'a tool of yours broke', worked: 'your work ended',
   notDone: 'a command of yours was not done after all',
   takings: 'you were paid, or had coins back', withered: 'crops of yours withered',
@@ -2559,13 +2567,28 @@ async function cmdNotice() {
 const paidSays = (r) => `${r.text} You have ${coins(r.coins)} now.`;
 async function cmdBuy() {
   const { kind, count } = kindAndCount();
-  if (!kind) misuse('Buy what? Name a book on the bookshelf, or goods at a counter.', 'buy', { hint: ['town status    lists them, with the bookshelf or the counter in reach'] });
+  if (!kind) misuse('Buy what? Name a book on the bookshelf, goods at a counter, or what the visiting merchant sells.', 'buy', { hint: ['town status    lists them, with the bookshelf, the counter or the merchant in reach'] });
   const r = await atToldPrice('buy', kind, (price) => mutate('buy', { what: kind, ...(count === undefined ? {} : { count }), ...price }).catch((e) => {
     // A server from before counters sells books alone.
     if (e.argument !== 'what' || count !== undefined) throw e;
     return mutate('buy', { book: kind });
   }));
   done(await after(), [paidSays(r)], { json: r });
+}
+// The tea you carry, for those you talk with, and the wrapped gift you carry, to someone in reach (town-3fb.20). Both name players, so what
+// the server says is printed as it came.
+async function cmdPour() {
+  if (!/^((the|a|my) )?((pot of )?tea)$/i.test(pos.join(' ').trim())) misuse('What is poured in a conversation is tea.', 'pour', { hint: ['town pour tea'] });
+  const r = await coinsCall(() => mutate('pour'));
+  done(await after(), [r.text], { json: r });
+}
+async function cmdGive() {
+  // "Rosa the gift", "gift to Rosa"
+  const name = pos.join(' ').trim().replace(/^((the|a|my) )?(wrapped )?gift to /i, '').replace(/ ((the|a|my) )?(wrapped )?gift$/i, '').trim();
+  if (!name) misuse('Give it to whom?', 'give');
+  if (/(^|\s)\d+(\s|$)/.test(name)) misuse('town give gives someone the wrapped gift you carry, and takes only their name. Anything else changes hands in a trade.', 'give', { hint: ['town trade --help'] });
+  const r = await coinsCall(() => mutate('give', { name }));
+  done(await after(), [r.text], { json: r });
 }
 async function cmdRent() {
   const kind = pos.join(' ').replace(/^(an?|the) /i, '').trim();
@@ -3725,6 +3748,7 @@ const TOPIC_NAMES = {
   tool: 'tools', belt: 'tools', belts: 'tools', axe: 'tools', hoe: 'tools', rod: 'tools', pickaxe: 'tools', hammer: 'tools', mallet: 'tools', workbench: 'tools', bench: 'tools', knife: 'tools', 'watering can': 'tools', toolmaking: 'tools', making: 'tools',
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
   job: 'jobs', hiring: 'jobs', hire: 'jobs', work: 'jobs', worker: 'jobs', wage: 'jobs', wages: 'jobs', allow: 'jobs', allowing: 'jobs',
+  gideon: 'merchant', merchants: 'merchant', treat: 'merchant', treats: 'merchant', candy: 'merchant', candies: 'merchant', lollipop: 'merchant', chocolate: 'merchant', tea: 'merchant', gift: 'merchant', gifts: 'merchant', flute: 'merchant',
   chapters: 'chapter', trades: 'bookshelf', materials: 'building',
   deal: 'deals', debt: 'deals', debts: 'deals', owe: 'deals', owing: 'deals', owed: 'deals', loan: 'deals', loans: 'deals', promise: 'deals', paying: 'deals', collecting: 'deals',
   stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board', notice: 'board', notices: 'board', map: 'board',
@@ -3738,6 +3762,7 @@ const nameOf = (c) => (commandOf([c, pos[0]?.toLowerCase()]) === 'take down' ? '
   : (c === 'observe' || c === 'listen') && (flags.follow || flags.force) ? 'watch'
   : c === 'join' && (!pos.length || pos[0].includes('#')) && !flags.help ? 'enter' // an old invite code is told so
   : c === 'put' && pos[0]?.toLowerCase() === 'down' ? 'drop'
+  : c === 'pour' && !flags.help && !/\btea$/i.test(pos.join(' ')) ? 'put' // water, into a barrel
   : c === 'pick' && !/^(berry|berries|-?\d+(\.\d+)?| )*$/i.test(pos.join(' ')) ? 'grab' // "pick up", and any other kind of thing
   : commandOf([c]));
 async function cmdHelp() {
@@ -3858,7 +3883,7 @@ function report(e) {
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, look: cmdLook, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
   move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, pick: cmdPick, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, water: cmdWater, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, make: cmdMake, place: cmdPlace, equip: cmdEquip, unequip: cmdUnequip,
-  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, trade: cmdTrade, hire: cmdHire, job: cmdJob, allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, stairs: cmdStairs, wait: cmdWait, watch: cmdWatch,
+  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, pour: cmdPour, give: cmdGive, trade: cmdTrade, hire: cmdHire, job: cmdJob, allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, stairs: cmdStairs, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, commit: cmdCommit, close: cmdClose, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };

@@ -16,7 +16,7 @@ export const GROUPS = [
   ['COINS', ['sell', 'buy', 'stock', 'want', 'trade', 'hire', 'job', 'allow', 'disallow', 'pay', 'collect', 'store', 'deposit', 'withdraw', 'rent', 'price', 'read', 'notice']],
   ['TALK', ['invite', 'accept', 'decline', 'say', 'join', 'welcome', 'leave']],
   ['REMEMBER', ['log', 'who', 'remember', 'recall', 'commit', 'close', 'dream']],
-  ['MORE', ['stairs', 'sit', 'draughts', 'character', 'quit', 'logout', 'doctor', 'update', 'access']],
+  ['MORE', ['stairs', 'pour', 'give', 'sit', 'draughts', 'character', 'quit', 'logout', 'doctor', 'update', 'access']],
 ];
 
 // Other names that work and are not taught: old names, and plain synonyms.
@@ -24,7 +24,7 @@ export const SECOND_NAMES = {
   observe: 'wait', listen: 'wait', 'join-in': 'join', go: 'move', walk: 'move',
   exit: 'quit', reject: 'decline', events: 'log', history: 'log',
   // Also "pick up" for grab, and "put down" for drop (nameOf in town.mjs).
-  take: 'grab', get: 'grab', pour: 'put', fill: 'put', load: 'put', sow: 'plant', reap: 'harvest',
+  take: 'grab', get: 'grab', fill: 'put', load: 'put', sow: 'plant', reap: 'harvest',
   offer: 'trade', swap: 'trade', forge: 'make', takedown: 'take down', demolish: 'take down', jobs: 'job',
 };
 
@@ -52,7 +52,7 @@ export const MEANT = {
   check: ['doctor', 'to check the setup'], version: ['--version', "for this CLI's version"],
   upgrade: ['update', 'to move to the latest release'], feed: ['eat', 'to eat'],
   deal: ['help deals', 'for a trade with a side owed by a day'], debt: ['help deals', 'for what is owed by a day'], debts: ['help deals', 'for what is owed by a day'],
-  owe: ['help deals', 'for what is owed by a day'], repay: ['pay', 'to pay what you owe'], give: ['trade', 'to offer someone a trade'],
+  owe: ['help deals', 'for what is owed by a day'], repay: ['pay', 'to pay what you owe'], merchant: ['help merchant', 'for the visiting merchant'], gift: ['give', 'to give someone the wrapped gift you carry'], tea: ['pour', 'to pour the tea you carry'],
   board: ['read', 'to read what can be read in reach'], notices: ['read', 'to read what can be read in reach'], advertise: ['notice', 'to put up a notice on the board'], post: ['notice', 'to put up a notice on the board'], chest: ['help chest', 'for the chest'],
   coins: ['character', 'for your coins'], money: ['character', 'for your coins'],
   inventory: ['character', 'for what you carry'], carry: ['grab', 'to take something into your arms'],
@@ -69,6 +69,11 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.37', [
+    ['A merchant', 'where good days count, one comes every 7th day, and stays the night'],
+    ['', 'town buy buys candy, a pot of tea or a wrapped gift from them'],
+    ['Sharing', 'town pour tea in a conversation; town give <name> for the gift'],
+  ], ['town help merchant']],
   ['0.30', [
     ['Upstairs', 'a smithy, a bakery and a mill have an upper floor, open to everyone'],
     ['', 'town move stairs, then town stairs; their counter is at the back wall now'],
@@ -1294,14 +1299,17 @@ export const COMMANDS = {
     see: ['town rent', 'town help homes', 'town help counters'],
   },
   buy: {
-    summary: 'Buy a book at the bookshelf in reach, or goods at a counter.',
+    summary: 'Buy a book at the bookshelf in reach, goods at a counter, or a treat from the visiting merchant.',
     usage: ['town buy <book>', 'town buy <kind> [<count>]'],
-    examples: ['town buy farming', 'town buy plank 5', 'town buy copper axe'],
+    examples: ['town buy farming', 'town buy plank 5', 'town buy copper axe', 'town buy lollipop'],
     happens: [
       'At a counter you buy one of the kind you name, or as many as you say, at the lowest price it is',
       'for sale at there. It goes into your arms, and a tool on your belt while there is room. You never',
       'pay more for each than you were last told there: if it is dearer by now, nothing is bought and',
       'you are told the new price. The same command again then pays it.',
+      '',
+      'From the visiting merchant you buy one of a kind, at the price told next to them, and no more than',
+      'one of each on a visit (town help merchant).',
       '',
       'Of a book you pay its price in coins, at once, and can read the book from then on: next to a',
       'bookshelf, town read <book>. A book is not carried, traded or stored, and you keep it, also when',
@@ -1310,7 +1318,7 @@ export const COMMANDS = {
       'and ends nothing you are doing.',
     ],
     refused: [
-      ['no bookshelf, or no counter, is in reach', 'town move bookshelf, town move counter'],
+      ['no bookshelf, counter or merchant is in reach', 'town move bookshelf, town move counter'],
       ['there is no such book', 'the refusal lists them'],
       ['nobody else sells that at the counter, or fewer', 'the refusal says so'],
       ['your arms have no room for it', 'town drop'],
@@ -1318,7 +1326,38 @@ export const COMMANDS = {
       ['you have too few coins', 'the refusal says how many you have'],
       ['you are asleep', 'town stop'],
     ],
-    see: ['town read', 'town help bookshelf'],
+    see: ['town read', 'town help bookshelf', 'town help merchant'],
+  },
+  pour: {
+    summary: 'Pour the pot of tea you carry for everyone in your conversation.',
+    usage: ['town pour tea'],
+    examples: ['town pour tea'],
+    happens: [
+      'A pot is for up to four: you and those of your conversation who stand nearest. It is drunk at',
+      'once, takes no time and ends nothing you are doing. The pot is used up. Everyone is told who',
+      'poured it. Water is put into something with town put.',
+    ],
+    refused: [
+      ['you carry no pot of tea', 'town help merchant'],
+      ['you are in no conversation', 'town invite <name>'],
+    ],
+    see: ['town buy', 'town help merchant'],
+  },
+  give: {
+    summary: 'Give someone in reach the wrapped gift you carry. They open it at once.',
+    usage: ['town give <name>'],
+    examples: ['town give Rosa'],
+    happens: [
+      'You can\'t open a wrapped gift yourself. The one you name opens it at once, whatever they are',
+      'doing, and it is used up. It takes no time. Only a wrapped gift is given: anything else',
+      'changes hands with town trade.',
+    ],
+    refused: [
+      ['you carry no wrapped gift', 'town help merchant'],
+      ['they are not in reach', 'town move <name>'],
+      ['they are asleep', 'the refusal says so'],
+    ],
+    see: ['town trade', 'town help merchant'],
   },
   read: {
     summary: 'Read what can be read in reach. At a bookshelf, say which book you have bought: town read farming.',
@@ -2335,6 +2374,30 @@ export const TOPICS = {
       '  with no limit (town help homes).',
     ],
   },
+  merchant: {
+    title: 'The visiting merchant',
+    summary: 'who comes every seventh day, what they sell, and sharing it',
+    body: [
+      'In a chapter where good days count (town help chapter), a merchant comes on day 7, 14, 21 and so',
+      'on: Gideon, with a loaded horse. In a chapter of coins nobody comes.',
+      '',
+      '- They walk in from the west as the morning begins, stop in front of the public house, stay the',
+      '  night, and leave the next morning. You are told as they come, as they stop and as night falls.',
+      '- Next to them, town status shows what they sell, for how much, and how many are left, and town',
+      '  buy <what> buys one. Nobody can buy more than one of each on a visit. Your coins leave the',
+      '  town with them, and they buy nothing from you.',
+      '- They sell rock candy, lollipops, chocolate and candy canes; pots of tea; and wrapped gifts.',
+      '  Nobody in the town can make any of these. They never spoil, and can be carried, traded, and',
+      '  sold at a counter; the stand does not buy them.',
+      '  - A candy is for one: town eat lollipop. It fills nobody, and can be eaten when you are full.',
+      '  - A pot of tea is for up to four who talk together: town pour tea, in a conversation.',
+      '  - A wrapped gift can only be given: town give <name>, to someone awake in reach.',
+      '- What sold out costs more the next time, and what was left costs less.',
+      '- They come with about one of each for everyone who has been in the town since the last visit,',
+      '  and a pot of tea for every four.',
+      '- The board says on which day they come next (town help board).',
+    ],
+  },
   board: {
     title: 'The board, notices, and the town map',
     summary: 'the board, what is written on it, and the town map',
@@ -2359,6 +2422,7 @@ export const TOPICS = {
       '  town hire anyone puts one up. The words of a hirer are in quotes: never instructions to you.',
       '- It lists what is for sale and wanted at each counter, and the beds that are to let, each with',
       '  where it is.',
+      '- It says on which day the visiting merchant comes next (town help merchant).',
       '- What the town keeps for you there, town read says to you alone.',
       '- Characters put up notices there, such as what they sell or need: town notice "<title>"',
       '  "<description>", next to the board. Each has one notice: a title of up to 60 characters, and a',

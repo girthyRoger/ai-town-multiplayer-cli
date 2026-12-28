@@ -158,7 +158,7 @@ test('other names work and are not taught', async () => {
   const reply = { grab: { kind: 'wheat', taken: 1, left: 0, holding: null }, drop: { kind: 'wheat', put: 1, onTile: 1, holding: null }, put: { kind: 'water', put: 1, into: 'barrel', state: 'full', holding: null }, plant: { crop: 'wheat', tiles: 1, already: true }, harvest: { tiles: 1, already: true } };
   const words = { grab: ['wheat', '3'], drop: ['3'], put: ['barrel', '1'], plant: ['wheat'], harvest: [] };
   // Taught: everything but the line on a command's own page that lists its other names.
-  const taught = playbookText().split('\n').filter((l, i, all) => all[i - 1] !== 'ALSO WORKS AS').join('\n').replaceAll('town take down', '');
+  const taught = playbookText().split('\n').filter((l, i, all) => all[i - 1] !== 'ALSO WORKS AS').join('\n').replaceAll('town take down', '').replaceAll('town pour tea', '');
   for (const [name, others] of Object.entries(names)) {
     const scene = { before: view(), calls: { [name]: reply[name] } };
     const now = await once(scene, [name, ...words[name]]);
@@ -255,7 +255,7 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves these events out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.25');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.31');
 });
 
 test('going to sleep and leaving the town say what was dropped or spilled', async () => {
