@@ -118,7 +118,7 @@ test('the foods: pick berries, bake and cook by name, and eat what was made (tow
     [['You start cooking fish stew, one after another, into your arms. You are told when you stop, and why; what is cooked by then is yours.'], { food: 'fish stew' }]);
   assert.match((await says(['cook', 'raw', 'fish'], { food: 'cooked fish', count: null, raw: { kind: 'raw fish', count: 3, told: '3 raw fish', freshness: 'fresh' }, already: false }))[0][0], /^You start cooking 3 raw fish, .* the rest is still raw\.$/);
   assert.deepEqual(await says(['eat', 'fish', 'tacos'], { kind: 'fish tacos', already: false }, { after: view({ me: { eating: { kind: 'fish tacos' } } }) }),
-    [['You start eating some fish tacos. You are told when they are eaten; if you move, talk or stop before that, they are untouched.'], { food: 'fish tacos' }]);
+    [['You start eating some fish tacos. You are told when they are eaten; if you move or stop before that, they are untouched.'], { food: 'fish tacos' }]);
   assert.deepEqual((await refused(['bake'], 'Say what to bake. What can be made here now: town bake bread, town bake pumpkin pie.')).slice(1), ['town bake bread', 'town bake pumpkin pie']);
   assert.deepEqual((await says(['trade', 'Rosa', 'pumpkin', 'pie', '2', 'for', '10', 'coins'], { did: 'offered', offer: 'p:1/1', with: 'Rosa', text: 'You offer Rosa 2 fresh pumpkin pie for 10 coins.' }))[1],
     { what: 'offer', name: 'Rosa', give: [{ what: 'pumpkin pie', count: 2 }], want: [{ what: 'coins', count: 10 }] });

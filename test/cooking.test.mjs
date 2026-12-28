@@ -56,7 +56,7 @@ test('town put puts wood into a fire pit or an oven, and says that it is lit and
 test('town cook starts to cook, says what will be told, and sends the reason; another food goes by its name (town-8lk.4 criterion 9)', async () => {
   const r = await once(SCENES.cook, ['cook', '--because', 'supper']);
   assert.equal(r.out.split('\n')[0], 'You start cooking 3 raw fish, one after another, into your arms. You are told when you stop, and why; what is cooked by then is yours, and the rest is still raw.');
-  assert.deepEqual([sent(r, 'cook'), r.seen.find((c) => c.fn === 'cook').args.contract], [[{ because: 'supper' }], '0.4.22']);
+  assert.deepEqual([sent(r, 'cook'), r.seen.find((c) => c.fn === 'cook').args.contract], [[{ because: 'supper' }], '0.4.23']);
   assert.match(r.out, /^You: Ada, at \(4, 4\), cooking/m);
   assert.ok(next(r).includes('town wait') && next(r).includes('town stop'), r.out);
   for (const words of [['fish'], ['raw', 'fish'], ['all', 'the', 'fish']]) assert.equal((await once(SCENES.cook, ['cook', ...words])).code, 0, words.join(' '));
@@ -96,7 +96,7 @@ test('cooked fish is eaten, and named wherever goods are (town-8lk.4 criteria 10
   assert.match(seen.out, /carrying 2 cooked fish \(fresh\)/);
   assert.doesNotMatch(seen.out, /no berry bush/);
   const eat = await once({ before: view(), after: view({ me: { eating: { kind: 'cooked fish' }, doing: { kind: 'eating', text: 'eating cooked fish' } } }), calls: { eat: { kind: 'cooked fish', already: false } } }, ['eat', 'cooked', 'fish']);
-  assert.deepEqual([sent(eat, 'eat'), eat.out.split('\n')[0]], [[{ food: 'cooked fish' }], 'You start eating a cooked fish. You are told when it is eaten; if you move, talk or stop before that, it is untouched.']);
+  assert.deepEqual([sent(eat, 'eat'), eat.out.split('\n')[0]], [[{ food: 'cooked fish' }], 'You start eating a cooked fish. You are told when it is eaten; if you move or stop before that, it is untouched.']);
   const which = await once({ before: view(), calls: { eat: { refuse: 'Say what to eat. What works here: town eat cooked fish, town eat berries.' } } }, ['eat']);
   assert.match(which.err, /\nhint: town eat cooked fish\n {6}town eat berries\n$/);
   const out = await once({ before: view({ things: [chest(['store'])] }), calls: { withdraw: { kind: 'cooked fish', withdrawn: 2, from: 'chest', store: { kind: 'cooked fish', count: 13, holds: 15, freshness: 'fresh' }, holding: COOKED } } }, ['withdraw', 'cooked', 'fish', '2']);

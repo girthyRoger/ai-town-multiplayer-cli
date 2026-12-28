@@ -1,0 +1,55 @@
+// Furniture (contract 0.4.23, town-eno.24): what is made of it and where, how a piece is placed and taken up again, and that one that
+// lies on the ground is goods. The rules and the sentences are the server's (convex/aiTown/furnishing.ts in ai-town-multiplayer).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { groundView, run, standin } from '../tools/standin.mjs';
+import { commandText, topicText } from '../help.mjs';
+
+const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town.mjs');
+async function played(scene, argv) {
+  const s = await standin(scene);
+  const r = await run(town, s.home, argv);
+  s.close();
+  return { ...r, seen: s.seen };
+}
+const at = { where: '6: 3-4', cells: [[3, 6], [4, 6]], inReach: true };
+const tired = { needs: { hunger: 'fine', social: 'fine', energy: 'tired' } };
+const bed = { kind: 'bed', count: 1, told: '1 bed' };
+const placed = { id: 'bed:3,6', kind: 'bed', state: 'free', text: 'Your bed.', actions: ['sleep', 'grab bed'], ...at };
+
+test('the next steps are to make a piece of what is in the workbench, to place the one that is carried, and to take up one that is placed', async () => {
+  const bench = { id: 'workbench:3,6', kind: 'workbench', holds: ['12 planks'], text: 'Your workbench.', actions: ['make wooden axe', 'make bed'], ...at };
+  const making = (await played({ before: groundView({ things: [bench] }) }, ['status'])).out;
+  assert.match(making, /holds 12 planks/);
+  assert.match(making, /town make bed +make a bed of what is in the workbench/);
+  assert.match(making, /town make wooden axe +make a wooden axe of what you carry/);
+  assert.match((await played({ before: groundView({ me: { carrying: { ...bed, actions: ['place bed'] } } }) }, ['status'])).out, /town place bed +set it in the next free place for one in this house/);
+  const own = (await played({ before: groundView({ me: tired, things: [placed] }) }, ['status'])).out;
+  assert.match(own, /town sleep +sleep in the bed next to you/);
+  assert.match(own, /town grab bed +take the bed up from its place, into your arms/);
+});
+
+test('a bed that lies on the ground is goods, and not slept in', async () => {
+  const lying = { id: 'stack:3,6', state: 'on the ground', actions: ['grab'], ...bed, ...at, where: '6: 3' };
+  const r = (await played({ before: groundView({ me: tired, things: [lying] }) }, ['status'])).out;
+  assert.match(r, /1 bed on the ground/);
+  assert.match(r, /town grab bed +take bed into your arms/);
+  assert.match(r, /town sleep +sleep on the ground/);
+});
+
+test('what is typed is sent, and what became of it is said in the words of the town', async () => {
+  const set = await played({ before: groundView(), calls: { place: { did: 'placed', kind: 'potted plant', text: 'Your potted plant stands in its place, at 6: 3.' } } }, ['place', 'my', 'potted', 'plant']);
+  assert.deepEqual([set.seen.find((c) => c.fn === 'place').args.what, set.out.split('\n')[0]], ['potted plant', 'Your potted plant stands in its place, at 6: 3.']);
+  const taken = await played({ before: groundView(), calls: { grab: { kind: 'bed', taken: 1, told: '1 bed', left: 0, from: 'its place', holding: bed, text: 'You took up the bed. It is in your arms.' } } }, ['grab', 'bed']);
+  assert.match(taken.out, /^You took up the bed\. It is in your arms\.\n/);
+  const cell = await played({ before: groundView() }, ['place', 'bed', '3', '6']);
+  assert.match(cell.err, /^error: town place takes no cell[\s\S]*\nhint: town place/);
+  assert.equal(cell.seen.some((c) => c.fn === 'place'), false);
+});
+
+test('help tells how one is made, placed and taken up, and not that beds are built', () => {
+  assert.match(topicText('homes').replace(/\s+/g, ' '), /town put workbench puts in what you carry, and town make <piece> makes one/);
+  for (const text of [topicText('homes'), topicText('building'), commandText('build')]) assert.doesNotMatch(text, /town build (bed|chest)/);
+});
