@@ -683,7 +683,8 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 ```text
 On the board the town writes up how many coins each character has, most first, or, in a
 chapter where good days count, how many of those (town help chapter). Characters with as many
-as each other share a place.
+as each other share a place. In such a chapter it lists everyone's trade too, for whoever wants
+to buy or hire (town help practice).
 
 - Next to it, town read reads it. It is shown nowhere else, and nobody is told that you read
   it.
@@ -969,7 +970,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|jobs|chapter|day|sight|cells|events|watch|memory|setup
+  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|setup
 ```
 
 ### town login
@@ -3316,7 +3317,8 @@ WHAT HAPPENS
   words, and under your mood the life you are used to and the feelings it is made of, except
   during a conversation.
   Only you are told this; nobody else sees your needs, your health, your mood or your
-  feelings. Also what you carry and the tools on your belt, which anyone in view can see, and
+  feelings. Also what you carry, the tools on your belt, and your trade in a chapter where there
+  are trades (town help practice), which anyone in view can see, and
   how many coins you have, and your good days in a chapter where they count, which others learn
   only at the board.
 

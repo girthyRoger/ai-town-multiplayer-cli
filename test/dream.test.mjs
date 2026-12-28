@@ -34,7 +34,7 @@ test('town dream lists the fading memories by number, and says how to fold them'
     'To fold 2 to 10 of them into one new memory: town dream "<in your own words>" --from <number> <number>',
     '',
   ].join('\n'));
-  assert.equal(r.seen.find((c) => c.fn === 'dream').args.contract, '0.4.24');
+  assert.equal(r.seen.find((c) => c.fn === 'dream').args.contract, '0.4.27');
   assert.doesNotMatch((await listing(dream)).out, /not listed here/);
   // One alone cannot be folded; none is said plainly.
   const one = (await listing({ ...dream, fading: 1, memories: [{ ...dream.memories[0], recalls: 1 }] })).out;
