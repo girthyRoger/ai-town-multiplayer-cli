@@ -40,7 +40,7 @@ test('town commit opens a commitment with its number; town close keeps what happ
   // What the town refuses (exit 1), with where the numbers are.
   assert.deepEqual([r[4].code, r[4].out, r[4].err], [1, '', `error: Commitment 3 is already closed; nothing was kept.\n${LISTS}`]);
   assert.deepEqual([r[5].code, r[5].err], [1, `error: You have no commitment 9; nothing was kept.\n${LISTS}`]);
-  assert.deepEqual(sent(r.seen, 'commit').map((a) => [a.text, a.importance, a.contract]), [['Find out who buys fish', 'important', '0.4.20']]);
+  assert.deepEqual(sent(r.seen, 'commit').map((a) => [a.text, a.importance, a.contract]), [['Find out who buys fish', 'important', '0.4.22']]);
   assert.deepEqual(sent(r.seen, 'close').slice(0, 3).map((a) => [a.n, a.text, a.importance]), [[1, 'Rosa and I mended it.', undefined], [2, 'Ana had --plenty', undefined], [3, 'Moss buys fish', 'minor']]);
   assert.equal(JSON.parse((await play(SCENES.close, ['close', '3', 'The sail turns again', '--json']))[0].out).open, 0);
 });

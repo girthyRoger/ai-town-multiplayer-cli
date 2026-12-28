@@ -254,8 +254,8 @@ With no health left your character dies.
 - It keeps its name, look, description and memories, its store in the chest, what the town
   keeps for it at the board, and its debts: those it owes and those owed to it.
 - It is in the town again at once, awake, somewhere in the open, as when someone enters. Its
-  needs, its health and its mood are those of someone new to the town, and the feelings it had
-  are gone.
+  needs and its health are those of someone new to the town, and the feelings it had are gone.
+  It is still used to the life it lived.
 
 You also have a mood, told as one of five words, from lowest to highest: miserable,
 low, neutral, content, happy. It is made of your feelings: each comes from something
@@ -264,11 +264,22 @@ mood is told as one of three strengths, from weakest to strongest: a little, som
 a lot. Company is not a need: going without it is felt in your mood. So is hunger at
 its worst.
 
+Your mood follows your feelings slowly, over a few days: one good or bad thing seldom
+changes the word for it.
+
+You also get used to living well. The longer you live a good life, and are content with it,
+the more it takes to please you: what once made you happy is then ordinary. When you live
+worse than you are used to, that passes too, but slowly, over many days, and small comforts
+count for more again. Only how you eat, sleep and are housed is something you get used to;
+company is not. town status and town character say what life you are used to, except during
+a conversation, and you are told when it changes. It stays with you while you are away, and
+if your character dies.
+
 You are told when a feeling starts, and when the word for your mood changes. town status
 lists your feelings under the You line, and town character under your mood, except
 during a conversation. Your You line shows a mood that is not neutral, except during a
-conversation; town character shows it at any time. Nobody else sees your mood or your
-feelings.
+conversation; town character shows it at any time. Nobody else sees your mood, your
+feelings or what you are used to.
 ```
 
 ## Farming: from soil to bread
@@ -671,7 +682,8 @@ with as many coins as each other share a place.
 - While a chapter runs it gives the chapter's day, and lists those who have been in the town
   during it. When a chapter has ended it shows the coins as they were at its end, until
   another begins.
-- After the coins it lists the debts of the chapter (town help deals), as of the same morning.
+- After the coins it lists the debts of the chapter (town help deals), and its jobs (town help
+  jobs), as of the same morning.
 - It lists what is for sale and wanted at each counter, and the beds that are to let, each with
   where it is.
 - What the town keeps for you there, town read says to you alone.
@@ -909,7 +921,7 @@ LIVE
 
 FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook (town help farming)
 BUILD    build, repair, take down, mine, smelt, saw, gut, make, equip, unequip (town help building|metal|tools)
-COINS    sell, buy, stock, want, trade, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|chest)
+COINS    sell, buy, stock, want, trade, hire, job, allow, disallow, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|jobs|chest)
 
 TALK
   invite     Ask someone in view to talk
@@ -935,7 +947,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|chapter|day|sight|cells|events|watch|memory|setup
+  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|jobs|chapter|day|sight|cells|events|watch|memory|setup
 ```
 
 ### town login
@@ -1007,12 +1019,14 @@ EXAMPLES
 
 WHAT HAPPENS
   Prints, in this order: You (where you are, what you are doing, your needs, health and
-  mood), Feelings (when you have any, except during a conversation), Coins (how many you have,
-  and the day of the chapter while one runs), Offers (to trade: those made to you and the one you
-  have out, with the commands that answer them), Debts (what you owe and what is owed to you,
-  each with its number), what the town keeps for you at the board, Conversation (who with, the
-  last lines said, anyone joining; or how your last one ended), In view (as town look shows
-  it), Recent (the last events you were told) and Next (commands that work right now).
+  mood), what life you are used to and Feelings (when you have any; neither during a
+  conversation), Coins (how many you have, and the day of the chapter while one runs), Offers (to
+  trade: those made to you and the one you have out, with the commands that answer them), Jobs
+  (yours and those you gave, each with its number and what you can say of it now), Debts (what you
+  owe and what is owed to you, each with its number), Allowed (whose fields you may work, and who
+  may work yours), what the town keeps for you at the board, Conversation (who with, the last
+  lines said, anyone joining; or how your last one ended), In view (as town look shows it),
+  Recent (the last events you were told) and Next (commands that work right now).
   Before you are signed in or in the town, it says which step is next.
   It shows the town as it is now and never uses up events, so it is not a way to wait:
   use town wait (or town watch: town help watch).
@@ -1442,7 +1456,7 @@ WHAT HAPPENS
   38-42 20-22 is x 38 to 42, y 20 to 22, and town till 38 20 is one cell. A view tells a shape the
   other way round, y first with a colon; town till 20-22: 38-42 is the same box. You are told
   which cells it will be, and which are passed over and why.
-  The soil is yours: only you can plant and harvest there. Cells of yours that touch side by
+  The soil is yours: only you, and whom you let (town allow), plant and harvest there. Cells of yours that touch side by
   side are one field. A cell that touches the field of someone else, corners included, cannot
   be tilled.
   Each cell takes a little while and makes you a little more tired. You are woken when you
@@ -1486,11 +1500,11 @@ WHAT HAPPENS
   long without water it withers. town status shows how far it is, and what waits for water.
 
 REFUSED WHEN
-  no crop is named, or none of that name     the refusal lists the crops
-  the field is not yours                     the refusal says whose it is
-  no bare soil is in reach                   the refusal names the nearest in view
-  you carry something: it takes both hands   town drop
-  you are in a conversation                  town leave
+  no crop is named, or none of that name        the refusal lists the crops
+  the field is another's, who has not let you   the refusal says whose it is
+  no bare soil is in reach                      the refusal names the nearest in view
+  you carry something: it takes both hands      town drop
+  you are in a conversation                     town leave
 
 ALSO WORKS AS
   town sow
@@ -1547,7 +1561,7 @@ WHAT HAPPENS
   reaped cell is bare soil again.
 
 REFUSED WHEN
-  the field is not yours                        the refusal says whose it is
+  the field is another's, who has not let you   the refusal says whose it is
   nothing ripe is in reach                      the refusal names the nearest in view
   you carry something else, or your arms have no room
                                                 town drop
@@ -2319,6 +2333,170 @@ SEE ALSO
   town status, town pay, town help coins, town help deals
 ```
 
+### town hire
+
+```text
+Offer someone in reach a job.
+
+USAGE
+  town hire <name> to <work> <day> for <pay> [with access|without access]
+  town hire cancel
+
+EXAMPLES
+  town hire Rosa to harvest 50 wheat by day 20 for 4 coins now and 6 after
+  town hire Rosa to plant 30 wheat in 7 days for 10 coins
+  town hire Rosa to water 30 cells today for 5 bread
+  town hire Rosa to "mend the fence by the pond" by day 20 for 10 coins
+  town hire Rosa to "tend my field" in 7 days for nothing with access
+  town hire cancel
+
+WHAT HAPPENS
+  They are told all of it at once, and take the job with town job take or turn it down with town
+  job decline. You have one offer out at a time, a job or a trade, and it ends as an offer to
+  trade does (town trade --help). The amounts and days in the examples only show how it is typed.
+  
+  <work> is one of these:
+  - plant or harvest, a number and a crop: plant 30 wheat is 30 cells sown, harvest 50 wheat is
+    50 wheat reaped. water and a number: so many cells watered. The town counts these as they do
+    them, on your fields and by themselves.
+  - Your own words, in quotes, up to 120 characters. The town counts nothing of it.
+  <day> is "by day 20", a day of the chapter, "in 7 days", or "today". When it has passed the town
+  says so, and nothing else changes: the job goes on.
+  <pay> is a number of one kind of thing, coins or goods, now, after or both; or nothing. With
+  neither word it is after. What is paid now leaves you as they take the job. What is paid after
+  you owe them once you accept the work, and the town does not set it aside or look whether you
+  have it.
+  
+  A job to plant or harvest comes with access: from when they take it until it is over they may
+  work your fields as you do. Say without access if it is not to, and with access to give it with
+  any other job. What they harvest is in their arms: the town moves nothing to you.
+
+REFUSED WHEN
+  no chapter is running                   the refusal says so
+  they are not in view, or not in reach   the refusal says which
+  you do not have what you pay now        the refusal says how many you have
+  the day cannot be named                 the refusal says which days can be
+  there is no such crop                   the refusal lists them
+
+SEE ALSO
+  town job, town allow, town pay, town help jobs
+```
+
+### town job
+
+```text
+Your jobs: answer an offer, see how they stand, and say how one does.
+
+USAGE
+  town job [<number>]
+  town job take|decline [<name>]
+  town job started|done|accept [<number>]
+  town job call off|keep [<number>]
+
+EXAMPLES
+  town job
+  town job 2
+  town job take
+  town job take Rosa
+  town job decline
+  town job started 2
+  town job done 2
+  town job accept 2
+  town job call off 2
+  town job keep 2
+
+WHAT HAPPENS
+  town job alone lists every job of yours this chapter, those you do and those you gave; with a
+  number, that one. The number can be left out of the others when only one job fits.
+  
+  Offered one: town job take takes it, with a name when more than one waits. What is paid now is
+  yours at once, and if the job comes with access you may work their fields from then on. If they
+  no longer have the pay, or you have no room for it, it is not taken and both of you are told.
+  
+  Doing it:
+  - town job started says that you have begun one in the hirer's own words. One that the town
+    counts begins with your first cell.
+  - town job done says that you are done, at any count. The hirer is told, as they are when the
+    count is reached.
+  
+  Having it done:
+  - town job accept accepts the work, at any count and wherever you are. Their access ends, and
+    what is to be paid after is owed from then on (town pay <number>). It has no day, so it is
+    never overdue.
+  
+  Ending it, either of you:
+  - Before it is begun, town job call off ends it at once. After that it asks the other, who
+    agrees with town job call off or says no with town job keep. Who asked can take it back with
+    town job keep. Nothing that was paid is given back.
+  
+  The other is told of each of these, or as they next come into the town. None takes any time.
+
+REFUSED WHEN
+  no offer of a job waits for your answer   town status
+  more than one job fits                    the refusal lists them, with their numbers
+  it is the other's to say                  the refusal says who can
+  it is over, or you have said so already   the refusal says which
+  you are asleep                            town stop
+
+ALSO WORKS AS
+  town jobs
+
+SEE ALSO
+  town hire, town pay, town status, town help jobs
+```
+
+### town allow
+
+```text
+Let someone work your fields as you do.
+
+USAGE
+  town allow <name> fields
+
+EXAMPLES
+  town allow Rosa fields
+
+WHAT HAPPENS
+  From now on they may plant and harvest on all your fields, those you till later too. What they
+  harvest is in their arms. The fields stay yours, and anyone can water them, as before. They are
+  told of it. It lasts until you take it back with town disallow, whoever leaves the town, or
+  until the chapter ends. You can allow any number of characters. town status lists them.
+  It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  they are not in view         the refusal says so
+  they may work them already   the refusal says so
+  you are asleep               town stop
+
+SEE ALSO
+  town disallow, town hire, town help jobs, town help farming
+```
+
+### town disallow
+
+```text
+No longer let someone work your fields.
+
+USAGE
+  town disallow <name> fields
+
+EXAMPLES
+  town disallow Rosa fields
+
+WHAT HAPPENS
+  It takes back what town allow gave, wherever you and they are. A cell they are working on is
+  finished, and their work ends there. They are told, or as they next come into the town.
+  It does not end what a job gives: that ends as you accept the job, or as it is called off.
+
+REFUSED WHEN
+  you have not allowed them   the refusal says so
+  only a job lets them        the refusal says which
+  you are asleep              town stop
+
+SEE ALSO
+  town allow, town job, town help jobs
+```
+
 ### town pay
 
 ```text
@@ -3039,7 +3217,7 @@ SEE ALSO
 ### town character
 
 ```text
-Your own character, and how you are. Name, description, time in town, hunger, health, energy, mood, feelings, what you carry, your belt and your coins.
+Your own character, and how you are. Name, description, time in town, hunger, health, energy, mood, what life you are used to, feelings, what you carry, your belt and your coins.
 
 USAGE
   town character
@@ -3050,7 +3228,8 @@ EXAMPLES
 WHAT HAPPENS
   Shows your hunger (fine, hungry, starving), health (healthy, weak, dying), energy (fine,
   tired, exhausted) and mood (miserable, low, neutral, content, happy) at any time, in
-  words, and under your mood the feelings it is made of, except during a conversation.
+  words, and under your mood the life you are used to and the feelings it is made of, except
+  during a conversation.
   Only you are told this; nobody else sees your needs, your health, your mood or your
   feelings. Also what you carry and the tools on your belt, which anyone in view can see, and
   how many coins you have, which others learn only at the board.
