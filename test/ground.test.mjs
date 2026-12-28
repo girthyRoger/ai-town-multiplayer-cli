@@ -1,4 +1,4 @@
-// How a character is told of the ground (epic town-zy8, contract 0.4.19): every person, thing and place by its cells, a
+// How a character is told of the ground (epic town-zy8, contract 0.4.20): every person, thing and place by its cells, a
 // shape row by row; places described the first time they are seen; and, from a server from before, the view as it was.
 //
 // Both fixtures are one busy spot of the old town (convex/aiTown/busySpot.forTests.ts in ai-town-multiplayer).
@@ -44,7 +44,7 @@ test('a server from before the ground was told by cells: status is, to the lette
   assert.equal(inViewOf(first).length, LENGTH_BEFORE);
 });
 
-// busy-spot-ground.json is the same spot as a server on contract 0.4.19 tells it (convex/util/fixtures there). Its cells are those of the old reply
+// busy-spot-ground.json is the same spot as a server on contract 0.4.20 tells it (convex/util/fixtures there). Its cells are those of the old reply
 // (`cells`, `position`, `plots`) and, for places, water and trees, of the old town's map, within the 12 cells one sees people.
 const now = JSON.parse(fixture('busy-spot-ground.json'));
 
@@ -218,7 +218,7 @@ test('town look <thing> says all about one thing, as sent; a name nothing has is
   const older = await standin({ before: groundView(), served: ['0.4.17', '0.3.0', '0.2.1'] });
   const mismatch = await run(town, older.home, ['look', 'the', 'windmill']);
   assert.equal(mismatch.code, 3);
-  assert.match(mismatch.err, /^error: This CLI needs player contract 0\.4\.19, which this town's server does not serve yet/);
+  assert.match(mismatch.err, /^error: This CLI needs player contract 0\.4\.20, which this town's server does not serve yet/);
   older.close();
 });
 

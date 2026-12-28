@@ -31,7 +31,7 @@ function commandsIn(text) {
     else block = null;
   }
   // The command is what stands before the gap; what only the player can choose is filled in.
-  return found.map((c) => c.split(/\s{2,}/)[0].replace('<name>', 'Moss').replace('<kind>', 'wheat').replace('<x> <y>', '10 12').replace('<count>', '3').replace('<price>', '2').replace('<coins>', '2').replace('"…"', 'hello').replace('<town address>', 'http://127.0.0.1:1'));
+  return found.map((c) => c.split(/\s{2,}/)[0].replace('<name>', 'Moss').replace('<kind>', 'wheat').replace('<x> <y>', '10 12').replace('<give> for <want>', '2 bread for 1 coin').replace('<work> <day> for <pay>', 'water 3 cells today for 2 coins').replace('<count>', '3').replace('<price>', '2').replace('<coins>', '2').replace('"…"', 'hello').replace('<town address>', 'http://127.0.0.1:1'));
 }
 const argvOf = (command) => command.replace(/^town /, '').match(/"[^"]*"|\S+/g).map((w) => w.replace(/^"|"$/g, ''));
 // A town where everything typed correctly is either done or refused, at once: to see that a
@@ -166,7 +166,7 @@ test('a refusal exits 1 with error: and a hint: that is a command; needing a hum
 
 test('every command prints the one layout, keeps its --json keys, and offers commands that run', async () => {
   // As CLI 0.9.2 printed them; for a command that came later, as its first release did.
-  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
+  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.22.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
   const offered = new Set();
   for (const [name, scene] of Object.entries(SCENES)) {
     const s = await standin(scene);

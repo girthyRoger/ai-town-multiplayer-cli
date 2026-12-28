@@ -127,7 +127,7 @@ test('a refusal is in the CLI\'s words, with a command that works for each way o
   assert.deepEqual((await refused(['till', 'up'], '"up" is no direction. Directions: east, west; none for the cell you stand on.')).slice(1), ['hint: town till --help    names the directions']);
   assert.deepEqual((await refused(['bake'], "You can't bake while you're in a conversation. Leave it first.")).slice(1), ['hint: town leave']);
 
-  // What is dropped may be named (contract 0.4.19), and the server refuses what they do not carry.
+  // What is dropped may be named (contract 0.4.20), and the server refuses what they do not carry.
   assert.equal((await refused(['drop', 'wheat', '5'], "You're not carrying any wheat."))[0], "error: You're not carrying any wheat.");
 
   // Not understood: nothing is sent, and the hint is what was meant.
@@ -255,7 +255,7 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves these events out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.19');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.20');
 });
 
 test('going to sleep and leaving the town say what was dropped or spilled', async () => {
