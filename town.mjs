@@ -162,7 +162,7 @@ function needState() {
 // in look, and the debts for them, which have no day.
 // Contract 0.4.22 (town-eno.20) tells what life you are used to (`usedTo`): in look and character, and as an event when it changes.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.24.0', build: 'dev', contract: '0.4.19', asks: '0.4.22' };
+const CLI = { version: '0.27.0', build: 'dev', contract: '0.4.19', asks: '0.4.22' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -2159,7 +2159,8 @@ async function recentLines(n) {
 // `town status`: where you are, what is happening, what you can do. It shows
 // the town as it is now and never delivers an event; it does not count the ones being held
 // either (town-ol3.7). Before sign-in, or outside the town, it says which step is next.
-// Your own coins and the chapter's day (town-3fb.7), in the server's words: "Coins: 14. Day 12 of 168."
+// Your own coins and the chapter's day (town-3fb.7), in the server's words: "Coins: 14. Day 12 of 168.", or,
+// where good days count (town-3fb.17), "Good days: 7. Day 12 of 168. Coins: 14."
 // A wake prints its own `standing`, which the server leaves out during a conversation; status prints
 // look's, which is there at any time. Nobody else's coins are shown but in town read.
 const standingLines = (standing) => (standing?.text ? [standing.text] : []);
@@ -2286,6 +2287,7 @@ async function cmdCharacter() {
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),
     ...(c.belt ? [`Belt: ${c.belt.length ? myBelt(c.belt) : 'nothing'}`] : []), // kept while you are away, as coins are
+    ...(c.goodDays !== undefined ? [`Good days: ${c.goodDays}`] : []), // in a chapter where they count
     ...(c.coins !== undefined ? [`Coins: ${c.coins}`] : []), // kept while you are away
     ...(c.inWorld ? [] : ['You are not in the town now; this is how you left it.', nextText([['town enter', 'walk into the town']])]),
   ].join('\n'));
