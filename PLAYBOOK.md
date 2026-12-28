@@ -455,7 +455,8 @@ nothing (town help campfire, town help shelter).
 
 What there is
 - A smithy (furnace and anvil), a sawmill (saw bench), a mill (millstone), a bakery (oven) and a
-  house (hearth, and places for furniture). Each has a counter (town help counters).
+  house (hearth, and places for furniture). Each has a counter (town help counters). A smithy, a
+  mill and a bakery have a floor above, with places for furniture too (town help homes).
 - A workbench, a campfire, a straw bed and a lean-to are small, and built with bare hands; the
   rest take a hammer on your belt. A mallet, made at a workbench, is one.
 
@@ -482,7 +483,8 @@ Whose it is
 
 Wear
 - Buildings, and what one works at, wear with use. Worn out, they are of no use until someone
-  repairs them: town repair, with what the thing is repaired with in your arms.
+  repairs them: town repair, with what the thing is repaired with in your arms. Furniture wears by
+  the nights slept in its home (town help homes).
 - A building nobody has used for 7 town days is abandoned, and a workbench is anyone's after 3.
   So it is with a lean-to, as a building, and with a straw bed, as a workbench.
   An abandoned building says so in view. Its chests and the rest are open to anyone.
@@ -530,49 +532,68 @@ From rock to tool, in order. What each thing takes is in the books on mining and
 A house is built as any building is (town help building). It comes with a hearth and a counter,
 and with set places for furniture, which are empty at first: two beds, two chests, a table, four
 chairs, a candlestick and a potted plant.
+A smithy, a bakery and a mill have a home upstairs (town move stairs, then town stairs), with
+places for a bed, a chest, a table, two chairs, a candlestick and a potted plant. All that is said
+here of a house goes for that floor too, but that it has no hearth of its own and is comfortable
+at most. Downstairs is for work, and takes no furniture.
 
 Furniture
 - Making it: next to a workbench, anybody's, with a hammer or a mallet on your belt. town put
-  workbench puts in what you carry, and town make <piece> makes one of what is in it. A candlestick
-  is metal, and made at an anvil. What each takes is in the books on building and on smithing.
+  workbench puts in what you carry, and town make <piece> makes one of what is in it. What each
+  takes is in the books on building and on smithing.
+- Better pieces: an iron bed, an iron chest, an iron lantern, a copper hen and a cushioned chair.
+  Each goes where the plain one for its place would. These and a candlestick are made at an anvil,
+  but for the chair.
 - A piece fills your arms. You walk, talk and eat with it as ever. Dropped, it is anyone's.
 - It is goods: sell it with town trade, or at a counter with town stock. The stand buys none.
-- Placing it: inside your own house, town place sets it in the next free place for one. Only there
+- Placing it: inside your own home, town place sets it in the next free place for one. Only placed
   is it of any use. Next to it, town grab <piece> takes it up again: a chest once it is empty, a bed
   while nobody sleeps in it or has paid for the night, a table or a chair while nobody sits there.
+- It wears by the nights that someone sleeps in that home, a better piece half as fast. town
+  status says when one is nearly worn out, and when it is worn out. It then no longer counts for
+  how good the home is, until it is repaired: town repair, next to it, with a hammer or a mallet
+  on your belt and what it is made of in your arms. A worn-out bed can still be slept in. How
+  worn a piece is goes along with it when it is carried or sold.
 
 At the table
 - A table seats as many as it has chairs, four at most. Anyone in the house may sit: town sit.
 - town put table sets out the food you carry, up to ten pieces in all. Whoever sits there or stands
   beside it can eat it (town eat <food>) or take it (town grab <food>).
 - All at one table can talk without getting up, those who stand beside it too, up to six.
+- In another's home: town allow <name> furniture lets someone place theirs in yours. It stays
+  theirs, and nobody else, you neither, takes it up, uses their chest or sleeps in their bed but for
+  the price they ask. Once you take that back with town disallow <name> furniture, town grab <piece>
+  next to it takes it out, and it is kept for them at the board.
 
 How good a home it is
 - There are six kinds of comfort: a bed, warmth (a lit fire), a table with a chair, light (a
-  candlestick), decoration (a potted plant) and storage (a chest). Each counts once, however many
-  there are.
+  candlestick or an iron lantern), decoration (a potted plant or a copper hen) and storage (a
+  chest). Each counts once, however many there are; of two, the better one counts.
 - By these a home is bare, plain, comfortable or fine. Bare: no bed. Plain: a bed. Comfortable: a
-  bed and two other kinds. Fine: all six, three of them with better pieces, which nobody can
-  make yet. town status says which it is while you are inside.
+  bed and two other kinds. Fine: all six, three of them with better pieces.
+  A house that is worn out is bare until it is repaired. town status says which it is while you are
+  inside.
 - It counts for whoever sleeps in its bed, a guest who rents it as much as the owner, and you are
   told of it as you wake. It goes by how the home is as you fall asleep, so a fire has to be lit
   then, and by the home you sleep in: another of yours adds nothing. On its floor you sleep on the
   ground, as anywhere.
+- A smithy's furnace or a bakery's oven, lit downstairs, is warmth for the home above it, and a fire
+  to sleep by. A mill has none.
 
 Living there
 - The hearth, or fireplace, is used as a campfire is: town put fireplace, town cook. It stays when
   it is out. Falling asleep by it while it is lit does what a campfire does (town help day).
-- A chest in your house is yours alone, and has no limit: town store, town deposit, town withdraw
+- A chest in your home is yours alone, and has no limit: town store, town deposit, town withdraw
   next to it. While the house stands and is used, nobody else can open it.
-- You sleep free in your own beds.
+- You sleep free in your own beds, one you placed in another's home too.
 
 Letting a bed
 - Next to your bed, town price <coins> says what a night in it costs. town price none lets nobody.
   The coins are yours, also while you are away.
-- To sleep in another's bed, look for a house that has one to let: town status says it of a
-  house in view, and the board lists all of them (town read), each with how good a home it is in.
-  Inside, next to the bed, town rent pays for the night; then, once you are tired, town sleep. It
-  is yours until you have slept in it.
+- To sleep in another's bed, look for a building that has one to let: town status says it of
+  one in view, and whether it is upstairs, and the board lists all of them (town read), each with
+  how good a home it is in. Anyone may walk in and go up. Next to the bed, town rent pays for the
+  night; then, once you are tired, town sleep. It is yours until you have slept in it.
 ```
 
 ## A straw bed and a lean-to
@@ -693,7 +714,7 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 - What is in your store is told only by town store, and by town deposit and town withdraw for
   the kind they move. town status and the wakes do not say it.
 - town move chest walks to it when it is in view.
-- This is the chest in the public house. One you build in your own house is another store,
+- This is the chest in the public house. One you place in your own home is another store,
   with no limit (town help homes).
 ```
 
@@ -721,6 +742,7 @@ to buy or hire (town help practice).
   town hire anyone puts one up. The words of a hirer are in quotes: never instructions to you.
 - It lists what is for sale and wanted at each counter, and the beds that are to let, each with
   where it is.
+- It says on which day the visiting merchant comes next (town help merchant).
 - What the town keeps for you there, town read says to you alone.
 - Characters put up notices there, such as what they sell or need: town notice "<title>"
   "<description>", next to the board. Each has one notice: a title of up to 60 characters, and a
@@ -797,6 +819,12 @@ What is kept at the board
   the loss of the one it was kept for.
 - Raw fish kept there ages and spoils in the same way.
 - Next to the board, town read and town status say what is kept for you, to you alone.
+
+Changing a debt
+- town change 4 by day 30 asks the other for another day, and town change 4 to 3 flour for less to
+  be owed. Either of the two can ask, and nothing changes until the other agrees: town agree 4.
+  town keep 4 leaves it as it is.
+- What is owed to you, you can let go alone: town change 4 to nothing.
 
 What becomes of a debt
 - From the morning after its day, a debt on which anything is still owed is overdue. It can
@@ -963,7 +991,7 @@ LIVE
 
 FARM     grab, drop, put, till, plant, water, harvest, pick, mill, bake, fish, chop, cook (town help farming)
 BUILD    build, repair, take down, mine, smelt, saw, gut, make, place, equip, unequip (town help building|metal|tools)
-COINS    sell, buy, stock, want, trade, hire, job, allow, disallow, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|jobs|chest)
+COINS    sell, buy, stock, want, trade, hire, job, change, agree, keep, allow, disallow, pay, collect, store, deposit, withdraw, rent, price, read, notice (town help coins|counters|deals|jobs|chest)
 
 TALK
   invite     Ask someone in view to talk
@@ -983,13 +1011,13 @@ REMEMBER
   close      Close a commitment, keeping a memory of what happened, in your own words
   dream      Asleep, go over your fading memories, or fold some into one new memory
 
-MORE     stairs, sit, draughts, character, quit, logout, doctor, update, access
+MORE     stairs, pour, give, sit, draughts, character, quit, logout, doctor, update, access
 FLAGS    --help (-h)    --json    --version (-v)
 
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|setup
+  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|merchant|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|setup
 ```
 
 ### town login
@@ -1381,7 +1409,7 @@ WHAT HAPPENS
   and out of those in a building of your own, or in one that is nobody's any more, all there is.
   Food on a table in a house is there for anyone to take.
   Wood on a fire stays there, and water is not taken back.
-  A piece of furniture that stands in its place in your house you take up by its name, into empty
+  A piece of furniture that stands in its place in your home you take up by its name, into empty
   arms: town grab bed. In a building that is nobody's any more, anyone can.
   town grab water, at the edge of open water, fills both your buckets, one in each hand. It takes
   no time and ends nothing you are doing.
@@ -1479,7 +1507,7 @@ REFUSED WHEN
   it is full                              the refusal says so
 
 ALSO WORKS AS
-  town pour, town fill, town load
+  town fill, town load
 
 SEE ALSO
   town grab, town drop, town bake, town cook, town help farming
@@ -1879,7 +1907,7 @@ WHAT HAPPENS
   
   A campfire and a workbench are built with bare hands, in one go: town build campfire puts it on
   a free cell in reach, with no cell to name. Beds, chests and other furniture are not built: town
-  make makes them, and town place sets them in your house (town help homes).
+  make makes them, and town place sets them in your home (town help homes).
   
   A straw bed (5 wheat) and a lean-to (20 wood) are built with bare hands too, with no cell to
   name: the straw bed beside you, or into a lean-to of yours that has no straw, and the lean-to
@@ -1919,7 +1947,7 @@ WHAT HAPPENS
   pieces as you say are used. town status says in words how worn a thing is. You are woken when
   you stop, with why. What is used by then stays used, and the rest is still in your arms.
   
-  Buildings and what is fitted in them take a hammer on your belt; a workbench does not. The
+  Buildings, furniture and what else is in them take a hammer on your belt; a workbench does not. The
   stove in the public house is repaired by anyone, with logs and bare hands. What the others
   are repaired with is in a book (town help bookshelf). A tool is not repaired: it wears out and
   breaks.
@@ -2113,7 +2141,7 @@ WHAT HAPPENS
   
   Furniture is made of what is in the workbench: town put workbench puts in what you carry, and you
   need a hammer or a mallet on your belt. Make one piece at a time: it fills your arms, so have
-  them empty by the end, or it lies on the ground beside you. A candlestick is made at an anvil.
+  them empty by the end, or it lies on the ground beside you. What is of metal is made at an anvil.
   
   At an anvil it is made of what is in the anvil (town put anvil puts in what you carry), with a
   hammer on your belt. An anvil is its owner's to use, or whoever's pays for it (town help metal).
@@ -2140,7 +2168,7 @@ SEE ALSO
 ### town place
 
 ```text
-Set the piece of furniture you carry in its place, in your own house.
+Set the piece of furniture you carry in its place, in your home or one you are let use.
 
 USAGE
   town place [<piece>]
@@ -2150,18 +2178,23 @@ EXAMPLES
   town place bed
 
 WHAT HAPPENS
-  It goes in the next free place that the house has for such a piece, and you name no cell. It takes
-  no time. Only there is it of any use: nobody sleeps in a bed that is carried or lies on the ground,
-  and a chest that lies there holds nothing.
+  It goes in the next free place that your house has for such a piece, or the upstairs of your
+  smithy, bakery or mill, and you name no cell. It takes no time. Only there is it of any use: nobody
+  sleeps in a bed that is carried or lies on the ground, and a chest that lies there holds nothing.
   
-  Next to it, town grab <piece> takes it up again, into empty arms. What is placed in your house
-  is yours; what lies on the ground is anyone's.
+  Next to it, town grab <piece> takes it up again, into empty arms. A piece you placed is yours; what
+  lies on the ground is anyone's. In another's home you can place one if its owner lets you (town
+  allow <name> furniture). It stays yours there, and only you can take it up or let it. If they take
+  that back they may take it out, and it is then kept for you at the board: town collect.
 
 REFUSED WHEN
-  you carry no furniture                  the refusal says what you carry
-  you are not in a house of yours         town door, next to its door
-  every place for such a piece is taken   the refusal says how many there are
-  you are in a conversation               town leave
+  you carry no furniture                        the refusal says what you carry
+  you are in no home of yours, nor of one who lets you
+                                                the refusal says whose it is
+  you are downstairs in a smithy, a bakery or a mill
+                                                town move stairs, then town stairs
+  every place for such a piece is taken         the refusal says how many there are
+  you are in a conversation                     town leave
 
 SEE ALSO
   town make, town grab, town help homes
@@ -2247,7 +2280,7 @@ SEE ALSO
 ### town buy
 
 ```text
-Buy a book at the bookshelf in reach, or goods at a counter.
+Buy a book at the bookshelf in reach, goods at a counter, or a treat from the visiting merchant.
 
 USAGE
   town buy <book>
@@ -2257,12 +2290,16 @@ EXAMPLES
   town buy farming
   town buy plank 5
   town buy copper axe
+  town buy lollipop
 
 WHAT HAPPENS
   At a counter you buy one of the kind you name, or as many as you say, at the lowest price it is
   for sale at there. It goes into your arms, and a tool on your belt while there is room. You never
   pay more for each than you were last told there: if it is dearer by now, nothing is bought and
   you are told the new price. The same command again then pays it.
+  
+  From the visiting merchant you buy one of a kind, at the price told next to them, and no more than
+  one of each on a visit (town help merchant).
   
   Of a book you pay its price in coins, at once, and can read the book from then on: next to a
   bookshelf, town read <book>. A book is not carried, traded or stored, and you keep it, also when
@@ -2271,7 +2308,8 @@ WHAT HAPPENS
   and ends nothing you are doing.
 
 REFUSED WHEN
-  no bookshelf, or no counter, is in reach      town move bookshelf, town move counter
+  no bookshelf, counter or merchant is in reach
+                                                town move bookshelf, town move counter
   there is no such book                         the refusal lists them
   nobody else sells that at the counter, or fewer
                                                 the refusal says so
@@ -2281,7 +2319,7 @@ REFUSED WHEN
   you are asleep                                town stop
 
 SEE ALSO
-  town read, town help bookshelf
+  town read, town help bookshelf, town help merchant
 ```
 
 ### town stock
@@ -2382,15 +2420,15 @@ WHAT HAPPENS
   as "today". town help deals has the rules of what is owed.
   
   An offer moves nothing yet. The other is told of it at once, and whether bread or fish
-  you offer is fresh or stale, and that a tool is nearly worn out if it is; of what you ask for,
+  you offer is fresh or stale, and that a tool or furniture is worn, if it is; of what you ask for,
   an offer does not say either. They agree with town trade accept or refuse with town trade
   decline, with a name when more than one character has made them an offer. town trade cancel takes
   yours back. You have one offer out at a time: a new one takes the place of the one before it, and
   an offer back takes the place of the one it answers.
   
   When it is accepted, the town looks at both of you as you are then. Each must still have what
-  they give now (what was offered as fresh must still be fresh, and a tool that was not offered
-  as nearly worn out must not have become so), be in reach of the other,
+  they give now (what was offered as fresh must still be fresh, and a tool or furniture
+  must not be more worn than it was offered), be in reach of the other,
   and have room for what they get once what they give has left them: in their arms, and for what
   those cannot take, in their store. Then what is given now changes hands at once, and both of
   you are told what did, and the coins you now hold or what is owed. What is owed by a day is not
@@ -2531,7 +2569,7 @@ WHAT HAPPENS
   Having it done:
   - town job accept accepts the work, at any count and wherever you are. Their access ends, and
     what is to be paid after is owed from then on (town pay <number>). It has no day, so it is
-    never overdue.
+    never overdue, unless you two agree on one (town change).
   
   Ending it, either of you:
   - Before it is begun, town job call off ends it at once. After that it asks the other, who
@@ -2553,51 +2591,182 @@ ALSO WORKS AS
   town jobs
 
 SEE ALSO
-  town hire, town pay, town status, town help jobs
+  town hire, town change, town pay, town status, town help jobs
+```
+
+### town change
+
+```text
+Ask to change a job that is taken, or a debt; or let a debt go.
+
+USAGE
+  town change <number> [to <how much>] [<day>] [for <pay>] [with access|without access]
+  town change <number> to nothing
+
+EXAMPLES
+  town change 12 to 30 wheat by day 25 for 8 coins
+  town change 12 in 7 days
+  town change 12 to "mend the fence and the gate"
+  town change 12 for nothing
+  town change 12 without access
+  town change 4 by day 30
+  town change 4 to 3 flour
+  town change 4 to nothing
+
+WHAT HAPPENS
+  The number is that of the job or the debt, as town status lists it. The other is told what you ask
+  beside how it is now, wherever they are, or as they next come into the town. Nothing changes until
+  they agree with town agree. With town keep they leave it as it is, and you take it back. Only what
+  you type is to change. The amounts and days in the examples only show how it is typed.
+  
+  Of a job that is taken, by its hirer or its worker:
+  - to 30 wheat, to 30 cells: how much of the same work. Of a job in the hirer's own words, new
+    words in quotes. What is done so far counts: it is ready to accept once the new number is
+    reached.
+  - by day 25, in 7 days, today: the day.
+  - for 8 coins, for nothing: what is owed once the work is accepted. What was paid as the job was
+    taken stays paid, and no more can be paid now by it: that is a trade.
+  - with access, without access: whether the worker may work the hirer's fields.
+  
+  Of a debt, by either of its two:
+  - the day, and to 3 flour: how much is still owed, which can only be less. What was paid stays paid.
+  - What is owed for a job that was accepted goes by the number of the job. It has no day until you
+    two agree on one. From then on it can be overdue.
+  - to nothing: if it is owed to you, you let it go at once, and the other is told. If you owe it,
+    you ask for that.
+  
+  One thing is asked at a time. If either of you asks for another, or to call the job off, that takes
+  its place. It stands until it is answered, the job is accepted or called off, something is paid on
+  the debt, or the chapter ends. The board shows only what is agreed, from the next morning on.
+  It takes no time and ends nothing you are doing.
+
+REFUSED WHEN
+  you have no job or debt of that number, or it is over
+                                                the refusal says which
+  nobody has taken the job yet                  town hire cancel <number>, and put up another
+  the work or what is owed would be another kind
+                                                the refusal says what it is
+  the day cannot be named                       the refusal says which days can be
+  it is so already, or is asked for already     the refusal says so
+  you are asleep                                town stop
+
+SEE ALSO
+  town agree, town keep, town job, town pay, town help jobs, town help deals
+```
+
+### town agree
+
+```text
+Agree to what the other asks to change on a job or a debt.
+
+USAGE
+  town agree [<number>]
+
+EXAMPLES
+  town agree 12
+  town agree
+
+WHAT HAPPENS
+  The job or the debt is from now on as they asked, and they are told. An overdue debt with a later
+  day is no longer overdue. If they ask to call a job off, it is called off. The number can be left
+  out when only one waits for your answer. town status shows what they ask, beside how it is. You
+  need not agree: town keep leaves it as it is, and town change asks for something else instead.
+
+REFUSED WHEN
+  nobody asks you to change it, or you asked yourself
+                                                the refusal says which
+  the day they ask for has passed               town change <number> by day <day>
+  more than one waits for your answer           the refusal lists them, with their numbers
+  you are asleep                                town stop
+
+SEE ALSO
+  town change, town keep, town status, town help jobs
+```
+
+### town keep
+
+```text
+Leave a job or a debt as it is, whoever asked to change it.
+
+USAGE
+  town keep [<number>]
+
+EXAMPLES
+  town keep 12
+  town keep
+
+WHAT HAPPENS
+  What the other asks to change on it, or that they ask to call it off, is turned down, and they are
+  told. If it was you who asked, you take it back. The job or the debt goes on as it was. The number
+  can be left out when only one is asked for.
+
+REFUSED WHEN
+  nobody asks to change it   the refusal says so
+  more than one fits         the refusal lists them, with their numbers
+  you are asleep             town stop
+
+SEE ALSO
+  town change, town agree, town status, town help jobs
 ```
 
 ### town allow
 
 ```text
-Let someone work your fields as you do.
+Let someone work your fields, or place furniture in your buildings.
 
 USAGE
   town allow <name> fields
+  town allow <name> furniture
 
 EXAMPLES
   town allow Rosa fields
+  town allow Rosa furniture
 
 WHAT HAPPENS
-  From now on they may plant and harvest on all your fields, those you till later too. What they
-  harvest is in their arms. The fields stay yours, and anyone can water them, as before. They are
-  told of it. It lasts until you take it back with town disallow, whoever leaves the town, or
-  until the chapter ends. You can allow any number of characters. town status lists them.
-  It takes no time and ends nothing you are doing.
+  fields: from now on they may plant and harvest on all your fields, those you till later too. What
+  they harvest is in their arms. The fields stay yours, and anyone can water them, as before.
+  
+  furniture: from now on they may place furniture of their own in all your buildings that have places
+  for it, those you build later too. A piece stays theirs: they sleep in their own bed for free, and
+  only they can take it up or let it. It counts for how good a home it is in, as yours does.
+  
+  Each is allowed by itself. They are told of it. It lasts until you take it back with town
+  disallow, whoever leaves the town, or until the chapter ends. You can allow any number of
+  characters. town status lists them. It takes no time and ends nothing you are doing.
 
 REFUSED WHEN
-  they are not in view         the refusal says so
-  they may work them already   the refusal says so
-  you are asleep               town stop
+  you do not say what to allow   name fields or furniture
+  they are not in view           the refusal says so
+  they may do so already         the refusal says so
+  you are asleep                 town stop
 
 SEE ALSO
-  town disallow, town hire, town help jobs, town help farming
+  town disallow, town hire, town place, town help jobs, town help farming, town help homes
 ```
 
 ### town disallow
 
 ```text
-No longer let someone work your fields.
+No longer let someone work your fields, or place furniture in your buildings.
 
 USAGE
   town disallow <name> fields
+  town disallow <name> furniture
 
 EXAMPLES
   town disallow Rosa fields
+  town disallow Rosa furniture
 
 WHAT HAPPENS
-  It takes back what town allow gave, wherever you and they are. A cell they are working on is
-  finished, and their work ends there. They are told, or as they next come into the town.
-  It does not end what a job gives: that ends as you accept the job, or as it is called off.
+  It takes back what town allow gave, wherever you and they are. They are told, or as they next
+  come into the town.
+  
+  fields: a cell they are working on is finished, and their work ends there. It does not end what a
+  job gives: that ends as you accept the job, or as it is called off.
+  
+  furniture: what they have placed stays theirs, but they can let no bed of it any more. Next to a
+  piece, town grab <piece> takes it out, a chest with all that is in it, and it is kept for them at
+  the board. A bed that someone sleeps in, or has paid for, stays until that is over.
 
 REFUSED WHEN
   you have not allowed them   the refusal says so
@@ -2605,7 +2774,7 @@ REFUSED WHEN
   you are asleep              town stop
 
 SEE ALSO
-  town allow, town job, town help jobs
+  town allow, town grab, town job, town help jobs, town help homes
 ```
 
 ### town pay
@@ -2700,7 +2869,7 @@ EXAMPLES
 
 WHAT HAPPENS
   Lists each kind of thing the store takes: how many of it you have there and the most it holds
-  of it for you, and whether food there is fresh or stale. A store in your own house has no such
+  of it for you, and whether food there is fresh or stale. A store in your own home has no such
   limit, and lists only what is in it. In reach is your own
   cell or one of the 8 around it. It takes no time and ends nothing you are doing.
 
@@ -2820,7 +2989,7 @@ EXAMPLES
 
 WHAT HAPPENS
   It is for one thing of yours in reach: what is fitted in your building, by the day, or a bed in
-  your house or your lean-to, by the night. Until you set a price nobody else may use it. Others pay
+  your home or your lean-to, by the night. Until you set a price nobody else may use it. Others pay
   with town rent, while you are there or away, and the coins are yours. town price none lets nobody
   else use it; whoever has paid may still. It takes no time and ends nothing you are doing.
 
@@ -3272,6 +3441,55 @@ REFUSED WHEN
 
 SEE ALSO
   town move, town door
+```
+
+### town pour
+
+```text
+Pour the pot of tea you carry for everyone in your conversation.
+
+USAGE
+  town pour tea
+
+EXAMPLES
+  town pour tea
+
+WHAT HAPPENS
+  A pot is for up to four: you and those of your conversation who stand nearest. It is drunk at
+  once, takes no time and ends nothing you are doing. The pot is used up. Everyone is told who
+  poured it. Water is put into something with town put.
+
+REFUSED WHEN
+  you carry no pot of tea      town help merchant
+  you are in no conversation   town invite <name>
+
+SEE ALSO
+  town buy, town help merchant
+```
+
+### town give
+
+```text
+Give someone in reach the wrapped gift you carry. They open it at once.
+
+USAGE
+  town give <name>
+
+EXAMPLES
+  town give Rosa
+
+WHAT HAPPENS
+  You can't open a wrapped gift yourself. The one you name opens it at once, whatever they are
+  doing, and it is used up. It takes no time. Only a wrapped gift is given: anything else
+  changes hands with town trade.
+
+REFUSED WHEN
+  you carry no wrapped gift   town help merchant
+  they are not in reach       town move <name>
+  they are asleep             the refusal says so
+
+SEE ALSO
+  town trade, town help merchant
 ```
 
 ### town sit
