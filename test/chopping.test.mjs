@@ -85,7 +85,7 @@ test('wood is named wherever goods are (town-8lk.2 criterion 4)', async () => {
 
 test('help: town chop, one line in How to play, and the news; rules only (town-8lk.2)', async () => {
   const page = commandText('chop').replace(/\s+/g, ' ');
-  for (const rule of ['needs no tool', 'One person cuts a tree at a time.', 'It never spoils.', 'you can walk across it', 'In time it is a tree again', 'An invite does not end it, and accepting one does.']) assert.ok(page.includes(rule), rule);
+  for (const rule of ['needs no tool', 'One person cuts a tree at a time.', 'It never spoils.', 'you can walk across it', 'In time it is a tree again', 'A conversation does not end it.']) assert.ok(page.includes(rule), rule);
   // How long, how much and how soon are for a player to see.
   assert.doesNotMatch(page, /\d/);
   assert.doesNotMatch(page, /\b(?:should|better|best|worth|try to|tip:|recommend|goal|aim|win|rich|safe)\b/i);

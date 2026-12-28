@@ -156,7 +156,7 @@ function needState() {
 // belt and town make, equip and unequip; notices and the town map; and what players put up, dig, work and deal in: town build,
 // repair and take down, town mine, smelt, gut and saw, town price, stock and want, and what buy, sell, collect and rent do at a
 // counter, a bed and another's equipment. What each of these did is told in the server's own sentence (`text`).
-const CLI = { version: '0.20.0', build: 'dev', contract: '0.4.18' };
+const CLI = { version: '0.20.2', build: 'dev', contract: '0.4.18' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -666,6 +666,8 @@ function statusOf(p) {
     return `talking with ${nameList([...p.group.names, ...more])}`;
   }
   const w = p.withName ? ` ${p.withName}` : '';
+  // Who is at work stays there, and the other comes to them (server 0.19.2): not walking over.
+  if (p.status === 'accepted' && p.activity) return `about to talk with${w || ' someone'}`;
   if (p.status === 'invited') return p.role === 'inviter' ? `inviting${w}` : `invited by${w}`;
   // A state this CLI does not know (from a newer server): a general line, not the raw value.
   return { accepted: `walking over to${w}`, talking: `talking with${w}`, leaving: `finishing a conversation with${w}` }[p.status] || `in a conversation${p.withName ? ` with${w}` : ''}`;
@@ -696,7 +698,7 @@ const withMe = (p) => p.withName === 'you' || (p.group?.names || []).includes('y
 const doingOf = (p) => (p.fainted ? 'fainted from hunger'
   : p.asleep ? 'asleep'
   : p.playing ? `${p.status === 'free' ? '' : `${statusOf(p)}, `}playing draughts with ${p.playing}${carryingText(p)}`
-  : `${withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : p.seated ? ', sitting' : ', standing'}`
+  : `${withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : p.activity ? `, ${p.activity}` : p.seated ? ', sitting' : ', standing'}`
   : `${statusOf(p)}, ${p.activity ?? (p.seated ? 'sitting' : movementOf(p))}`}${carryingText(p)}`);
 // A place's distance is to its nearest cell (rounded to 0.01). On it: here; on one of its 8
 // neighbouring cells (1 or 1.41 away): next to it, which is where `move` stops (town-0da.10).
@@ -713,6 +715,10 @@ const nameList = (names) => (names.length <= 1 ? names.join('') : `${names.slice
 // Talking, the inviter has said nothing for this long: the invitee is told they can start.
 const QUIET_START_MS = 15000;
 const quietStartOver = (v, c) => (c.talkingForMs ?? (c.startedAt ? v.serverTime - c.startedAt : 0)) >= QUIET_START_MS;
+// The work I am at beside a talk or an invite, which does not end it (server 0.19.2): "fishing, talking with Rosa".
+const workBeside = (v) => WORK.find((kind) => v.me.doing?.text?.startsWith(`${kind}, `));
+// Both agreed, and are not talking yet: who walks to whom, in the server's words for what I am doing. They name the partner; else both walk.
+const comingLine = (v, w) => (v.me.doing?.kind === 'talking' && v.me.doing.text.includes(w) ? `you are ${v.me.doing.text}` : 'you are walking to each other');
 // The conversation's state (invited / accepted / talking) and my role come from the server.
 function convoLine(v) {
   const c = activeConvo(v);
@@ -726,7 +732,7 @@ function convoLine(v) {
     return lines.length ? lines.join(' ') : 'You are not in a conversation.';
   }
   const w = c.with.name;
-  if (c.state === 'accepted') return c.role === 'inviter' ? `${w} accepted your invite; you are walking to each other.` : `You accepted ${w}'s invite; you are walking to each other.`;
+  if (c.state === 'accepted') return `${c.role === 'inviter' ? `${w} accepted your invite` : `You accepted ${w}'s invite`}; ${comingLine(v, w)}.`;
   if (c.state === 'talking' && c.partnerLeft) return `${w} left the conversation. ${replyWindow(c)}`;
   if (c.state === 'talking') return `You are talking with ${whoWith(c)}.`;
   return `Your conversation with ${w} is in an unexpected state; town leave ends it.`;
@@ -1231,7 +1237,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
   const joining = !c && (kind === 'joining' || kind === 'talking');
   const talking = c?.state === 'talking';
   // Eating or working: what takes your hands, until it ends or you stop.
-  const busy = me.eating ? 'eating' : WORK.includes(kind) ? kind : null;
+  const busy = me.eating ? 'eating' : WORK.includes(kind) ? kind : workBeside(v) ?? null;
   if (me.draughts) { draughtsSteps(v, { add, wait, c, inv, talking }); return steps; }
   // 1. Answers that are owed.
   for (const i of inv.slice(0, 3)) {
@@ -1555,8 +1561,8 @@ function eventText(e) {
       asleep: `${w} fell asleep and is out of the conversation; still talking: ${names(e.members)}.`,
       died: `${w} died and is out of the conversation; still talking: ${names(e.members)}.`,
     }[e.reason] || `${w} is out of the conversation.`;
-    // Next to each other already, or at the same table (town-7lw.1): nobody walks.
-    case 'accepted': return `${w} accepted your invite; ${e.here ? 'you can talk from where you are' : 'you are walking to each other'}.`;
+    // Next to each other already, or at the same table (town-7lw.1): nobody walks. With one of the two at work, the server says who does (0.19.2).
+    case 'accepted': return e.text ?? `${w} accepted your invite; ${e.here ? 'you can talk from where you are' : 'you are walking to each other'}.`;
     case 'talking': return `You are now talking with ${w}, at ${xy(e.position)}. ` + (e.role === 'inviter' ? 'You speak first.' : `${w} speaks first.`);
     case 'quiet': return `${w} hasn't said anything yet; you can start.`;
     // The game's own words in a conversation stand as they are; what a player said is quoted, whatever they are called (contract 0.4.18).
@@ -2229,7 +2235,7 @@ async function cmdMove() {
   if (!v.me.inWorld) notInTown();
   if (v.conversation?.state === 'talking') fail(`You are talking with ${whoWith(v.conversation)}, so you cannot walk away.`, { hint: ['town leave    then move'] });
   // After an accept you are walked to each other (town-f08); the server says the same.
-  if (v.conversation?.state === 'accepted') fail(`You are walking over to ${v.conversation.with.name}, so you cannot walk elsewhere.`, { hint: ['town leave    calls it off; then move'] });
+  if (v.conversation?.state === 'accepted') fail(`${workBeside(v) ? `${v.conversation.with.name} is walking over to you` : `You are walking over to ${v.conversation.with.name}`}, so you cannot walk elsewhere.`, { hint: ['town leave    calls it off; then move'] });
   let target, label, named = null;
   const startPos = v.me.position;
   // A spot that can't be reached: the server picks the nearest one that can, said up front (town-5gf).
@@ -2294,7 +2300,7 @@ async function cmdStop() {
     return done(view, [`You get up from the table${g ? `, and lose the game of draughts to ${g.with.name}` : ''}.`]);
   }
   await mutate('stop');
-  const { view, ok } = await confirm((v) => !v.me.moving && !v.me.eating && !WORK.includes(v.me.doing?.kind));
+  const { view, ok } = await confirm((v) => !v.me.moving && !v.me.eating && !WORK.includes(v.me.doing?.kind) && !workBeside(v));
   if (!ok) fail(`You are still ${view.me.moving ? 'moving' : view.me.doing?.text ?? 'busy'} (at ${xy(view.me.position)}).`, { hint: ['town status'] });
   done(view, [`Stopped at ${xy(view.me.position)}.`]);
 }
@@ -2866,16 +2872,16 @@ async function cmdInvite() {
   // Crossed invites in one step (town-35d): mine was created and theirs became accepting it.
   const mineAccepted = (w) => activeConvo(w)?.with.playerId === p.playerId && activeConvo(w).role === 'inviter';
   const { view, ok } = await confirm((w) => sent(w) || theirsAccepted(w) || mineAccepted(w));
-  if (ok && theirsAccepted(view)) return acceptedOutput(view, activeConvo(view).id, `${p.name} had invited you first, so your invite wasn't sent: you accepted ${p.name}'s instead`, p.closed);
+  if (ok && theirsAccepted(view)) return acceptedOutput(view, activeConvo(view).id, `${p.name} had invited you first, so your invite wasn't sent: you accepted ${p.name}'s instead`, p.closed, p.text);
   if (ok && mineAccepted(view)) {
     const withdrew = p.replaced ? `You took back your invite to ${p.replaced}. ` : '';
-    return acceptedOutput(view, activeConvo(view).id, `${withdrew}Invited ${p.name}, who accepted at once`, p.closed);
+    return acceptedOutput(view, activeConvo(view).id, `${withdrew}Invited ${p.name}, who accepted at once`, p.closed, p.text);
   }
   if (!ok) fail(`Your invite to ${p.name} wasn't sent: something changed just before it arrived. ${convoLine(view)}`, { hint: ['town status'] });
   const result = [];
   if (p.replaced) result.push(`You took back your invite to ${p.replaced}.`);
-  // The server walks the inviter towards the invitee while the invite waits (and in place of any other walk).
-  result.push(`Invited ${p.name}. ${p.name} has a minute to answer${v.me.seated ? '' : ', and you walk over to them meanwhile'}.`);
+  // The server walks the inviter towards the invitee while the invite waits (and in place of any other walk), but for one who sits or is at work.
+  result.push(`Invited ${p.name}. ${p.name} has a minute to answer${v.me.seated ? '' : workBeside(view) ? `, and you go on ${workBeside(view)} meanwhile` : ', and you walk over to them meanwhile'}.`);
   const waiting = p.invitesWaiting || [];
   if (waiting.length === 1) result.push(`${waiting[0]}'s invite to you is still waiting.`);
   else if (waiting.length > 1) result.push(`The invites from ${nameList(waiting)} are still waiting.`);
@@ -2885,11 +2891,12 @@ async function cmdInvite() {
 
 // After accepting (or a crossed invite accepted for you): what happened, then any events since
 // the agent last saw them (talking may already have started).
-async function acceptedOutput(view, id, what, closed) {
+// `coming`: who walks to whom, from a server that says it, with one of the two at work (0.19.2).
+async function acceptedOutput(view, id, what, closed, coming) {
   const c = activeConvo(view);
   const talking = c?.id === id && c.state === 'talking';
   const first = c?.role === 'inviter' ? 'you speak first' : `${c?.with.name} speaks first`;
-  const result = [talking ? `${what}.` : `${what}. You are walking to each other${c ? `, and are talking once you meet; ${first}` : ''}.`];
+  const result = [coming ? `${what}. ${coming}${talking || !c ? '' : ` You are talking once you meet; ${first}.`}` : talking ? `${what}.` : `${what}. You are walking to each other${c ? `, and are talking once you meet; ${first}` : ''}.`];
   if (closed?.myInvite) result.push(`Your invite to ${closed.myInvite} was closed.`);
   for (const n of closed?.invites || []) result.push(`${n}'s invite to you was closed.`);
   // The invite (or its acceptance) is what this output answers.
@@ -2906,10 +2913,10 @@ async function cmdAccept() {
   // Into a group (town-a4x.8): walk over; you are in it on arriving.
   if (r.group) {
     const news = await newEvents((e) => e.kind === 'invited' && e.conversationId === r.id);
-    return done(view, [`Accepted ${r.name}'s invite. You are walking over to join ${nameList([r.name, ...r.group])}, and are in the conversation on arriving.`], { news, json: { ok } });
+    return done(view, [r.text ? `Accepted ${r.name}'s invite. ${r.text}` : `Accepted ${r.name}'s invite. You are walking over to join ${nameList([r.name, ...r.group])}, and are in the conversation on arriving.`], { news, json: { ok } });
   }
   if (activeConvo(view)?.id !== r.id) fail(`The invite from ${r.name} is gone: it ended before your yes arrived.`, { hint: ['town status'] });
-  await acceptedOutput(view, r.id, `Accepted ${r.name}'s invite`, r.closed);
+  await acceptedOutput(view, r.id, `Accepted ${r.name}'s invite`, r.closed, r.text);
 }
 
 // Groups (town-a4x.8): `town join <name>` (once `join-in`) joins the conversation someone is in.
@@ -3014,7 +3021,7 @@ async function cmdLeave() {
   const before = Math.max(0, ...c.messages.map((m) => m.time));
   const delivered = text ? await findMine(view, c, v.me.playerId, text, before) : false;
   const what = c.state === 'invited' ? (c.role === 'inviter' ? `You took back your invite to ${w}.` : `You declined ${w}'s invite.`)
-    : c.state === 'accepted' ? `You left; you and ${w} are no longer walking to each other.`
+    : c.state === 'accepted' ? `You left; you and ${w} are no longer about to talk.`
     : !text ? `You left the conversation with ${w}.`
     : delivered ? `You said to ${w}: "${text}" and left the conversation.`
     : `You left the conversation with ${w}; your last line did not reach them (it had already ended).`;
