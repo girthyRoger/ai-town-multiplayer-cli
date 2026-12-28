@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCENES, farm, standin, run, view } from '../tools/standin.mjs';
+import { FEELINGS, SCENES, farm, standin, run, view } from '../tools/standin.mjs';
 import { COMMANDS, TOPICS, commandText, topicText } from '../help.mjs';
 
 const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town.mjs');
@@ -38,6 +38,28 @@ test('status shows the word after the needs, and leaves neutral out as it does f
   assert.deepEqual(JSON.parse((await once(sheet({ state: 'low' }), ['character', '--json'])).out).mood, { state: 'low' });
 });
 
+test('what life you are used to is one line with the mood, in the server\'s words, and its change is told as sent (town-eno.20)', async () => {
+  const usedTo = { state: 'simple', text: 'You are used to a simple life.' };
+  const seen = feeling('neutral');
+  seen.me.usedTo = usedTo;
+  seen.me.feelings = [FEELINGS.ateBread];
+  assert.match((await once({ before: seen }, ['status'])).out, /doing nothing\.\nYou are used to a simple life\.\nFeelings:\n/);
+  const c = sheet({ state: 'content' });
+  c.calls.character = { ...c.calls.character, usedTo, feelings: [FEELINGS.ateBread] };
+  assert.match((await once(c, ['character'])).out, /\nMood: content\nYou are used to a simple life\.\nFeelings:\n/);
+  assert.doesNotMatch((await once({ before: feeling('content') }, ['status'])).out, /used to/);
+
+  const text = 'You have got used to a simpler life.';
+  const events = [{ seq: 1, at: Date.UTC(2026, 11, 22, 14), wakes: false, kind: 'usedTo', state: 'simple', text }];
+  assert.deepEqual(lines((await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log'])).out), [text]);
+});
+
+test('help says that one gets used to living well, and that it passes slowly', () => {
+  const needs = topicText('needs').replace(/\s+/g, ' ');
+  assert.match(needs, /You also get used to living well\. .* that passes too, but slowly, over many days/);
+  assert.doesNotMatch(needs, /\d+ ?%|zero point|standard of living/);
+});
+
 test('without a mood (none yet, or during a conversation) nothing is said of it', async () => {
   for (const mood of [null, undefined]) assert.doesNotMatch((await once(sheet(mood), ['character'])).out, /mood/i);
   assert.match((await once({ before: feeling(undefined) }, ['status'])).out, /^You: Ada, at \(4, 4\), doing nothing\.\n/);
@@ -46,9 +68,9 @@ test('without a mood (none yet, or during a conversation) nothing is said of it'
 test('wait, watch and log tell a mood event in the server\'s words, and what a meal or a sleep did to it once', async () => {
   const told = [
     { kind: 'ateBread', reason: 'full', state: 'fine', text: 'You ate a bread, and you are full. You ate a bread: it lifts your mood somewhat.', moodText: 'You ate a bread: it lifts your mood somewhat.', feelingText: 'You ate a bread: it lifts your mood somewhat.' },
-    { kind: 'mood', state: 'content', text: 'You ate a bread. You feel content.' },
+    { kind: 'mood', state: 'content', text: 'You feel content.' },
     { kind: 'wokeUp', reason: 'rested', phase: 'morning', text: 'You wake up, only half rested. It is morning. You slept on the ground: it lowers your mood a lot.', moodText: 'You slept on the ground: it lowers your mood a lot.', feelingText: 'You slept on the ground: it lowers your mood a lot.' },
-    { kind: 'mood', state: 'low', text: 'You slept on the ground. You feel low.' },
+    { kind: 'mood', state: 'low', text: 'You feel low.' },
   ];
   const events = told.map((e, i) => ({ seq: i + 1, at: Date.UTC(2026, 11, 22, 14, 0, i), wakes: true, ...e }));
   const base = { status: 'ok', events: [], upTo: events.length, cursor: 0, worldId: 'w1', inWorld: true, more: false };
@@ -72,7 +94,7 @@ test('wait, watch and log tell a mood event in the server\'s words, and what a m
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves mood out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.19');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.20');
 });
 
 test('played through: a bread eaten, and the mood it leaves', async () => {
@@ -80,7 +102,7 @@ test('played through: a bread eaten, and the mood it leaves', async () => {
   assert.match((await run(town, s.home, ['status'])).out, /; hungry\.\n/);
   await run(town, s.home, ['eat', 'bread']);
   const ate = (await run(town, s.home, ['wait'])).out;
-  assert.deepEqual(lines(ate), ['You ate a bread, and you are full. You ate a bread: it lifts your mood somewhat.', 'You ate a bread. You feel content.']);
+  assert.deepEqual(lines(ate), ['You ate a bread, and you are full. You ate a bread: it lifts your mood somewhat.', 'You feel content.']);
   assert.match((await run(town, s.home, ['status'])).out, /^You: Ada, at \(4, 4\), doing nothing; content\.\nFeelings:\n  ate a bread: lifts your mood somewhat, for a few hours\nCoins: 0\.\nConversation: /);
   s.close();
 });
@@ -101,9 +123,9 @@ test('help says that mood exists and lists its words from the lowest; it names n
   assert.equal((await once({ before: view() }, ['help', 'mood'])).out.trimEnd(), topicText('needs'));
 });
 
-test('a town without contract 0.4.19 is refused as any older one is: exit 3, and the host is to update', async () => {
+test('a town without contract 0.4.20 is refused as any older one is: exit 3, and the host is to update', async () => {
   const r = await once({ before: view(), calls: { character: { refuse: { code: 'CONTRACT_UNSUPPORTED', update: 'server', served: ['0.4.6'] } } } }, ['character']);
   assert.equal(r.code, 3);
   assert.equal(r.out, '');
-  assert.match(r.err, /needs player contract 0\.4\.19, which this town's server does not serve yet \(it serves 0\.4\.6\)/);
+  assert.match(r.err, /needs player contract 0\.4\.20, which this town's server does not serve yet \(it serves 0\.4\.6\)/);
 });
