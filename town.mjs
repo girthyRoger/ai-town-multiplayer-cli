@@ -723,7 +723,7 @@ const theirBeltText = (p) => (p.belt?.length ? `, with ${nameList(p.belt.map(aTh
 const withMe = (p) => p.withName === 'you' || (p.group?.names || []).includes('you');
 const doingOf = (p) => (p.fainted ? 'fainted from hunger'
   : p.asleep ? 'asleep'
-  : p.playing ? `${p.status === 'free' ? '' : `${statusOf(p)}, `}playing draughts with ${p.playing}${carryingText(p)}`
+  : p.playing ? `${p.status === 'free' ? '' : `${statusOf(p)}, `}${p.activity ? `${p.activity}, ` : ''}playing draughts with ${p.playing}${carryingText(p)}`
   : `${withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : p.activity ? `, ${p.activity}` : p.seated ? ', sitting' : ', standing'}`
   : `${statusOf(p)}, ${p.activity ?? (p.seated ? 'sitting' : movementOf(p))}`}${carryingText(p)}`);
 // A place's distance is to its nearest cell (rounded to 0.01). On it: here; on one of its 8
@@ -741,8 +741,8 @@ const nameList = (names) => (names.length <= 1 ? names.join('') : `${names.slice
 // Talking, the inviter has said nothing for this long: the invitee is told they can start.
 const QUIET_START_MS = 15000;
 const quietStartOver = (v, c) => (c.talkingForMs ?? (c.startedAt ? v.serverTime - c.startedAt : 0)) >= QUIET_START_MS;
-// The work I am at beside a talk or an invite, which does not end it (server 0.19.2): "fishing, talking with Rosa".
-const workBeside = (v) => WORK.find((kind) => v.me.doing?.text?.startsWith(`${kind}, `));
+// The work or the meal I am at beside a talk or an invite, which does not end it (town-eno.25): "fishing, talking with Rosa", "eating bread, …".
+const workBeside = (v) => WORK.find((kind) => v.me.doing?.text?.startsWith(`${kind}, `)) ?? /^eating [^,]+(?=, )/.exec(v.me.doing?.text ?? '')?.[0];
 // Both agreed, and are not talking yet: who walks to whom, in the server's words for what I am doing. They name the partner; else both walk.
 const comingLine = (v, w) => (v.me.doing?.kind === 'talking' && v.me.doing.text.includes(w) ? `you are ${v.me.doing.text}` : 'you are walking to each other');
 // The conversation's state (invited / accepted / talking) and my role come from the server.
@@ -1215,6 +1215,7 @@ function draughtsSteps(v, { add, wait, c, inv, talking }) {
   else wait(g.pauseAsked === 'you' || g.drawAsked === 'you' ? `${them} answers or moves` : 'it is your turn');
   if (talking) speak();
   else if (!inv.length && (v.players || []).some((p) => p.name === them && p.actions?.includes('invite'))) add(`town invite ${nameArg(them)}`, `ask ${them} to talk while you play`);
+  if (talking) eatSteps(v, add);
   for (const p of (v.players || []).slice(0, 4)) {
     if (p.actions?.includes('trade')) tradeStep(p, add);
     paySteps(p, add);
@@ -1268,6 +1269,13 @@ const hireStep = (p, add) => add(`town hire ${nameArg(p.name)} to <work> <day> f
 function cancelStep(v, add) {
   if (v.me.myOffer?.actions?.includes('hire cancel')) add('town hire cancel', `take back the job you offer ${v.me.myOffer.with.name}`);
   if (v.me.myOffer?.actions?.includes('trade cancel')) add('town trade cancel', `take back your offer to ${v.me.myOffer.with.name}`);
+}
+/** What there is to eat in a conversation, which goes on meanwhile (town-eno.25): in your arms, and in reach. */
+function eatSteps(v, add) {
+  if (v.me.eating) return;
+  for (const t of [v.me.carrying, ...(v.things || []).filter((x) => (isFarm(x) ? inReach(x) : nextTo(x)) && !x.eatenBy)]) {
+    for (const [command, does] of commandsAt({ ...t, actions: t?.actions?.filter((a) => a.startsWith('eat ')) })) add(command, does);
+  }
 }
 function welcomeSteps(c, add) {
   for (const j of (c.joining || []).filter(needsWelcome)) add(`town welcome ${nameArg(j.name)}`, j.waiting ? `let ${j.name} in` : `let ${j.name} in on arriving`);
@@ -1351,6 +1359,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
       else if (a === 'pay') paySteps(p, add);
     }
   }
+  if (talking && others && !busy) eatSteps(v, add);
   if (free && others && !busy) {
     const farm = (v.things || []).filter(isFarm);
     // A bed is rented and let as an oven is; sleeping in it is below.
@@ -2942,9 +2951,9 @@ async function cmdEat() {
   // The meal has started whatever this look shows (a short one may already be over).
   const view = await confirm((v) => !!v.me.eating, 2000).then((c) => c.view, () => null);
   done(view, [r.already ? 'You are already eating.'
-    : !r.thingId && isMany(r.kind) ? `You start eating some ${r.kind}. You are told when they are eaten; if you move, talk or stop before that, they are untouched.`
-    : !r.thingId ? `You start eating a ${r.kind}. You are told when it is eaten; if you move, talk or stop before that, it is untouched.`
-    : `You start eating at the ${r.kind}. You stop when you are full, the bush is bare, or you move or talk; you are told when.`], { json: r });
+    : !r.thingId && isMany(r.kind) ? `You start eating some ${r.kind}. You are told when they are eaten; if you move or stop before that, they are untouched.`
+    : !r.thingId ? `You start eating a ${r.kind}. You are told when it is eaten; if you move or stop before that, it is untouched.`
+    : `You start eating at the ${r.kind}. You stop when you are full, the bush is bare, or you move; you are told when.`], { json: r });
 }
 
 // Sleep (town-4rn.3): in the free bed next to you, else on the ground where you stand. Refused,
