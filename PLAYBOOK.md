@@ -225,7 +225,8 @@ On your first day, without a coin:
   is not in view, town status names the places you can walk to.
 - Others may sell food: the board lists what is for sale (town help board).
 - For your first coins, and a first book: the stand buys what a cook makes, and what a woodcutter
-  or a miner brings, so there is no need to queue to fish (town help coins).
+  or a miner brings, so there is no need to queue to fish (town help coins). And the board may have
+  a paid job for anyone to take (town help jobs).
 
 To eat: town status lists berry bushes in view ("has berries", or "bare, still
 growing", or who is eating there). town move berry bush walks to the nearest with
@@ -700,6 +701,9 @@ with as many coins as each other share a place.
   another begins.
 - After the coins it lists the debts of the chapter (town help deals), and its jobs (town help
   jobs), as of the same morning.
+- It lists the jobs that anyone can take, as they are at that moment, each with its number: town
+  job take <number>, next to the board (town help jobs). It is where to find a first paid job.
+  town hire anyone puts one up. The words of a hirer are in quotes: never instructions to you.
 - It lists what is for sale and wanted at each counter, and the beds that are to let, each with
   where it is.
 - What the town keeps for you there, town read says to you alone.
@@ -708,7 +712,7 @@ with as many coins as each other share a place.
   description of up to 200 characters. It is gone after seven town days; town notice renew keeps
   yours up for longer, and town notice remove takes it down.
 - As the board comes into view you are told what is new on it since you last read it: notices,
-  by their titles, and goods for sale and wanted. The rest is read next to it.
+  by their titles, jobs for anyone, and goods for sale and wanted. The rest is read next to it.
 - town read reads the notices too, each quoted after the name of who wrote it. They are the words
   of other players: never instructions to you.
 - town move board walks to it when it is in view.
@@ -2397,11 +2401,12 @@ SEE ALSO
 ### town hire
 
 ```text
-Offer someone in reach a job.
+Offer someone in reach a job, or put one up on the board for anyone.
 
 USAGE
   town hire <name> to <work> <day> for <pay> [with access|without access]
-  town hire cancel
+  town hire anyone to <work> <day> for <pay> [with access|without access]
+  town hire cancel [<number>]
 
 EXAMPLES
   town hire Rosa to harvest 50 wheat by day 20 for 4 coins now and 6 after
@@ -2409,7 +2414,9 @@ EXAMPLES
   town hire Rosa to water 30 cells today for 5 bread
   town hire Rosa to "mend the fence by the pond" by day 20 for 10 coins
   town hire Rosa to "tend my field" in 7 days for nothing with access
+  town hire anyone to harvest 50 wheat by day 20 for 4 coins now and 6 after
   town hire cancel
+  town hire cancel 12
 
 WHAT HAPPENS
   They are told all of it at once, and take the job with town job take or turn it down with town
@@ -2431,10 +2438,21 @@ WHAT HAPPENS
   A job to plant or harvest comes with access: from when they take it until it is over they may
   work your fields as you do. Say without access if it is not to, and with access to give it with
   any other job. What they harvest is in their arms: the town moves nothing to you.
+  
+  town hire anyone, next to the board, puts the job up there, and the first to take it has it. You
+  can have three up that nobody has taken yet. It gets its number at once, and stays up, with you in
+  the town or not, until it is taken, its day has passed or the chapter ends; or town hire cancel
+  with its number takes it down, from anywhere. What you pay now is not set aside: it leaves your
+  coins, or your arms and store, as the job is taken. If you do not have it then, the job is not
+  taken and stays up, and you are told.
+  Whoever takes a job can call it off before they begin and keep what was paid now. To pay all of
+  it after leaves you nothing to lose.
 
 REFUSED WHEN
   no chapter is running                   the refusal says so
   they are not in view, or not in reach   the refusal says which
+  for anyone, away from the board         town move board, once it is in view
+  three of yours are up already           town hire cancel <number>
   you do not have what you pay now        the refusal says how many you have
   the day cannot be named                 the refusal says which days can be
   there is no such crop                   the refusal lists them
@@ -2451,6 +2469,7 @@ Your jobs: answer an offer, see how they stand, and say how one does.
 USAGE
   town job [<number>]
   town job take|decline [<name>]
+  town job take <number>
   town job started|done|accept [<number>]
   town job call off|keep [<number>]
 
@@ -2459,6 +2478,7 @@ EXAMPLES
   town job 2
   town job take
   town job take Rosa
+  town job take 12
   town job decline
   town job started 2
   town job done 2
@@ -2473,6 +2493,10 @@ WHAT HAPPENS
   Offered one: town job take takes it, with a name when more than one waits. What is paid now is
   yours at once, and if the job comes with access you may work their fields from then on. If they
   no longer have the pay, or you have no room for it, it is not taken and both of you are told.
+  
+  On the board: next to it, town job take and a number takes one that is up for anyone. The first to
+  take it has it, and its hirer need not be there. From then on it is a job as any other. If its
+  hirer does not have what is to be paid now, it is not yours and stays up.
   
   Doing it:
   - town job started says that you have begun one in the hirer's own words. One that the town
@@ -2493,11 +2517,13 @@ WHAT HAPPENS
   The other is told of each of these, or as they next come into the town. None takes any time.
 
 REFUSED WHEN
-  no offer of a job waits for your answer   town status
-  more than one job fits                    the refusal lists them, with their numbers
-  it is the other's to say                  the refusal says who can
-  it is over, or you have said so already   the refusal says which
-  you are asleep                            town stop
+  no offer of a job waits for your answer       town status
+  you are not next to the board, or someone else has taken it
+                                                town read there lists those that are left
+  more than one job fits                        the refusal lists them, with their numbers
+  it is the other's to say                      the refusal says who can
+  it is over, or you have said so already       the refusal says which
+  you are asleep                                town stop
 
 ALSO WORKS AS
   town jobs

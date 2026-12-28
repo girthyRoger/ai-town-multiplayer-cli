@@ -36,7 +36,7 @@ test('town sell sells all that is carried, or a count of it, and says what was p
   const rest = await run(town, s.home, ['sell']);
   assert.match(rest.out, /^You sold 3 bread at the stand for 15 coins, and have 25 coins now\.\nYou: Ada, at \(18, 9\), doing nothing; hungry\.\n/);
   assert.ok(!next(rest).includes('town sell'));
-  assert.deepEqual(s.seen.filter((c) => c.fn === 'sell').map((c) => [c.args.count, c.args.contract]), [[2, '0.4.23'], [undefined, '0.4.23']]);
+  assert.deepEqual(s.seen.filter((c) => c.fn === 'sell').map((c) => [c.args.count, c.args.contract]), [[2, '0.4.24'], [undefined, '0.4.24']]);
   s.close();
   // One coin is a coin.
   assert.match((await once(farm({ at: AT, carrying: { kind: 'wheat', count: 1 } }), ['sell'])).out, /^You sold 1 wheat at the stand for 1 coin, and have 1 coin now\.\n/);
