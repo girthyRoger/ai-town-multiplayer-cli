@@ -3758,6 +3758,7 @@ function commandAt(text, replaces) {
   // `town wait`, `town trade` and `town job` have words of their own.
   if (name === 'wait') args = /^ (?:until (?:someone comes|<name> is free|berries|hungry|lonely|tired)|for a while)/.exec(rest)?.[0] ?? args;
   if (name === 'trade') args = /^ (?:cancel|accept|decline)\b/.exec(rest)?.[0] ?? args;
+  if (name === 'move') args = /^ board\b/.exec(rest)?.[0] ?? args;
   if (name === 'hire') args = /^ cancel(?: \d+)?\b/.exec(rest)?.[0] ?? args;
   if (name === 'job') args = /^ (?:take|decline|(?:started|done|accept|call off|keep)(?: \d+)?)\b/.exec(rest)?.[0] ?? args;
   // What only the player can choose is left open, so the hint still reads as a command.

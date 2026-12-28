@@ -85,6 +85,8 @@ test('a job for anyone is put up on the board, taken from it and taken off it by
   assert.match(which.err, /\nhint: town hire cancel 1\n {6}town hire cancel 2\n/);
   const own = await played({ before: view(), calls: { job: { refuse: 'Job 7 is your own. town hire cancel 7 takes it down.' } } }, ['job', 'take', '7']);
   assert.match(own.err, /\nhint: town hire cancel 7\b/);
+  const far = await played({ before: view(), calls: { job: { refuse: "There's no board within reach. Jobs for anyone are put up and taken there: town move board walks to it once it is in view." } } }, ['job', 'take', '7']);
+  assert.match(far.err, /\nhint: town move board\b/);
 });
 
 test('next to the board Next says when jobs are there to take', async () => {
