@@ -37,7 +37,7 @@ test('the words one would look for lead to the page that has them', async () => 
   s.close();
 });
 
-test('every other cost is left to the books', () => {
+test('every other cost is left to the books, but for the wood of the public house, which has them inside', () => {
   const others = [...Object.keys(TOPICS).filter((t) => !['campfire', 'play'].includes(t)).map(topicText), ...Object.keys(COMMANDS).map(commandText)].join('\n');
-  assert.doesNotMatch(others, /\b(\d+|two|three|ten) (logs?|wood|planks?|nails)\b(?! for| 5)/i);
+  assert.doesNotMatch(others.replaceAll('30 wood in all', ''), /\b(\d+|two|three|ten) (logs?|wood|planks?|nails)\b(?! for| 5)/i);
 });
