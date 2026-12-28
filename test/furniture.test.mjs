@@ -49,6 +49,18 @@ test('what is typed is sent, and what became of it is said in the words of the t
   assert.equal(cell.seen.some((c) => c.fn === 'place'), false);
 });
 
+test('inside a home the You line says how good it is, in the town\'s word; a town from before says nothing', async () => {
+  const you = async (inside) => (await played({ before: groundView({ me: { inside } }) }, ['status'])).out.match(/^You: .*$/m)[0];
+  assert.match(await you({ id: 'house:4,4', name: "Bram's house", home: 'comfortable' }), / inside Bram's house, a comfortable home, doing nothing/);
+  assert.match(await you({ id: 'house:4,4', name: "Bram's house" }), / inside Bram's house, doing nothing/);
+});
+
+test('help names the six kinds of comfort, and what each word for a home takes', () => {
+  const text = topicText('homes').replace(/\s+/g, ' ');
+  assert.match(text, /six kinds of comfort: a bed, warmth \(a lit fire\), a table with a chair, light \(a candlestick\), decoration \(a potted plant\) and storage \(a chest\)/);
+  assert.match(text, /Bare: no bed\. Plain: a bed\. Comfortable: a bed and two other kinds\. Fine: all six/);
+});
+
 test('help tells how one is made, placed and taken up, and not that beds are built', () => {
   assert.match(topicText('homes').replace(/\s+/g, ' '), /town put workbench puts in what you carry, and town make <piece> makes one/);
   for (const text of [topicText('homes'), topicText('building'), commandText('build')]) assert.doesNotMatch(text, /town build (bed|chest)/);

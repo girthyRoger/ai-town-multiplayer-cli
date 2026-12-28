@@ -846,7 +846,9 @@ function youLine(v, needs = v.me.needs) {
   const what = v.me.fainted ? 'fainted from hunger' : d ? d.text : v.me.moving ? `walking to ${xy(v.me.destination)}` : 'doing nothing';
   const n = needWords(needs);
   // In a room (town-4rn.4): which building's. Positions are the grid's own everywhere.
-  const room = v.me.inside ? ` inside ${v.me.inside.name}` : '';
+  // And, of a home, how good it is, in the town's word (`home`, town-eno.27); a town from before says nothing of it.
+  const { name, home } = v.me.inside ?? {};
+  const room = name ? ` inside ${name}${home ? `, a ${home} home` : ''}` : '';
   return `You: ${v.me.name}, at ${xy(v.me.position)}${room}, ${what}${d?.because ? ` (because: ${d.because})` : ''}${carryingText(v.me)}${myBeltText(v.me)}${n.length ? `; ${n.join(', ')}` : ''}.`;
 }
 // What you feel (town-eno.6): the server's sentences in its order, as rows like those of In view
