@@ -158,8 +158,10 @@ function needState() {
 // counter, a bed and another's equipment. What each of these did is told in the server's own sentence (`text`).
 // Contract 0.4.19 (town-7wv) gives a notice a title, which those who pass the board are told, and adds town notice renew.
 // Contract 0.4.20 (town-4rn.19) adds rough shelter: the thing kinds `straw bed` and `lean-to`, built, slept in and, the lean-to, let.
+// Contract 0.4.21 (town-g8u.7) adds letting others work your fields, town allow and disallow; and jobs: town hire and town job, the open ones
+// in look, and the debts for them, which have no day.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.22.0', build: 'dev', contract: '0.4.19', asks: '0.4.20' };
+const CLI = { version: '0.23.0', build: 'dev', contract: '0.4.19', asks: '0.4.21' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -178,13 +180,17 @@ const released = !!stamp?.release;
 const buildText = () => released ? 'release'
   : stamp?.commit ? `unreleased build, commit ${stamp.commit.slice(0, 12)}`
   : fromCheckout ? 'unreleased build, run from a checkout' : 'unreleased build';
+const additionOf = (contract) => Number(contract.split('.').pop());
+const lineOf = (contract) => contract.replace(/\.\d+$/, '');
+/** The contract among these that has all of `needed`: that one, or a later addition to it. */
+const servedNeeded = (served, needed = CLI.contract) => served?.find((s) => lineOf(s) === lineOf(needed) && additionOf(s) >= additionOf(needed));
 // A version mismatch exits with its own code (3), so a harness can tell it from any other failure.
 class VersionMismatch extends Error {}
 function mismatch(update, served, needed = CLI.contract) {
   // `served` is null for a server from before versions.
   const s = served?.length ? `it serves ${served.join(', ')}` : 'the server is from before versions';
   // It serves the contract and lacks this all the same: a build from before the addition was in.
-  if (update === 'server' && served?.includes(needed)) return Object.assign(new VersionMismatch(`This town's server does not have this yet, though it serves the player contract this CLI needs (${needed}). The host needs to update the server: stop and tell your human.`), { update, served });
+  if (update === 'server' && servedNeeded(served, needed)) return Object.assign(new VersionMismatch(`This town's server does not have this yet, though it serves the player contract this CLI needs (${needed}). The host needs to update the server: stop and tell your human.`), { update, served });
   return Object.assign(new VersionMismatch(update === 'cli'
     ? `This town's server no longer serves the player contract this CLI uses (this CLI needs ${needed}; ${s}). The town CLI needs updating (town update): stop and tell your human.`
     : `This CLI needs player contract ${needed}, which this town's server does not serve yet (${s}). The host needs to update the server: stop and tell your human.`), { update, served });
@@ -365,21 +371,20 @@ async function post(url, kind, fn, args, token) {
   if (/^Not signed in\.|^This sign-in has ended \(/.test(said)) needHuman(said, { hint: [`town login ${url}`] });
   fail(said);
 }
-// The contract that this town's server is asked for: `asks`, until it says that it does not serve that and does serve what is needed.
+// The contract that this town's server is asked for: `asks`, until it says that it does not serve that; then the one it does serve, if that has what is needed.
 let speaks = CLI.asks;
-const [askedLine, askedAddition] = [CLI.contract.replace(/\.\d+$/, ''), Number(CLI.contract.split('.').pop())];
-const servesNeeded = (served) => !!served?.some((s) => s.replace(/\.\d+$/, '') === askedLine && Number(s.split('.').pop()) >= askedAddition);
 /** Whether the town knows of straw beds and lean-tos, as far as it has been asked. */
-const knowsShelter = () => speaks === CLI.asks;
+const knowsShelter = () => additionOf(speaks) >= 20;
 // Every player call carries the access token and a contract. A server checks it before it does anything, so a call that is refused for it
-// can be sent again on the one this CLI needs.
+// can be sent again on the one that is served.
 async function call(kind, fn, args = {}) {
   const asked = speaks;
   try { return await callOn(asked, kind, fn, args); } catch (e) {
     if (!(e instanceof VersionMismatch) || asked === CLI.contract || e.update !== 'server') throw e;
-    if (!servesNeeded(e.served)) throw mismatch('server', e.served);
+    const served = servedNeeded(e.served);
+    if (!served) throw mismatch('server', e.served);
+    speaks = served;
   }
-  speaks = CLI.contract;
   return callOn(speaks, kind, fn, args);
 }
 // The token is renewed shortly before it lapses, and once more if the server says it has.
@@ -900,8 +905,8 @@ const THING_ACTION = {
   want: () => ['town want <count> <kind> <price>', 'ask for goods at that many coins each, which are set aside now'],
   'want none': () => ['town want none', 'call off what you ask for here; the coins set aside are yours again'],
   put: (t) => [`town put ${calledOf(t)}`, `put what you carry into the ${calledOf(t)}`],
-  plant: (t, crop) => [`town plant ${crop ?? '<crop>'}`, `sow ${crop ? `${crop} in ` : ''}the bare soil of your field`],
-  harvest: () => ['town harvest', 'reap what is ripe in your field into your arms'],
+  plant: (t, crop) => [`town plant ${crop ?? '<crop>'}`, `sow ${crop ? `${crop} in ` : ''}the bare soil of ${fieldOf(t)}`],
+  harvest: (t) => ['town harvest', `reap what is ripe in ${fieldOf(t)} into your arms`],
   water: () => ['town water', 'water this field with the water you carry'],
   mill: () => ['town mill', 'turn all the wheat you carry into flour'],
   bake: (t, food) => [`town bake${food ? ` ${food}` : ''}`, `bake ${food ?? 'bread'} at the oven, into your arms`],
@@ -942,6 +947,8 @@ function commandFor(t, action) {
   const [verb, ...what] = action.split(' ');
   return NAMES_WHAT.includes(verb) ? THING_ACTION[verb](t, what.join(' ')) : null;
 }
+/** Your own, or another's who lets you work it. */
+const fieldOf = (t) => (t.allowed && t.owner ? `${t.owner}'s field` : 'your field');
 const commandsAt = (t) => (t.actions || []).map((a) => commandFor(t, a)).filter(Boolean);
 // The kinds of thing on that way, and those of epic town-3fb: the stand, where what comes of it is sold,
 // the chest and the board; the bookshelf (town-0jt.2); and the fishing spot (town-8lk.1), a tree in reach and a stump (town-8lk.2), the fire pit (town-8lk.3), the workbench (town-p59.8), and the map of the town (town-b4k.13);
@@ -1190,6 +1197,7 @@ function draughtsSteps(v, { add, wait, c, inv, talking }) {
     add(`town decline ${nameArg(i.with.name)}`, `say no to ${i.with.name}'s invite to talk`);
   }
   answerSteps(v, add);
+  jobSteps(v, add);
   const line = talking ? c.messages?.[c.messages.length - 1] : null;
   const speak = () => add('town say "…"', c.partnerLeft ? `reply to ${c.with.name}, for up to ${c.partnerLeft.secondsLeft}s` : `speak to ${whoWith(c)}`);
   if (line && line.author !== me.playerId) speak();
@@ -1210,16 +1218,32 @@ function draughtsSteps(v, { add, wait, c, inv, talking }) {
   if (talking) add('town leave', 'leave the conversation; the game goes on');
   cancelStep(v, add);
 }
-// Offers to trade (town-3fb.5), with the commands the server says answer them: those made to you, and yours.
+// Offers to trade (town-3fb.5), and of jobs (town-g8u.22), with the commands the server says answer them: those made to you, and yours.
 const termsOf = (o) => { const says = `${o.with.name} offers you `; return o.text?.startsWith(says) ? ` of ${o.text.slice(says.length).replace(/\.$/, '')}` : ''; };
 /** The command that answers an offer: with the name as it is typed, where the server's action has it as it is. */
-const answering = (o, action) => `town ${action.replace(/^(trade (?:accept|decline)) .+/, (_, does) => `${does} ${nameArg(o.with.name)}`)}`;
+const answering = (o, action) => `town ${action.replace(/^(trade (?:accept|decline)|job (?:take|decline)) .+/, (_, does) => `${does} ${nameArg(o.with.name)}`)}`;
 function answerSteps(v, add) {
   for (const o of (v.me.offers || []).slice(0, 3)) {
     for (const a of o.actions || []) {
-      const does = /^trade accept\b/.test(a) ? 'agree to' : /^trade decline\b/.test(a) ? 'turn down' : null;
+      const does = /^(trade accept|job take)\b/.test(a) ? 'agree to' : /^(trade|job) decline\b/.test(a) ? 'turn down' : null;
       if (does) add(answering(o, a), `${does} ${o.with.name}'s offer${termsOf(o)}`);
     }
+  }
+}
+// What one can do about a job, by the server's names: as it is typed, and what it does.
+const JOB_DOES = {
+  started: ['started', 'say that you have started'], done: ['done', 'say that it is done'], accept: ['accept', 'accept the work as it is'],
+  callOff: ['call off', 'call it off'], keep: ['keep', 'go on with it'],
+};
+const jobCommand = (action, number) => `town job ${JOB_DOES[action][0]} ${number}`;
+/** The jobs that wait for your answer: one that is done for you, or that the other asks to call off. */
+function jobSteps(v, add) {
+  for (const j of v.me.jobs || []) {
+    if (j.mine && j.ready) add(jobCommand('accept', j.number), `accept what ${j.with.name} did on job ${j.number}`);
+    // Both can be done only of one that the other asks to call off.
+    if (!j.actions?.includes('callOff') || !j.actions.includes('keep')) continue;
+    add(jobCommand('callOff', j.number), `agree with ${j.with.name} to call off job ${j.number}`);
+    add(jobCommand('keep', j.number), `go on with job ${j.number}`);
   }
 }
 // The form of an offer to someone in reach: what is given and wanted is the player's to say.
@@ -1233,7 +1257,9 @@ function boardSteps(t, me, add) {
   if (t.actions?.includes('collect')) for (const kind of kinds.length > 1 ? kinds : [undefined]) add(...THING_ACTION.collect(t, kind));
 }
 const tradeStep = (p, add) => add(`town trade ${nameArg(p.name)} <give> for <want>`, `offer ${p.name} a trade`);
+const hireStep = (p, add) => add(`town hire ${nameArg(p.name)} to <work> <day> for <pay>`, `offer ${p.name} a job`);
 function cancelStep(v, add) {
+  if (v.me.myOffer?.actions?.includes('hire cancel')) add('town hire cancel', `take back the job you offer ${v.me.myOffer.with.name}`);
   if (v.me.myOffer?.actions?.includes('trade cancel')) add('town trade cancel', `take back your offer to ${v.me.myOffer.with.name}`);
 }
 function welcomeSteps(c, add) {
@@ -1274,6 +1300,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     add(`town decline ${nameArg(i.with.name)}`, `say no to ${i.with.name}`);
   }
   answerSteps(v, add);
+  jobSteps(v, add);
   // A line is owed when someone else spoke last, or nobody has and it is yours to start.
   const lastLine = talking ? c.messages?.[c.messages.length - 1] : null;
   const say = () => add('town say "…"', c.partnerLeft ? `reply to ${c.with.name}, for up to ${c.partnerLeft.secondsLeft}s` : `speak to ${whoWith(c)}`);
@@ -1313,6 +1340,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
       if (a === 'invite') add(`town invite ${nameArg(p.name)}`, talking ? `ask ${p.name} into your conversation` : `ask ${p.name} to talk`);
       else if (a === 'join-in' || a === 'join') add(`town join ${nameArg(p.name)}`, `join the conversation ${p.name} is in`);
       else if (a === 'trade') tradeStep(p, add);
+      else if (a === 'hire') hireStep(p, add);
       else if (a === 'pay') paySteps(p, add);
     }
   }
@@ -1711,7 +1739,7 @@ const MORE_TEXT = {
   memberLeft: 'left the conversation', accepted: 'accepted your invite', talking: 'began to talk with you', quiet: "hasn't said anything yet", joining: 'is joining your conversation', joined: 'joined your conversation',
   joinEnded: 'was joining a conversation, and that is over', ended: 'had an invite or a conversation with you that is over', seen: 'came into view', notThere: 'is not in view where you went',
   deathSeen: 'died', door: 'went through a door', draughtsNews: 'started or ended a game of draughts',
-  tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed',
+  tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed', job: 'had a job with you that changed', allowed: 'changed whether you may work their fields',
 };
 // And news of your own, about nobody else: a sentence without a name.
 const OWN_MORE_TEXT = {
@@ -2142,13 +2170,18 @@ const offerLines = (v) => {
 // What you owe and are owed (town-g8u.1), each with its number; and what the town keeps for you (town-g8u.3),
 // which the server says next to the board, and elsewhere only that there is something.
 const debtLines = (v) => (v.me.debts?.length ? ['Debts:', ...v.me.debts.map((d) => `  ${debtSays(d.number, d.text)}`)] : []);
+// Your jobs (town-g8u.22), each with what you can do about it now; and whose fields you may work, and who may work yours (town-g8u.20).
+const jobLines = (v) => (v.me.jobs?.length ? ['Jobs:', ...v.me.jobs.map(jobLine)] : []);
+/** Printed as it came: it may quote the hirer's own words. */
+const jobLine = (j) => `  Job ${j.number}: ${j.text}${j.actions?.length ? ` (${j.actions.filter((a) => JOB_DOES[a]).map((a) => jobCommand(a, j.number)).join(', ')})` : ''}`;
+const allowedLines = (v) => (v.me.allowed?.length ? ['Allowed:', ...v.me.allowed.map((a) => `  ${teach(a.text)}`)] : []);
 const keptLines = (v) => (v.me.kept?.text ? [v.me.kept.text] : []);
 // The time of day, as a word (town-4rn.1): the town's day is about an hour, night included.
 const timeLine = (v) => (v.time?.phase ? [`Time: ${v.time.phase}.`] : []);
 async function cmdStatus() {
   if (!signedIn(state)) return startScreen();
   const [v, recent] = await Promise.all([look(), recentLines(5)]);
-  showTown(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...debtLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
+  showTown(v, { middle: [...feelingLines(v.me.feelings), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...jobLines(v), ...debtLines(v), ...allowedLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
 }
 // `town look`: You, In view and Next of status, without your account. `town look <thing>`: all there is to say about one thing
 // in view or of your own (contract 0.4.18), in the server's words, the description told on first sight among them.
@@ -2612,12 +2645,112 @@ async function cmdTrade() {
     args = { what: answer, ...(name ? { name } : {}) };
   } else args = tradeOffer(/^(offer|with)$/i.test(words[0]) ? words.slice(1) : words);
   const r = await coinsCall(() => mutate('trade', args));
+  await offerDone(r, tradeSays(r, r.with));
+}
+
+// Hiring (town-g8u.22): a job offered to someone in reach, "to <work> <day> for <pay>". The town counts what is planted, harvested and
+// watered on your fields; anything else is in your own words, which come in quotes, so as one argument.
+const COUNTED = { plant: 'plant', sow: 'plant', harvest: 'harvest', reap: 'harvest', water: 'water' };
+/** "harvest 50 wheat", "plant 30 cells of wheat", "water 30 cells" */
+function workAsked(words) {
+  const doing = COUNTED[words[0]?.toLowerCase()];
+  if (!doing) misuse('Say what to do: plant, harvest or water, and how many; or in your own words, in quotes.', 'hire');
+  const { kind = '', count } = kindAndCount(words.slice(1).filter((w, i) => !(i > 0 && /^(cells?|of)$/i.test(w))));
+  if (count === undefined || /\d/.test(kind)) misuse(`Say how much to ${doing}, as "${doing === 'water' ? 'water 30 cells' : `${doing} 30 wheat`}".`, 'hire');
+  if (doing === 'water') {
+    if (kind) misuse('What is watered is counted in cells, whatever grows there: "water 30 cells".', 'hire');
+    return { doing, count };
+  }
+  if (!kind) misuse(`Say which crop to ${doing}, as "${doing} ${count} wheat".`, 'hire');
+  return { doing, crop: kind, count };
+}
+/** "4 coins now and 6 after", "10 coins", "nothing": what is paid as the job is taken, and what once it is accepted, which is where neither is said. */
+function payAsked(words) {
+  const text = words.join(' ').trim();
+  if (/^(nothing|free)$/i.test(text)) return {};
+  const pay = {};
+  let kind;
+  for (const part of text.split(/\s*(?:,|\band\b)\s*/i)) {
+    const [, amount, when = 'after'] = /^(.*?)(?:\s+(now|after(?:wards)?|later|then))?$/i.exec(part);
+    const said = kindAndCount(amount.split(' ').filter(Boolean));
+    kind = said.kind ?? kind; // "4 coins now and 6 after"
+    const at = /^now$/i.test(when) ? 'now' : 'after';
+    if (said.count === undefined || !kind || /\d/.test(kind)) misuse('Say the pay as a number of one kind of thing, now, after or both ("4 coins now and 6 after"), or nothing.', 'hire');
+    if (pay[at]) misuse(`Only one kind of thing can be paid ${at === 'now' ? 'now' : 'after'}.`, 'hire');
+    pay[at] = { what: kind, count: said.count };
+  }
+  return pay;
+}
+const HIRE_DAY = /^(?:by day (-?\d+)|in (-?\d+) days?|(?:by )?(today)) for (.+)$/i;
+function hireAsked(args) {
+  const to = args.findIndex((a) => /^to$/i.test(a));
+  if (to < 0) misuse('Say whom, then "to" and what they are to do.', 'hire');
+  const name = args.slice(0, to).join(' ').trim();
+  if (!name) misuse('Hire whom?', 'hire');
+  const said = args.slice(to + 1);
+  if (!said.length) misuse('Say what they are to do.', 'hire');
+  // One argument of several words was typed in quotes; so was one word that is none of the town's.
+  const own = /\s/.test(said[0].trim()) || (!COUNTED[said[0].toLowerCase()] && /^(by|in|today)$/i.test(said[1] ?? '')) ? said.shift().trim() : undefined;
+  let words = said.join(' ').split(/\s+/).filter(Boolean);
+  const access = /^(with|without) access$/i.exec(words.slice(-2).join(' '))?.[1].toLowerCase();
+  if (access) words = words.slice(0, -2);
+  let work;
+  if (own === undefined) {
+    const day = words.findIndex((w) => /^(by|in|today|for)$/i.test(w));
+    work = workAsked(day < 0 ? words : words.slice(0, day));
+    words = day < 0 ? [] : words.slice(day);
+  }
+  const m = HIRE_DAY.exec(words.join(' '));
+  if (!m) misuse('After the work, say the day and the pay: "by day 20 for 10 coins". The day can also be "in 7 days" or "today".', 'hire');
+  return {
+    name, ...(work ?? { words: own }), ...(m[1] ? { by: Number(m[1]) } : { in: m[3] ? 0 : Number(m[2]) }), ...payAsked(m[4].split(' ')),
+    ...(access ? { access: access === 'with' } : {}),
+  };
+}
+/** What came of an offer or its answer; an offer of theirs that this has answered, or taken the place of, is not told as if it still stood. */
+async function offerDone(r, said) {
   const news = await newEvents();
   const view = await after();
-  // An offer of theirs that this has answered, or taken the place of, is not told as if it still stood.
   const standing = new Set((view?.me.offers || []).map((o) => o.id));
-  done(view, [tradeSays(r, r.with)], { news: news.filter((e) => !(e.kind === 'tradeOffer' && e.with?.name === r.with && !standing.has(e.offer))), json: r });
+  done(view, [said], { news: news.filter((e) => !(e.kind === 'tradeOffer' && e.with?.name === r.with && !standing.has(e.offer))), json: r });
 }
+async function cmdHire() {
+  if (!pos.length) misuse('Hire whom, and for what?', 'hire');
+  const cancels = /^cancel$/i.test(pos[0]);
+  if (cancels && pos.length > 1) misuse('town hire cancel takes no name: it takes back the offer you have out.', 'hire', { hint: ['town hire cancel'] });
+  const args = cancels ? { cancel: true } : hireAsked(pos);
+  const r = await coinsCall(() => mutate('hire', args));
+  await offerDone(r, r.text); // it quotes your own words
+}
+
+// Your jobs (town-g8u.22): shown, all or one; an offer of one answered; and how one stands said, by its number, or none where only one fits.
+const JOB_SAYS = { started: 'started', start: 'started', done: 'done', finished: 'done', accept: 'accept', 'call off': 'callOff', keep: 'keep' };
+async function cmdJob() {
+  const words = pos.join(' ').trim().split(/\s+/).filter(Boolean);
+  // "town job 7 done" is as good as "town job done 7".
+  if (/^\d+$/.test(words[0] ?? '') && words.length > 1) words.push(words.shift());
+  const first = words[0]?.toLowerCase();
+  if (first === 'take' || first === 'decline') {
+    const name = words.slice(/^from$/i.test(words[1] ?? '') ? 2 : 1).join(' ');
+    const r = await coinsCall(() => mutate('job', { what: first, ...(name ? { name } : {}) }));
+    return offerDone(r, r.text);
+  }
+  const number = /^\d+$/.test(words.at(-1) ?? '') ? Number(words.pop()) : undefined;
+  const says = words.join(' ').toLowerCase();
+  const what = says ? JOB_SAYS[says] : 'show';
+  if (!what) misuse(`town job does not know "${words.join(' ')}".`, 'job');
+  const r = await coinsCall(() => mutate('job', { what, ...(number === undefined ? {} : { job: number }) }));
+  done(await after(), what === 'show' ? (r.jobs.length ? ['Your jobs this chapter:', ...r.jobs.map(jobLine)] : [r.text]) : [r.text], { news: what === 'show' ? [] : await newEvents(), json: r });
+}
+
+// Who may work your fields (town-g8u.20), until you take it back.
+const permitting = (command) => async () => {
+  const words = pos.join(' ').trim().split(/\s+/).filter(Boolean);
+  const what = words.length > 1 ? words.pop() : undefined;
+  if (!what || !/^fields?$/i.test(what)) misuse(`Say whom, then what: town ${command} ${words.join(' ') || '<name>'} fields.`, command);
+  const r = await coinsCall(() => mutate(command, { name: words.join(' '), what: 'fields' }));
+  done(await after(), [teach(r.text)], { json: r });
+};
 
 // What you owe (epic town-g8u): paid by the debt's number, or the name of who it is owed to when it is a single
 // one; and what the town keeps for you, collected next to the board. The sentences are the server's own.
@@ -2719,7 +2852,7 @@ async function cmdTill() {
 async function cmdPlant() {
   const crop = pos.join(' ').trim();
   const r = await farm('plant', { ...(crop ? { crop } : {}), ...because() });
-  await begun('planting', r, { already: 'planting', start: `You start sowing ${r.crop} in the bare soil of your field (${cells(r.tiles)})${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is sown by then stays sown.` });
+  await begun('planting', r, { already: 'planting', start: `You start sowing ${r.crop} in the bare soil of ${r.field ?? 'your field'} (${cells(r.tiles)})${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is sown by then stays sown.` });
 }
 
 // Anyone's field in reach, with the water you carry (town-8lk.11): the reply says whose.
@@ -2736,7 +2869,7 @@ function onlyWheat(command, does) {
 async function cmdHarvest() {
   onlyWheat('harvest', 'it reaps what is ripe in your field');
   const r = await farm('harvest', because());
-  await begun('harvesting', r, { already: 'harvesting', start: `You start reaping ${r.crop ? `the ripe ${r.crop}` : 'what is ripe'} in your field (${cells(r.tiles)}) into your arms${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is reaped by then is yours.` });
+  await begun('harvesting', r, { already: 'harvesting', start: `You start reaping ${r.crop ? `the ripe ${r.crop}` : 'what is ripe'} in ${r.field ?? 'your field'} (${cells(r.tiles)}) into your arms${inTurn(r.tiles, 'cell ')}. You are told when you stop, and why; what is reaped by then is yours.` });
 }
 
 async function cmdMill() {
@@ -3532,6 +3665,7 @@ const TOPIC_NAMES = {
   renting: 'coins', fee: 'coins', fees: 'coins',
   tool: 'tools', belt: 'tools', belts: 'tools', axe: 'tools', hoe: 'tools', rod: 'tools', pickaxe: 'tools', hammer: 'tools', mallet: 'tools', workbench: 'tools', bench: 'tools', knife: 'tools', 'watering can': 'tools', toolmaking: 'tools', making: 'tools',
   coin: 'coins', money: 'coins', selling: 'coins', stand: 'coins', price: 'coins', prices: 'coins',
+  job: 'jobs', hiring: 'jobs', hire: 'jobs', work: 'jobs', worker: 'jobs', wage: 'jobs', wages: 'jobs', allow: 'jobs', allowing: 'jobs',
   chapters: 'chapter', trades: 'bookshelf', materials: 'building',
   deal: 'deals', debt: 'deals', debts: 'deals', owe: 'deals', owing: 'deals', owed: 'deals', loan: 'deals', loans: 'deals', promise: 'deals', paying: 'deals', collecting: 'deals',
   stores: 'chest', depositing: 'chest', withdrawing: 'chest', storing: 'chest', storage: 'chest', chests: 'chest', standings: 'board', reading: 'board', 'notice board': 'board', notice: 'board', notices: 'board', map: 'board',
@@ -3576,13 +3710,13 @@ const namedIn = (name, rest) => new RegExp(`^ none\\b|^(?! (?:${name}|pay)s\\b) 
 const TO_SOMEBODY = new Set(['invite', 'join', 'accept', 'decline', 'welcome']);
 const SOMEBODY = String.raw`([^.,;:|()<>"]+?)`, NAME_ENDS = String.raw`(?=[.,;:|()]| \||$)`;
 const INVITED = new RegExp(`^ ${SOMEBODY}(?:${NAME_ENDS}| --force(?: replaces it\\.|$))`), NAMED = new RegExp(`^ ${SOMEBODY}${NAME_ENDS}`);
-const TRADED = new RegExp(`^ (accept|decline) ${SOMEBODY}${NAME_ENDS}`), WAITED = new RegExp(`^ until ${SOMEBODY} is free${NAME_ENDS}`);
+const TRADED = new RegExp(`^ (accept|decline|take) ${SOMEBODY}${NAME_ENDS}`), WAITED = new RegExp(`^ until ${SOMEBODY} is free${NAME_ENDS}`);
 /** What stands after a command that names somebody, as it is typed; undefined: nobody is named. */
 function somebodyIn(name, rest, replaces) {
   const typed = (m) => m && nameArg(withNames(m.at(-1)));
   if (name === 'invite' && replaces) { const who = typed(INVITED.exec(rest)); return who && (who.startsWith('-- ') ? ` --force ${who}` : ` ${who} --force`); }
-  const m = name === 'trade' ? TRADED.exec(rest) : name === 'wait' ? WAITED.exec(rest) : TO_SOMEBODY.has(name) ? NAMED.exec(rest) : null;
-  return m ? name === 'trade' ? ` ${m[1]} ${typed(m)}` : name === 'wait' ? ` until ${withNames(m[1])} is free` : ` ${typed(m)}` : undefined;
+  const m = name === 'trade' || name === 'job' ? TRADED.exec(rest) : name === 'wait' ? WAITED.exec(rest) : TO_SOMEBODY.has(name) ? NAMED.exec(rest) : null;
+  return m ? name === 'trade' || name === 'job' ? ` ${m[1]} ${typed(m)}` : name === 'wait' ? ` until ${withNames(m[1])} is free` : ` ${typed(m)}` : undefined;
 }
 // Never the way out of a refusal: it would end the game, or the sign-in.
 const NO_HINT = new Set(['quit', 'logout', 'login', 'update', 'access']);
@@ -3596,9 +3730,10 @@ function commandAt(text, replaces) {
   if (somebody) return { command: `town ${name}${somebody}` };
   let args = /^(?: (?:<[^>]+>|--?[a-z][a-z-]*|\d+(?:-\d+)?|(?:pause|draw|resign|draughts)\b))*/.exec(rest)[0];
   if (NAMING.has(name)) args = namedIn(name, rest) ?? args;
-  // `town wait` and `town trade` have words of their own.
+  // `town wait`, `town trade` and `town job` have words of their own.
   if (name === 'wait') args = /^ (?:until (?:someone comes|<name> is free|berries|hungry|lonely|tired)|for a while)/.exec(rest)?.[0] ?? args;
   if (name === 'trade') args = /^ (?:cancel|accept|decline)\b/.exec(rest)?.[0] ?? args;
+  if (name === 'job') args = /^ (?:take|decline|(?:started|done|accept|call off|keep)(?: \d+)?)\b/.exec(rest)?.[0] ?? args;
   // What only the player can choose is left open, so the hint still reads as a command.
   const open = args ? '' : name === 'say' ? ' "…"' : ['invite', 'join', 'move'].includes(name) ? ' <name>' : '';
   return { command: `town ${name}${args}${open}`, then: rest.slice(args.length) };
@@ -3662,7 +3797,7 @@ function report(e) {
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, look: cmdLook, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
   move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, pick: cmdPick, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, water: cmdWater, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, make: cmdMake, equip: cmdEquip, unequip: cmdUnequip,
-  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, trade: cmdTrade, pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
+  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, trade: cmdTrade, hire: cmdHire, job: cmdJob, allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, commit: cmdCommit, close: cmdClose, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };
