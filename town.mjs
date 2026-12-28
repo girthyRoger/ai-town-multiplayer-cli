@@ -165,6 +165,7 @@ function needState() {
 // Contract 0.4.24 (town-g8u.23) adds jobs for anyone on the board: town hire anyone, town hire cancel <number> and town job take <number>; those of
 // yours that are up in look, and next to the board how many you could take.
 // Contract 0.4.25 (town-1cf.1) adds the stairs in a smithy, a bakery and a mill, town stairs, and on which floor of a building you are.
+// Contract 0.4.26 (town-eno.23) adds sitting at the table in a house, and joining a conversation from a chair there.
 // Contract 0.4.28 (town-eno.28) adds better furniture, how furniture has worn (`wear`, as of a tool), and its repair.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
 const CLI = { version: '0.33.0', build: 'dev', contract: '0.4.19', asks: '0.4.28' };
@@ -905,9 +906,11 @@ const isBed = (t) => ((t.kind === 'bed' || t.kind === 'iron bed') && !isStack(t)
 // Furniture (contract 0.4.23, town-eno.24): goods as it lies or is carried, and a thing of its own once it is placed.
 const FURNITURE = new Set(['bed', 'chest', 'table', 'chair', 'potted plant', 'candlestick', 'iron bed', 'iron chest', 'iron lantern', 'copper hen', 'cushioned chair']);
 const THING_ACTION = {
-  eat: (t, food) => [`town eat ${food}`, t.kind === 'berry bush' ? `eat at the ${t.kind} next to you` : `eat ${isMany(food) ? 'some' : 'one'} ${food}`],
+  // The table in a house (town-eno.23); the draughts table's own steps are in nextSteps.
+  sit: (t) => (isTable(t) ? null : ['town sit', `sit down at the ${t.kind}`]),
+  eat: (t, food) => [`town eat ${food}`, t.kind === 'table' ? `eat ${food} off the table` : t.kind === 'berry bush' ? `eat at the ${t.kind} next to you` : `eat ${isMany(food) ? 'some' : 'one'} ${food}`],
   pick: () => ['town pick', 'pick berries off the bush, into your arms'],
-  grab: (t, kind) => (kind && kind === t.kind ? [`town grab ${kind}`, `take the ${kind} up from its place, into your arms`] : kind ? [`town grab ${kind}`, `take ${kind} back out of the ${calledOf(t)}`] : ['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
+  grab: (t, kind) => (kind && kind === t.kind ? [`town grab ${kind}`, `take the ${kind} up from its place, into your arms`] : kind ? [`town grab ${kind}`, t.kind === 'table' ? `take ${kind} off the table, into your arms` : `take ${kind} back out of the ${calledOf(t)}`] : ['water', 'barrel'].includes(t.kind) ? ['town grab water', 'fill your buckets'] : [`town grab ${t.kind}`, isTool(t.kind) ? `take the ${t.kind}` : `take ${t.kind} into your arms`]),
   // What players put up (epics town-b4k to town-mzt).
   build: (t, kind) => (SHELTER[t.kind] && kind ? [`town build ${kind}`, SHELTER[t.kind].build]
     : kind ? [`town build ${kind}`, `build ${aThing(kind)} into this house`] : ['town build', 'work on the building site: what was brought to it is built in']),
@@ -921,7 +924,7 @@ const THING_ACTION = {
   'stock none': () => ['town stock none', 'take what you have for sale here off sale'],
   want: () => ['town want <count> <kind> <price>', 'ask for goods at that many coins each, which are set aside now'],
   'want none': () => ['town want none', 'call off what you ask for here; the coins set aside are yours again'],
-  put: (t) => [`town put ${calledOf(t)}`, `put what you carry into the ${calledOf(t)}`],
+  put: (t) => [`town put ${calledOf(t)}`, t.kind === 'table' ? 'set the food you carry out on the table, for all who are there' : `put what you carry into the ${calledOf(t)}`],
   plant: (t, crop) => [`town plant ${crop ?? '<crop>'}`, `sow ${crop ? `${crop} in ` : ''}the bare soil of ${fieldOf(t)}`],
   harvest: (t) => ['town harvest', `reap what is ripe in ${fieldOf(t)} into your arms`],
   water: () => ['town water', 'water this field with the water you carry'],
@@ -1397,7 +1400,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     // What could be built into the room you are in, your own house (town-mzt.2).
     for (const [command, does] of commandsAt(me.inside ?? {})) add(command, does);
     // The draughts table (town-7lw.1): a chair at it when next to it, else the walk there.
-    const table = (v.things || []).find((t) => t.actions?.includes('sit'));
+    const table = (v.things || []).find((t) => isTable(t) && t.actions?.includes('sit'));
     if (table && nextTo(table)) {
       const seated = table.sitters?.[0];
       const across = seated ?? (v.players || []).find((p) => !p.asleep && !p.playing)?.name;
@@ -1405,6 +1408,9 @@ function nextSteps(v, { all = false, commit = null } = {}) {
       add('town sit', 'sit down at the draughts table');
     }
     else if (table && !me.moving) add('town move draughts', walkTo(table, 'walk to the draughts table'));
+    // One in a house that has chairs, also when all are taken, as one can stand beside it: the server gives it its commands once you are in reach.
+    const laid = (v.things || []).find((t) => t.kind === 'table' && !isStack(t) && (t.freeChairs || t.sitters?.length));
+    if (laid && !me.seated && !me.moving && !inReach(laid) && !laid.actions?.length) add('town move table', walkTo(laid));
     // Sleep, once tired (the server refuses it before): in the free bed next to you, else on the ground.
     if (['tired', 'exhausted'].includes(me.needs?.energy)) {
       const bed = (v.things || []).find((t) => t.actions?.includes('sleep'));
@@ -2478,6 +2484,7 @@ async function cmdGrab() {
     ? `You filled ${r.taken} bucket${r.taken === 1 ? '' : 's'} with water${r.from ? ` from the ${r.from}. ${looksNow(r.from, r.state)}` : '.'}`
     // A piece of furniture that was placed: the server says it.
     : r.from === 'its place' ? r.text
+    : r.from === 'table' ? `You took ${goods(r, r.taken)} off the table; ${r.left ? `${r.left} left` : 'none is left'} there.`
     : r.from ? `You took ${goods(r, r.taken)} out of the ${r.from}${r.left ? `; ${r.left} more there ${r.left === 1 ? 'is' : 'are'} yours to take` : ''}.${r.text ? ` ${r.text}` : ''}`
     : `You took ${goods(r, r.taken)}; ${r.left ? `${r.left} left` : 'none is left'} there.${r.text ? ` ${r.text}` : ''}`;
   done(await after(), [what], { json: r });
@@ -2512,7 +2519,7 @@ async function cmdPut() {
     misuse('town put names only what it goes into: what you carry is what is put there.', 'put', { hint: [['town put', into, count].filter((x) => x !== undefined).join(' ')] });
   }
   const r = await farm('put', args);
-  done(await after(), [`You put ${goods(r, r.put)} into the ${r.into}.${putNow(r) && ` ${putNow(r)}`}${stillCarry(r)}`], { json: r });
+  done(await after(), [`You put ${goods(r, r.put)} ${r.into === 'table' ? 'on' : 'into'} the ${r.into}.${putNow(r) && ` ${putNow(r)}`}${stillCarry(r)}`], { json: r });
 }
 
 // A command that came with contract 0.4.10 (epic town-3fb) or later.
@@ -2994,12 +3001,14 @@ async function cmdSleep() {
     r.fading ? `You have ${r.fading} fading memories to go over while you sleep: town dream` : ''].filter(Boolean), { json: r, news });
 }
 
-// Sit down at the draughts table next to you (town-7lw.1), on the nearest free chair.
+// Sit down at the table next to you, for draughts (town-7lw.1) or in a house (town-eno.23), on the nearest free chair.
 async function cmdSit() {
   const r = await mutate('sit').catch(async (e) => { throw pointed(e); });
   const { view, ok } = await confirm((v) => !!v.me.seated);
   // Someone was quicker, or something moved you first.
   if (!ok) fail('You did not get a chair at the table.', { hint: ['town status'] });
+  // The words of the town, where it has them: it knows which table this is, and who else sits there (town-eno.23).
+  if (r.text) return done(view, [r.text], { json: r });
   const across = r.with?.length ? ` ${r.with.join(' and ')} ${r.with.length === 1 ? 'sits' : 'sit'} across from you.` : ' The other chair is free.';
   done(view, [`${r.already ? 'You are already sitting' : 'You sit down'} at the draughts table.${across}`], { json: r });
 }
@@ -3157,7 +3166,7 @@ async function cmdJoin() {
   if (!name) misuse('Join whose conversation? Name someone in view who is in one.', 'join', { hint: ['town status    lists who is in view'] });
   const r = await mutate('joinIn', { name, ...because() });
   const { view } = await confirm((w) => w.me.doing?.kind === 'joining');
-  done(view, [`You are joining ${nameList(r.members)}: walking over. They are told, and any of them can welcome you; not welcomed within a minute of arriving, you stop joining.`],
+  done(view, [`You are joining ${nameList(r.members)}${r.here ? ' from where you are' : ': walking over'}. They are told, and any of them can welcome you; not welcomed within a minute${r.here ? '' : ' of arriving'}, you stop joining.`],
     { news: await newEvents(), json: r });
 }
 

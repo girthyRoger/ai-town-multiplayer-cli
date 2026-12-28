@@ -1,5 +1,5 @@
 // Furniture (contract 0.4.23, town-eno.24): what is made of it and where, how a piece is placed and taken up again, and that one that
-// lies on the ground is goods. The rules and the sentences are the server's (convex/aiTown/furnishing.ts in ai-town-multiplayer).
+// lies on the ground is goods. The rules and the sentences are the server's (convex/aiTown/furnishing.ts and seating.ts in ai-town-multiplayer).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -79,6 +79,31 @@ test('how worn a piece is shows where it stands and as it is carried, and what i
 test('help tells how one is made, placed and taken up, and not that beds are built', () => {
   assert.match(topicText('homes').replace(/\s+/g, ' '), /town put workbench puts in what you carry, and town make <piece> makes one/);
   for (const text of [topicText('homes'), topicText('building'), commandText('build')]) assert.doesNotMatch(text, /town build (bed|chest)/);
+});
+
+const table = (more = {}) => ({ id: 'table:5,7', kind: 'table', state: '3 chairs free', sitters: ['Rosa'], freeChairs: 3, text: "Bram's table. Rosa sits there; 3 chairs are free. On it: 2 bread.", actions: [], where: '5-6: 7', cells: [[5, 7], [6, 7]], inReach: true, distance: 1, direction: 'south', ...more });
+
+test('at a table in a house the next steps are to sit, to set out food, and to eat or take what is on it; from further off, to walk there', async () => {
+  const near = (await played({ before: groundView({ things: [table({ actions: ['sit', 'put', 'eat bread', 'grab bread'] })] }) }, ['status'])).out;
+  assert.match(near, /Rosa sits there; 3 chairs are free\. On it: 2 bread/);
+  for (const step of [/town sit +sit down at the table/, /town put table +set the food you carry out on the table/, /town eat bread +eat bread off the table/, /town grab bread +take bread off the table/]) assert.match(near, step);
+  assert.doesNotMatch(near, /draughts/);
+  const far = (await played({ before: groundView({ things: [table({ inReach: false, distance: 4 })] }) }, ['status'])).out;
+  assert.match(far, /town move table/);
+  assert.doesNotMatch(far, /town sit/);
+});
+
+test('sitting down, setting out food, taking it and joining from a chair are told as they are', async () => {
+  const seated = groundView({ me: { seated: true, doing: { kind: 'sitting', text: 'sitting at a table' } }, things: [table({ sitters: ['you', 'Rosa'] })] });
+  const sat = await played({ before: groundView(), after: seated, calls: { sit: { already: false, with: ['Rosa'], text: 'You sit down at the table. Rosa sits there too.' } } }, ['sit']);
+  assert.match(sat.out, /^You sit down at the table\. Rosa sits there too\.\n/);
+  assert.match(sat.out, /town stop +get up from the table/);
+  const put = await played({ before: groundView(), calls: { put: { kind: 'bread', put: 2, told: '2 bread', into: 'table', text: 'On it: 2 bread.' } } }, ['put', 'table']);
+  assert.match(put.out, /^You put 2 bread on the table\. On it: 2 bread\.\n/);
+  const took = await played({ before: groundView(), calls: { grab: { kind: 'bread', taken: 1, told: '1 bread', left: 1, from: 'table', holding: { kind: 'bread', count: 1 } } } }, ['grab', 'bread', '1']);
+  assert.match(took.out, /^You took 1 bread off the table; 1 left there\.\n/);
+  const joins = await played({ before: seated, calls: { joinIn: { name: 'Rosa', members: ['Rosa', 'Finn'], here: true } } }, ['join', 'Rosa']);
+  assert.match(joins.out, /^You are joining Rosa and Finn from where you are\. .* not welcomed within a minute, you stop joining\./);
 });
 
 test('a furnace that is still hot says so, beside whose it is', async () => {
