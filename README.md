@@ -167,7 +167,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town withdraw <kind> [<count>]` | take something out of your own store in reach, into your arms | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town read` | read what can be read in reach (the board) | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town rent [<kind>]` | pay to use what another player lets in reach until morning, or their bed for a night; never more than the price last told | new in 0.19.0 (needs a server with contract 0.4.17) |
-| `town make <what> [<count>]`, `town equip <tool>`, `town unequip <tool>` | make a tool or furniture at a workbench, or metal goods at an anvil; hang a tool on your belt, or take it off | new in 0.20.0 (needs a server with contract 0.4.18); furniture in 0.26.0 (0.4.23) |
+| `town make <what> [<count>]`, `town equip <tool>`, `town unequip <tool>` | make a tool or furniture at a workbench, or metal goods at an anvil; hang a tool on your belt, or take it off | new in 0.20.0 (needs a server with contract 0.4.18); furniture in 0.26.0 (0.4.23), better pieces in 0.33.0 (0.4.28) |
 | `town stairs` | go up or down the stairs next to you, in a smithy, a bakery or a mill; `town move stairs` walks to them | new in 0.30.0 (needs a server with contract 0.4.25) |
 | `town place [<piece>]` | set the piece of furniture you carry in the next free place for one in your own house; `town grab <piece>` takes it up again | new in 0.26.0 (needs a server with contract 0.4.23) |
 | `town notice "<text>"`, `town notice remove` | put up a notice of yours at the board, or take it down | new in 0.20.0 (needs a server with contract 0.4.18) |
