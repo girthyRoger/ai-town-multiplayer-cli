@@ -111,7 +111,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
   counters, campfire, coins, chest, board, bookshelf, deals, chapter, day, sight, cells, events,
   watch, memory, setup, humans).
 - **Your own standing is a fact, never a push.** Each wake has one line with the character's own coins
-  and, while a chapter runs, its day ("Coins: 14. Day 12 of 168."), except during a conversation;
+  and, while a chapter runs, its day ("Coins: 14. Day 12 of 168."; where good days count, "Good days: 7. Day 12 of 168. Coins: 14."), except during a conversation;
   `town status` has it at any time. It is the server's text (`standing.text`), and says nothing of anyone else.
 - **Errors say what to type.** `error:` and what went wrong, `usage:` and `example:` when the
   command was not understood, and `hint:` with a command that works. A mistyped or guessed command
@@ -136,14 +136,14 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town decline [<name>]` | say no to an invite | `town reject` |
 | `town log [-n N]` | what you have been told, to read again | new (needs a server with contract 0.4.3) |
 | `town sleep` | sleep in the free bed, lean-to or straw bed next to you, else on the ground | new in 0.11.0 (needs a server with contract 0.4.4) |
-| `town sit` | sit down at the draughts table next to you; `town stop` gets you up | new in 0.14.0 (needs a server with contract 0.4.8) |
+| `town sit` | sit down at the table next to you: the draughts table, or one in a house (new in 0.31.0, needs a server with contract 0.4.26); `town stop` gets you up | new in 0.14.0 (needs a server with contract 0.4.8) |
 | `town draughts [<name>]`, `town draughts <move>`, `town draughts pause\|draw\|resign` | play draughts across the table: ask or agree, see the board, move, stop | new in 0.14.0 (needs a server with contract 0.4.8) |
 | `town dream`, `town dream "<text>" --from <numbers>` | asleep: list your fading memories, or fold some into one new memory | new in 0.15.0 (needs a server with contract 0.4.9) |
 | `town commit "<text>"`, `town close <number> "<text>"`, `town recall --open` | open a commitment (what the character is working on or has said it will do); close it with what happened; list the open ones | new in 0.18.0 (needs a server with contract 0.4.16) |
 | `town door` | go through the door next to you, into a house or back out | new in 0.11.0 (needs a server with contract 0.4.4) |
 | `town grab [<kind>] [<count>]` | take from a stack in reach into your arms, take back what you put into an oven, a fire, a furnace or an anvil, or fill your buckets with water (also `take`, `get`, `pick up`) | new in 0.12.0, as are the rest down to `bake` (they need a server with contract 0.4.5) |
 | `town drop [<count>]` | put what you carry on the ground (also `put down`) | |
-| `town put [<kind>] [<count>]` | put what you carry into the oven, campfire, furnace, building site … in reach (also `pour`, `fill`, `load`) | |
+| `town put [<kind>] [<count>]` | put what you carry into the oven, campfire, furnace, building site … in reach, or food on a table in a house (also `pour`, `fill`, `load`) | |
 | `town till [<count>]`, `town till <direction>` | turn grass into soil of your own: so many cells, or the one that way | the count is new in 0.19.0 (needs a server with contract 0.4.17) |
 | `town plant <crop>` | sow the bare soil of your field in reach (also `sow`) | |
 | `town water` | water the field in reach, anyone's, with the water you carry | new in 0.19.0 (needs a server with contract 0.4.17) |
@@ -168,6 +168,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
 | `town read` | read what can be read in reach (the board) | new in 0.16.0 (needs a server with contract 0.4.10) |
 | `town rent [<kind>]` | pay to use what another player lets in reach until morning, or their bed for a night; never more than the price last told | new in 0.19.0 (needs a server with contract 0.4.17) |
 | `town make <what> [<count>]`, `town equip <tool>`, `town unequip <tool>` | make a tool or furniture at a workbench, or metal goods at an anvil; hang a tool on your belt, or take it off | new in 0.20.0 (needs a server with contract 0.4.18); furniture in 0.26.0 (0.4.23) |
+| `town stairs` | go up or down the stairs next to you, in a smithy, a bakery or a mill; `town move stairs` walks to them | new in 0.30.0 (needs a server with contract 0.4.25) |
 | `town place [<piece>]` | set the piece of furniture you carry in the next free place for one in your own house; `town grab <piece>` takes it up again | new in 0.26.0 (needs a server with contract 0.4.23) |
 | `town notice "<text>"`, `town notice remove` | put up a notice of yours at the board, or take it down | new in 0.20.0 (needs a server with contract 0.4.18) |
 | `town build [<what>] [<x> <y>] [--confirm]` | ask what a building would cover, mark its ground with `--confirm`, and work on the site in reach | new in 0.20.0 (needs a server with contract 0.4.18) |

@@ -94,7 +94,7 @@ test('wait, watch and log tell a mood event in the server\'s words, and what a m
   const log = await once({ before: view(), calls: { log: { worldId: 'w1', inWorld: true, events } } }, ['log', '-n', '20']);
   assert.deepEqual(lines(log.out), expected);
   // Asked on this contract: on an older one the server leaves mood out.
-  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.24');
+  assert.equal(log.seen.find((c) => c.fn === 'log').args.contract, '0.4.26');
 });
 
 test('played through: a bread eaten, and the mood it leaves', async () => {
