@@ -166,7 +166,7 @@ function needState() {
 // yours that are up in look, and next to the board how many you could take.
 // Contract 0.4.25 (town-1cf.1) adds the stairs in a smithy, a bakery and a mill, town stairs, and on which floor of a building you are.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.30.0', build: 'dev', contract: '0.4.19', asks: '0.4.25' };
+const CLI = { version: '0.33.0', build: 'dev', contract: '0.4.19', asks: '0.4.25' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -930,7 +930,7 @@ const THING_ACTION = {
   cook: (t, food) => (!food || / fish$/.test(food) ? [`town cook${food ? ` ${food}` : ''}`, `cook the ${food ?? 'raw fish'} you carry, into your arms`] : [`town cook ${food}`, `cook ${food} of what is in the ${calledOf(t)}, into your arms`]),
   make: (t, what) => [`town make ${what}`, `make ${isMany(what) ? what : aThing(what)} of what ${t.kind === 'workbench' && !FURNITURE.has(what) ? 'you carry' : `is in the ${t.kind}`}`],
   gut: () => ['town gut', 'gut the raw fish you carry with your knife, so that it keeps longer'],
-  place: (t, piece) => [`town place ${piece}`, 'set it in the next free place for one in this house'],
+  place: (t, piece) => [`town place ${piece}`, 'set it in the next free place for one in here'],
   equip: (t, tool) => [`town equip ${tool}`, 'hang it on your belt'],
   unequip: (t, tool) => [`town unequip ${tool}`, 'take it off your belt, into your arms'],
   chop: () => ['town chop', 'cut down the tree next to you; its wood lies where it stood'],
@@ -1086,7 +1086,7 @@ function inViewBlock(v, { people = Infinity, things = Infinity, places = Infinit
   if (ts.length > shownT.length) lines.push(moreThings(ts.length - shownT.length));
   lines.push(...rows.slice(shownP.length + shownT.length));
   if (pls.length > shownPl.length && places > 0) lines.push(`  and ${pls.length - shownPl.length} more place${pls.length - shownPl.length === 1 ? '' : 's'} further off`);
-  if (map && v.me.inside) lines.push(`  (you are inside ${v.me.inside.name}: you see only this room; its door leads out)`);
+  if (map && v.me.inside) lines.push(`  (you are inside ${v.me.inside.name}: you see only this room; its ${v.me.inside.floor === 'upstairs' ? 'stairs lead down' : 'door leads out'})`);
   else if (map && v.map) lines.push(`  (the map is ${v.map.width} by ${v.map.height} cells: x grows east, y grows south)`);
   return lines;
 }

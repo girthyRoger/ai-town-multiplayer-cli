@@ -455,7 +455,8 @@ nothing (town help campfire, town help shelter).
 
 What there is
 - A smithy (furnace and anvil), a sawmill (saw bench), a mill (millstone), a bakery (oven) and a
-  house (hearth, and places for furniture). Each has a counter (town help counters).
+  house (hearth, and places for furniture). Each has a counter (town help counters). A smithy, a
+  mill and a bakery have a floor above, with places for furniture too (town help homes).
 - A workbench, a campfire, a straw bed and a lean-to are small, and built with bare hands; the
   rest take a hammer on your belt. A mallet, made at a workbench, is one.
 
@@ -530,6 +531,10 @@ From rock to tool, in order. What each thing takes is in the books on mining and
 A house is built as any building is (town help building). It comes with a hearth and a counter,
 and with set places for furniture, which are empty at first: two beds, two chests, a table, four
 chairs, a candlestick and a potted plant.
+A smithy, a bakery and a mill have a home upstairs (town move stairs, then town stairs), with
+places for a bed, a chest, a table, two chairs, a candlestick and a potted plant. All that is said
+here of a house goes for that floor too, but that it has no hearth of its own and is comfortable
+at most. Downstairs is for work, and takes no furniture.
 
 Furniture
 - Making it: next to a workbench, anybody's, with a hammer or a mallet on your belt. town put
@@ -537,7 +542,7 @@ Furniture
   is metal, and made at an anvil. What each takes is in the books on building and on smithing.
 - A piece fills your arms. You walk, talk and eat with it as ever. Dropped, it is anyone's.
 - It is goods: sell it with town trade, or at a counter with town stock. The stand buys none.
-- Placing it: inside your own house, town place sets it in the next free place for one. Only there
+- Placing it: inside your own home, town place sets it in the next free place for one. Only there
   is it of any use. Next to it, town grab <piece> takes it up again: a chest once it is empty, a bed
   while nobody sleeps in it or has paid for the night.
 
@@ -552,21 +557,23 @@ How good a home it is
   told of it as you wake. It goes by how the home is as you fall asleep, so a fire has to be lit
   then, and by the home you sleep in: another of yours adds nothing. On its floor you sleep on the
   ground, as anywhere.
+- A smithy's furnace or a bakery's oven, lit downstairs, is warmth for the home above it, and a fire
+  to sleep by. A mill has none.
 
 Living there
 - The hearth, or fireplace, is used as a campfire is: town put fireplace, town cook. It stays when
   it is out. Falling asleep by it while it is lit does what a campfire does (town help day).
-- A chest in your house is yours alone, and has no limit: town store, town deposit, town withdraw
+- A chest in your home is yours alone, and has no limit: town store, town deposit, town withdraw
   next to it. While the house stands and is used, nobody else can open it.
 - You sleep free in your own beds.
 
 Letting a bed
 - Next to your bed, town price <coins> says what a night in it costs. town price none lets nobody.
   The coins are yours, also while you are away.
-- To sleep in another's bed, look for a house that has one to let: town status says it of a
-  house in view, and the board lists all of them (town read), each with how good a home it is in.
-  Inside, next to the bed, town rent pays for the night; then, once you are tired, town sleep. It
-  is yours until you have slept in it.
+- To sleep in another's bed, look for a building that has one to let: town status says it of
+  one in view, and whether it is upstairs, and the board lists all of them (town read), each with
+  how good a home it is in. Anyone may walk in and go up. Next to the bed, town rent pays for the
+  night; then, once you are tired, town sleep. It is yours until you have slept in it.
 ```
 
 ## A straw bed and a lean-to
@@ -687,7 +694,7 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 - What is in your store is told only by town store, and by town deposit and town withdraw for
   the kind they move. town status and the wakes do not say it.
 - town move chest walks to it when it is in view.
-- This is the chest in the public house. One you build in your own house is another store,
+- This is the chest in the public house. One you place in your own home is another store,
   with no limit (town help homes).
 ```
 
@@ -1373,7 +1380,7 @@ WHAT HAPPENS
   put into an oven, a fire, a furnace or an anvil yourself and is still in there you can take back,
   and out of those in a building of your own, or in one that is nobody's any more, all there is.
   Wood on a fire stays there, and water is not taken back.
-  A piece of furniture that stands in its place in your house you take up by its name, into empty
+  A piece of furniture that stands in its place in your home you take up by its name, into empty
   arms: town grab bed. In a building that is nobody's any more, anyone can.
   town grab water, at the edge of open water, fills both your buckets, one in each hand. It takes
   no time and ends nothing you are doing.
@@ -1867,7 +1874,7 @@ WHAT HAPPENS
   
   A campfire and a workbench are built with bare hands, in one go: town build campfire puts it on
   a free cell in reach, with no cell to name. Beds, chests and other furniture are not built: town
-  make makes them, and town place sets them in your house (town help homes).
+  make makes them, and town place sets them in your home (town help homes).
   
   A straw bed (5 wheat) and a lean-to (20 wood) are built with bare hands too, with no cell to
   name: the straw bed beside you, or into a lean-to of yours that has no straw, and the lean-to
@@ -2128,7 +2135,7 @@ SEE ALSO
 ### town place
 
 ```text
-Set the piece of furniture you carry in its place, in your own house.
+Set the piece of furniture you carry in its place, in your own home.
 
 USAGE
   town place [<piece>]
@@ -2138,18 +2145,20 @@ EXAMPLES
   town place bed
 
 WHAT HAPPENS
-  It goes in the next free place that the house has for such a piece, and you name no cell. It takes
-  no time. Only there is it of any use: nobody sleeps in a bed that is carried or lies on the ground,
-  and a chest that lies there holds nothing.
+  It goes in the next free place that your house has for such a piece, or the upstairs of your
+  smithy, bakery or mill, and you name no cell. It takes no time. Only there is it of any use: nobody
+  sleeps in a bed that is carried or lies on the ground, and a chest that lies there holds nothing.
   
-  Next to it, town grab <piece> takes it up again, into empty arms. What is placed in your house
+  Next to it, town grab <piece> takes it up again, into empty arms. What is placed in your home
   is yours; what lies on the ground is anyone's.
 
 REFUSED WHEN
-  you carry no furniture                  the refusal says what you carry
-  you are not in a house of yours         town door, next to its door
-  every place for such a piece is taken   the refusal says how many there are
-  you are in a conversation               town leave
+  you carry no furniture                        the refusal says what you carry
+  you are not in a house of yours               town door, next to its door
+  you are downstairs in a smithy, a bakery or a mill
+                                                town move stairs, then town stairs
+  every place for such a piece is taken         the refusal says how many there are
+  you are in a conversation                     town leave
 
 SEE ALSO
   town make, town grab, town help homes
@@ -2688,7 +2697,7 @@ EXAMPLES
 
 WHAT HAPPENS
   Lists each kind of thing the store takes: how many of it you have there and the most it holds
-  of it for you, and whether food there is fresh or stale. A store in your own house has no such
+  of it for you, and whether food there is fresh or stale. A store in your own home has no such
   limit, and lists only what is in it. In reach is your own
   cell or one of the 8 around it. It takes no time and ends nothing you are doing.
 
@@ -2808,7 +2817,7 @@ EXAMPLES
 
 WHAT HAPPENS
   It is for one thing of yours in reach: what is fitted in your building, by the day, or a bed in
-  your house or your lean-to, by the night. Until you set a price nobody else may use it. Others pay
+  your home or your lean-to, by the night. Until you set a price nobody else may use it. Others pay
   with town rent, while you are there or away, and the coins are yours. town price none lets nobody
   else use it; whoever has paid may still. It takes no time and ends nothing you are doing.
 
