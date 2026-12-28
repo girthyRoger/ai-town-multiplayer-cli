@@ -25,6 +25,21 @@ test('going in, and what is inside, is refused with how the house is mended, and
   }
 });
 
+test('a book that is behind the boards is no step to take, as a hint or under Next, until the house is open', async () => {
+  const told = (rest) => `You're not carrying any raw fish. The book "Still Waters: An Angler's Notes" (fishing)${rest}`;
+  const shut = told(' tells what to make gutted fish of, at the bookshelf in the public house, once it is open: it is boarded up, and 30 wood mend it.');
+  const refused = async (text) => (await played({ before: groundView(), calls: { gut: { refuse: text } } }, ['gut'])).err;
+  const err = await refused(shut);
+  assert.ok(err.startsWith(`error: ${shut}\n`), err);
+  assert.doesNotMatch(err, /town (buy|read)/);
+  assert.match(await refused(told(', at the bookshelf in the public house, tells what to make gutted fish of.')), /\nhint: town buy fishing    at the bookshelf in the public house\n$/);
+  const events = [{ seq: 6, at: 1797728700000, kind: 'worked', text: shut, wakes: true }];
+  const listen = (args) => (args.done ? idle : { ...idle, events, upTo: 6, wake: { reasons: ['salient'], why: events, more: [], heard: [], talking: [], needs: {}, effects: [] } });
+  const { out } = await played({ before: groundView(), calls: { listen } }, ['wait', '--timeout', '1']);
+  assert.ok(out.includes(shut), out);
+  assert.doesNotMatch(out, /town buy fishing/);
+});
+
 test('the look has it in one line, with what it still wants; Next offers the repair where the server says it can be done, and else the walk there', async () => {
   const near = (await played({ before: groundView({ things: [boardedHouse(18)] }) }, ['look'])).out;
   assert.ok(near.includes(`${boardedText(18).slice(0, -1)}, in reach (town repair)\n`), near);

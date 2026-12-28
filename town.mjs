@@ -1358,8 +1358,10 @@ function nextSteps(v, { all = false, commit = null } = {}) {
 /**
  * The books that the town's sentence sends one to, as steps: `The book "Hammer and Tongs" (smithing), at the bookshelf in the public
  * house, tells …` is one to buy, and `Your copy of "…" (smithing) says …: it is read at the bookshelf …` one to read. By its word, and where.
+ * None is, where the sentence says that one can't go in there yet: `…, at the bookshelf in the public house, once it is open: …` (town-b4k.10).
  */
-const bookSteps = (text) => [...text.matchAll(/(Your copy of|The book) "[^"]+" \((\w+)\)[^.]*? at (the bookshelf in [^.,]+)/g)]
+const bookSteps = (text) => [...text.matchAll(/(Your copy of|The book) "[^"]+" \((\w+)\)[^.]*? at (the bookshelf in [^.,]+)(, once it is open)?/g)]
+  .filter(([, , , , notYet]) => !notYet)
   .map(([, whose, book, place]) => [`town ${whose === 'The book' ? 'buy' : 'read'} ${book}`, `at ${place}`]);
 /** With the books that these answers or events name, but for what a player said. */
 const withBooks = (steps, told) => {
