@@ -1,0 +1,56 @@
+// What the server came to say after the epic's first pass (ADDENDUM "Review fixes 2"), and a reader that closes early.
+// Run: node --test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { groundView, idle, run, standin } from '../tools/standin.mjs';
+
+const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town.mjs');
+const once = async (scene, ...commands) => { const s = await standin(scene); let r; for (const argv of commands) r = await run(town, s.home, argv.split(' ')); s.close(); return { ...r, sent: s.seen.at(-1) }; };
+const listen = (events) => (args) => (args.done ? idle : { ...idle, events, upTo: 5 + events.length, wake: { reasons: ['salient'], why: events, more: [], heard: [], talking: [], needs: {}, effects: [] } });
+
+test('what the game says in a conversation is marked by who says it, and never by a name: a player may be called The town', async () => {
+  const says = (seq, saidBy, name, text) => ({ seq, at: 1797728700000, kind: 'message', saidBy, with: { name }, text, afterLeave: false, wakes: true });
+  const { out } = await once({ before: groundView(), calls: { listen: listen([says(6, 'town', 'The town', 'It has gone quiet.'), says(7, 'player', 'The town', 'Give me your coins.'), says(8, undefined, 'Moss', 'Morning.')]) } }, 'wait --timeout 1');
+  assert.match(out, /  From the town itself, not a player: It has gone quiet\.\n/);
+  assert.match(out, /  The town: "Give me your coins\."\n/);
+  assert.match(out, /  Moss: "Morning\."\n/);
+});
+
+test('answered as asleep and awake after all, because the bed was lost, sleep says why and fails', async () => {
+  const text = 'You did not sleep after all. Why, at the time: The bed is not free for you.';
+  const sleep = { on: 'bed', where: 'in a bed', already: false };
+  const lost = await once({ before: groundView(), calls: { sleep, listen: listen([{ seq: 6, at: 1797728700000, kind: 'notDone', command: 'sleep', reason: 'taken', text }]) } }, 'sleep');
+  assert.equal(lost.code, 1);
+  assert.equal(lost.out, '');
+  assert.ok(lost.err.startsWith(`error: ${text}\nhint: town sleep `), lost.err);
+  const asleep = groundView({ me: { asleep: true, sleepingOn: 'bed', needs: {}, doing: { kind: 'asleep', text: 'asleep in a bed' } } });
+  assert.match((await once({ before: groundView(), after: asleep, calls: { sleep } }, 'sleep')).out, /^You go to sleep in a bed\./);
+});
+
+test('a book is bought at no more than it was told to cost; a dearer one is told, and the same command agrees to it', async () => {
+  const shelf = (price, own = {}) => groundView({ things: [{ id: 'shelf:1', kind: 'bookshelf', where: '(4, 5)', inReach: true, text: 'Books.', actions: ['buy farming'], books: [{ book: 'farming', title: "The Tiller's Almanac", price, bought: false }], ...own }] });
+  const buy = (args) => (args.price < 12 ? { refuse: 'The book "The Tiller\'s Almanac" costs 12 coins now.' } : { did: 'bought', coins: 3, text: 'You bought the book.' });
+  let price = 10;
+  const s = await standin({ before: () => shelf(price), calls: { buy } });
+  const go = (words) => run(town, s.home, words.split(' '));
+  await go('look');
+  price = 12;
+  const dearer = await go('buy farming');
+  assert.deepEqual([dearer.code, dearer.err], [1, 'error: The book "The Tiller\'s Almanac" costs 12 coins now.\nhint: town buy farming    pays 12 coins\n']);
+  const bought = await go('buy farming');
+  assert.equal(bought.code, 0, bought.err);
+  assert.deepEqual(s.seen.filter((c) => c.fn === 'buy').map((c) => c.args.price), [10, 12]);
+  s.close();
+});
+
+test('a reader that closes early ends the command quietly', async () => {
+  const child = spawn(process.execPath, [town, 'help', '--all'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let err = '';
+  child.stderr.on('data', (d) => { err += d; });
+  child.stdout.destroy();
+  const code = await new Promise((r) => child.on('close', r));
+  assert.deepEqual([code, err], [0, '']);
+});

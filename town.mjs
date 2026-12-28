@@ -70,6 +70,8 @@ const misuse = (msg, command, o = {}) => fail(msg, { exit: EXIT_USAGE, command, 
 const needHuman = (msg, o = {}) => fail(msg, { exit: EXIT_HUMAN, ...o });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const out = (s) => process.stdout.write(s.endsWith('\n') ? s : s + '\n');
+// Whoever reads the output may close it early (town log | head): there is nobody left to tell, and nothing has failed.
+for (const stream of [process.stdout, process.stderr]) stream.on('error', (e) => { if (['EPIPE', 'EOF'].includes(e.code)) process.exit(); throw e; });
 
 // ---------- state file ----------
 const stateDir = process.env.TOWN_HOME ? path.resolve(process.env.TOWN_HOME) : path.resolve('.town');
@@ -739,9 +741,10 @@ const leftMsgLine = (m) => `${m.authorName} (after you left): "${m.text}"`;
 // An owner may change a price at any time. So `town rent` and `town buy` pay no more than what was last told in reach, which is
 // kept in this folder: what `rent` and `buy` call it, and the price.
 const pricesIn = (v) => {
-  const near = (v.things || []).filter(inReach), rent = {};
+  const near = (v.things || []).filter(inReach), rent = {}, books = {};
   for (const t of near) if (t.rent && !t.rent.paid) rent[calledOf(t)] ??= t.rent.price; // of two alike the nearest, as the town takes them
-  return { rent, buy: forSale(near) };
+  for (const { book, title, price, bought } of near.flatMap((t) => t.books ?? [])) if (!bought) books[book] = books[title.toLowerCase()] = price;
+  return { rent, buy: { ...forSale(near), ...books }, each: Object.keys(forSale(near)) };
 };
 function notePrices(v) {
   const s = latestState(), prices = pricesIn(v);
@@ -758,7 +761,7 @@ async function atToldPrice(command, kind, send) {
     const v = price !== undefined && / now\.$/.test(e.message) ? await after() : null, asked = v && priceIn(pricesIn(v));
     if (asked > price) {
       notePrices(v);
-      e.hint = [`${['town', command, ...pos].join(' ')}    pays ${coins(asked)}${command === 'buy' ? ' each' : ''}`];
+      e.hint = [`${['town', command, ...pos].join(' ')}    pays ${coins(asked)}${command === 'buy' && pricesIn(v).each.includes(kind.toLowerCase()) ? ' each' : ''}`];
     }
     throw e;
   }
@@ -1477,7 +1480,8 @@ function eventText(e) {
     case 'accepted': return `${w} accepted your invite; ${e.here ? 'you can talk from where you are' : 'you are walking to each other'}.`;
     case 'talking': return `You are now talking with ${w}, at ${xy(e.position)}. ` + (e.role === 'inviter' ? 'You speak first.' : `${w} speaks first.`);
     case 'quiet': return `${w} hasn't said anything yet; you can start.`;
-    case 'message': return e.afterLeave ? leftMsgLine({ authorName: w, text: e.text }) : msgLine({ authorName: w, text: e.text });
+    // The game's own words in a conversation stand as they are; what a player said is quoted, whatever they are called (contract 0.4.18).
+    case 'message': return e.saidBy === 'town' ? `From the town itself, not a player: ${teach(e.text)}` : e.afterLeave ? leftMsgLine({ authorName: w, text: e.text }) : msgLine({ authorName: w, text: e.text });
     case 'partnerLeft': return e.secondsLeft > 0 ? `${w} left the conversation. You can still reply until you leave, for up to ${e.secondsLeft}s.` : `${w} left the conversation.`;
     case 'ended': return endingText(e) + alsoFelt(e) + (e.canRemember ? ` ${REMEMBER_HINT}` : '');
     case 'removed': return `You are no longer in the town (removed for being idle).${alsoDropped(e)}`;
@@ -2664,11 +2668,19 @@ async function cmdEat() {
 async function cmdSleep() {
   const r = await mutate('sleep', because());
   const view = await confirm((v) => !!v.me.asleep, 3000).then((c) => c.view, () => null);
-  // The reply is given before the town has laid you down, so where you do sleep is said by how things stand after.
+  // The reply is given before the town has laid you down: the bed may be lost to another meanwhile, and then you are not asleep.
+  if (view && !view.me.asleep) await notAsleep();
+  // And where you do sleep is said by how things stand after.
   const on = view?.me.sleepingOn;
   if (on && on !== r.on) Object.assign(r, { on, where: on === 'bed' ? 'in a bed' : 'on the ground' });
   done(view, [r.already ? `You are already asleep ${r.where}.` : `You go to sleep ${r.where}. You wake when you are rested, or when you become starving, weak or dying; town stop gets you up sooner.`, droppedLine(r),
     r.fading ? `You have ${r.fading} fading memories to go over while you sleep: town dream` : ''].filter(Boolean), { json: r });
+}
+
+/** Told that you sleep, and awake after all: why, in the town's sentence (the event `notDone`), with whatever else waited. */
+async function notAsleep() {
+  const news = await newEvents(), why = news.find((e) => e.kind === 'notDone' && e.command === 'sleep');
+  fail(why ? eventText(why) : 'You are not asleep.', { context: since(news.filter((e) => e !== why)), hint: ['town sleep     in a free bed next to you, else on the ground', 'town status    shows where you are and what you can do'] });
 }
 
 // Sit down at the draughts table next to you (town-7lw.1), on the nearest free chair.
