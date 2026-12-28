@@ -96,7 +96,7 @@ test('cooked fish is eaten, and named wherever goods are (town-8lk.4 criteria 10
   assert.match(seen.out, /carrying 2 cooked fish \(fresh\)/);
   assert.doesNotMatch(seen.out, /no berry bush/);
   const eat = await once({ before: view(), after: view({ me: { eating: { kind: 'cooked fish' }, doing: { kind: 'eating', text: 'eating cooked fish' } } }), calls: { eat: { kind: 'cooked fish', already: false } } }, ['eat', 'cooked', 'fish']);
-  assert.deepEqual([sent(eat, 'eat'), eat.out.split('\n')[0]], [[{ food: 'cooked fish' }], 'You start eating a cooked fish. You are told when it is eaten; if you move, talk or stop before that, it is untouched.']);
+  assert.deepEqual([sent(eat, 'eat'), eat.out.split('\n')[0]], [[{ food: 'cooked fish' }], 'You start eating a cooked fish. You are told when it is eaten; if you move or stop before that, it is untouched.']);
   const which = await once({ before: view(), calls: { eat: { refuse: 'Say what to eat. What works here: town eat cooked fish, town eat berries.' } } }, ['eat']);
   assert.match(which.err, /\nhint: town eat cooked fish\n {6}town eat berries\n$/);
   const out = await once({ before: view({ things: [chest(['store'])] }), calls: { withdraw: { kind: 'cooked fish', withdrawn: 2, from: 'chest', store: { kind: 'cooked fish', count: 13, holds: 15, freshness: 'fresh' }, holding: COOKED } } }, ['withdraw', 'cooked', 'fish', '2']);
