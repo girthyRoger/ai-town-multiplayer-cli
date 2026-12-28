@@ -1,4 +1,4 @@
-// The stairs in a smithy, a bakery and a mill (contract 0.4.24, town-1cf.1): that they are offered, taken, and told as the way they lead.
+// The stairs in a smithy, a bakery and a mill (contract 0.4.25, town-1cf.1): that they are offered, taken, and told as the way they lead.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';

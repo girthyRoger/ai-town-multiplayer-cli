@@ -162,9 +162,11 @@ function needState() {
 // in look, and the debts for them, which have no day.
 // Contract 0.4.22 (town-eno.20) tells what life you are used to (`usedTo`): in look and character, and as an event when it changes.
 // Contract 0.4.23 (town-eno.24) adds furniture: made at a workbench or an anvil, carried and dealt in as goods, and set in its place in one's own house with town place.
-// Contract 0.4.24 (town-1cf.1) adds the stairs in a smithy, a bakery and a mill, town stairs, and on which floor of a building you are.
+// Contract 0.4.24 (town-g8u.23) adds jobs for anyone on the board: town hire anyone, town hire cancel <number> and town job take <number>; those of
+// yours that are up in look, and next to the board how many you could take.
+// Contract 0.4.25 (town-1cf.1) adds the stairs in a smithy, a bakery and a mill, town stairs, and on which floor of a building you are.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.26.0', build: 'dev', contract: '0.4.19', asks: '0.4.24' };
+const CLI = { version: '0.27.0', build: 'dev', contract: '0.4.19', asks: '0.4.25' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -380,14 +382,16 @@ let speaks = CLI.asks;
 const knowsShelter = () => additionOf(speaks) >= 20;
 // Every player call carries the access token and a contract. A server checks it before it does anything, so a call that is refused for it
 // can be sent again on the one that is served.
-async function call(kind, fn, args = {}) {
+// `since`: the addition that these args came with, for what an older server would take for something else; it is then not sent, and `lacks` says what is not there.
+async function call(kind, fn, args = {}, { since = 0, lacks } = {}) {
   const asked = speaks;
-  try { return await callOn(asked, kind, fn, args); } catch (e) {
+  if (additionOf(asked) >= since) try { return await callOn(asked, kind, fn, args); } catch (e) {
     if (!(e instanceof VersionMismatch) || asked === CLI.contract || e.update !== 'server') throw e;
     const served = servedNeeded(e.served);
     if (!served) throw mismatch('server', e.served);
     speaks = served;
   }
+  if (additionOf(speaks) < since) fail(`This town's server has no ${lacks} yet: the host needs to update it.`);
   return callOn(speaks, kind, fn, args);
 }
 // The token is renewed shortly before it lapses, and once more if the server says it has.
@@ -605,7 +609,7 @@ async function cmdLogout() {
 let streaming;
 let inTown; // and whether this character is in the town, from the same look
 const look = (args) => call('query', 'look', args).then((v) => { if (v?.me) { streaming = !!v.me.streaming; inTown = !!v.me.inWorld; } return v; });
-const mutate = (fn, args) => call('mutation', fn, args);
+const mutate = (fn, args, since) => call('mutation', fn, args, since);
 
 // Poll `look` until pred(view) is true or ~5s pass. Returns {view, ok}.
 async function confirm(pred, ms = 5000) {
@@ -931,7 +935,7 @@ const THING_ACTION = {
   sell: (t) => { const order = orderFor(t); return ['town sell', order ? `bring ${manyOf(order)} that ${order.who} asks for here, and be paid ${coins(order.price)} each at once` : t.kind === 'counter' ? 'bring what you carry to whoever asks for it here, and be paid at once' : `sell what you carry at the ${t.kind}`]; },
   rent: (t) => [`town rent ${calledOf(t)}`, `pay ${t.rent ? coins(t.rent.price) : 'the fee'} ${isBed(t) ? `for a night in the ${t.kind}` : `to use the ${t.kind} until morning`}`],
   notice: () => ['town notice "<title>" "<description>"', 'put up a notice of yours, in place of the one before'],
-  read: (t, book) => (t.kind === 'town map' ? ['town read map', 'read the map of the town'] : book ? [`town read ${book}`, `read the book "${titleOf(t, book)}"`] : ['town read', `read the ${t.kind}`]),
+  read: (t, book) => (t.kind === 'town map' ? ['town read map', 'read the map of the town'] : book ? [`town read ${book}`, `read the book "${titleOf(t, book)}"`] : ['town read', `read the ${t.kind}${t.kind === 'board' && t.jobsToTake ? `: ${t.jobsToTake === 1 ? 'a job is' : `${t.jobsToTake} jobs are`} there for anyone to take` : ''}`]),
   buy: (t, what) => [`town buy ${what}`, t.kind === 'counter' ? `buy ${isMany(what) ? 'some' : 'one'} ${what} at the ${t.kind}${forSale([t])[what] ? `, for ${coins(forSale([t])[what])}` : ''}; with a number, that many` : `buy the book "${titleOf(t, what)}"`],
   store: (t) => ['town store', `see what is in your store in the ${t.kind}`],
   deposit: (t) => ['town deposit', `put what you carry into your store in the ${t.kind}`],
@@ -1368,7 +1372,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
     const farm = (v.things || []).filter(isFarm);
     // A bed is rented and let as an oven is; sleeping in it is below.
     for (const t of (v.things || []).filter((x) => isFarm(x) || isBed(x) || FURNITURE.has(x.kind))) {
-      for (const [command, does] of commandsAt({ ...t, carrying: me.carrying, actions: t.actions?.filter((a) => a !== 'pay' && a !== 'collect') })) add(command, does);
+      for (const [command, does] of commandsAt({ ...t, carrying: me.carrying, jobsToTake: me.jobsToTake, actions: t.actions?.filter((a) => a !== 'pay' && a !== 'collect') })) add(command, does);
       boardSteps(t, me, add);
     }
     // And the walk to the nearest one, of a kind that is not in reach.
@@ -2195,7 +2199,9 @@ const offerLines = (v) => {
 // which the server says next to the board, and elsewhere only that there is something.
 const debtLines = (v) => (v.me.debts?.length ? ['Debts:', ...v.me.debts.map((d) => `  ${debtSays(d.number, d.text)}`)] : []);
 // Your jobs (town-g8u.22), each with what you can do about it now; and whose fields you may work, and who may work yours (town-g8u.20).
-const jobLines = (v) => (v.me.jobs?.length ? ['Jobs:', ...v.me.jobs.map(jobLine)] : []);
+// Those of yours on the board that nobody has taken (town-g8u.23) come first.
+const jobLines = (v) => (v.me.jobs?.length || v.me.jobPosts?.length ? ['Jobs:', ...(v.me.jobPosts || []).map(postLine), ...(v.me.jobs || []).map(jobLine)] : []);
+const postLine = (p) => `  Job ${p.number}: ${p.text} (town hire cancel ${p.number})`;
 /** Printed as it came: it may quote the hirer's own words. */
 const jobLine = (j) => `  Job ${j.number}: ${j.text}${j.actions?.length ? ` (${j.actions.filter((a) => JOB_DOES[a]).map((a) => jobCommand(a, j.number)).join(', ')})` : ''}`;
 const allowedLines = (v) => (v.me.allowed?.length ? ['Allowed:', ...v.me.allowed.map((a) => `  ${teach(a.text)}`)] : []);
@@ -2741,12 +2747,15 @@ async function offerDone(r, said) {
   const standing = new Set((view?.me.offers || []).map((o) => o.id));
   done(view, [said], { news: news.filter((e) => !(e.kind === 'tradeOffer' && e.with?.name === r.with && !standing.has(e.offer))), json: r });
 }
+// Jobs for anyone, on the board (town-g8u.23).
+const POSTS = { since: 24, lacks: 'jobs on the board' };
 async function cmdHire() {
   if (!pos.length) misuse('Hire whom, and for what?', 'hire');
   const cancels = /^cancel$/i.test(pos[0]);
-  if (cancels && pos.length > 1) misuse('town hire cancel takes no name: it takes back the offer you have out.', 'hire', { hint: ['town hire cancel'] });
-  const args = cancels ? { cancel: true } : hireAsked(pos);
-  const r = await coinsCall(() => mutate('hire', args));
+  const number = cancels && pos.length === 2 && /^\d+$/.test(pos[1]) ? Number(pos[1]) : undefined;
+  if (cancels && pos.length > 1 && number === undefined) misuse('town hire cancel takes no name: alone it takes back the offer you have out, and with the number of a job it takes that one off the board.', 'hire', { hint: ['town hire cancel'] });
+  const args = cancels ? { cancel: true, ...(number === undefined ? {} : { job: number }) } : hireAsked(pos);
+  const r = await coinsCall(() => mutate('hire', args, number !== undefined || /^any(one|body)$/i.test(args.name ?? '') ? POSTS : undefined));
   await offerDone(r, r.text); // it quotes your own words
 }
 
@@ -2759,7 +2768,9 @@ async function cmdJob() {
   const first = words[0]?.toLowerCase();
   if (first === 'take' || first === 'decline') {
     const name = words.slice(/^from$/i.test(words[1] ?? '') ? 2 : 1).join(' ');
-    const r = await coinsCall(() => mutate('job', { what: first, ...(name ? { name } : {}) }));
+    // No character's name is a number: that is a job on the board.
+    const posted = first === 'take' && /^\d+$/.test(name);
+    const r = await coinsCall(() => mutate('job', { what: first, ...(posted ? { job: Number(name) } : name ? { name } : {}) }, posted ? POSTS : undefined));
     return offerDone(r, r.text);
   }
   const number = /^\d+$/.test(words.at(-1) ?? '') ? Number(words.pop()) : undefined;
@@ -2767,7 +2778,7 @@ async function cmdJob() {
   const what = says ? JOB_SAYS[says] : 'show';
   if (!what) misuse(`town job does not know "${words.join(' ')}".`, 'job');
   const r = await coinsCall(() => mutate('job', { what, ...(number === undefined ? {} : { job: number }) }));
-  done(await after(), what === 'show' ? (r.jobs.length ? ['Your jobs this chapter:', ...r.jobs.map(jobLine)] : [r.text]) : [r.text], { news: what === 'show' ? [] : await newEvents(), json: r });
+  done(await after(), what === 'show' ? (r.jobs.length || r.posts ? ['Your jobs this chapter:', ...(r.posts || []).map(postLine), ...r.jobs.map(jobLine)] : [r.text]) : [r.text], { news: what === 'show' ? [] : await newEvents(), json: r });
 }
 
 // Who may work your fields (town-g8u.20), until you take it back.
@@ -3777,6 +3788,8 @@ function commandAt(text, replaces) {
   // `town wait`, `town trade` and `town job` have words of their own.
   if (name === 'wait') args = /^ (?:until (?:someone comes|<name> is free|berries|hungry|lonely|tired)|for a while)/.exec(rest)?.[0] ?? args;
   if (name === 'trade') args = /^ (?:cancel|accept|decline)\b/.exec(rest)?.[0] ?? args;
+  if (name === 'move') args = /^ board\b/.exec(rest)?.[0] ?? args;
+  if (name === 'hire') args = /^ cancel(?: \d+)?\b/.exec(rest)?.[0] ?? args;
   if (name === 'job') args = /^ (?:take|decline|(?:started|done|accept|call off|keep)(?: \d+)?)\b/.exec(rest)?.[0] ?? args;
   // What only the player can choose is left open, so the hint still reads as a command.
   const open = args ? '' : name === 'say' ? ' "…"' : ['invite', 'join', 'move'].includes(name) ? ' <name>' : '';
