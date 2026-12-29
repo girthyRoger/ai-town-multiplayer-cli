@@ -172,7 +172,7 @@ function needState() {
 // Contract 0.4.29 (town-g8u.24) adds changing what two have agreed on, a job or a debt: town change, town agree and town keep; and in look what is asked and not answered.
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.37.1', build: 'dev', contract: '0.4.19', asks: '0.4.31' };
+const CLI = { version: '0.38.0', build: 'dev', contract: '0.4.19', asks: '0.4.31' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -1879,6 +1879,97 @@ const alreadyWatching = (r) => fail(
   `Already watching (since ${hhmmss(r.since)}, last event #${r.delivered}): wakes keep arriving there, so there is nothing to start.`,
   { context: ['If you can no longer see that output, take over with --replace, started where its lines wake you (with Claude Code, the Monitor tool), never as a background Bash command. If no line of a running command wakes you, use town wait.'],
     hint: ['town watch --replace    carries on after the last event delivered', 'town wait               blocks once; the watch waits meanwhile'] });
+// ---------- news (town-v4u.10) ----------
+// How a watch or a wait learns there is something to ask for. Where it can, it holds the server's sync connection
+// (a WebSocket) and subscribes to `news:latest`, whose answer changes when the player has an event, does something
+// else, or their listening changes hands; only then, and every NEWS_QUIET for what comes with time alone, is `listen`
+// called. `news:keep` holds the listener meanwhile, as the calls of `listen` did. Without a connection (a Node with
+// no WebSocket, a server with no `news`, a network that lets none through, a line that dropped) it is as it was:
+// `listen` once a second. Either way `listen` decides what the player is told.
+// A paused watch asks a little oftener: a wait that was killed lets go only by its hold running out.
+const NEWS_PAUSED = 5000;
+const NEWS_QUIET = 20000, NEWS_KEEP = 2000, NEWS_SILENT = 45000, SYNC_VERSION = '1.51.1';
+const news = (() => {
+  let ws = null, live = false, gone = false, closed = true, version = 0, last, token, tries = 0, heardAt = 0, requests = 0, again = null, keeper = null, began = false, everLive = false;
+  const keeping = new Set(), waiting = new Set();
+  const changed = () => { version++; for (const w of [...waiting]) w(); };
+  const send = (m) => { try { ws?.send(JSON.stringify(m)); } catch {} };
+  const drop = () => {
+    const was = ws;
+    ws = null;
+    if (live) { live = false; changed(); }
+    // Never once through, five times over: a network that lets no such connection through. Ask as before.
+    else if (!everLive && tries >= 5) gone = true;
+    try { was?.close(); } catch {}
+    if (!closed && !gone && !again) { again = setTimeout(() => { again = null; open(); }, Math.min(30000, 1000 * 2 ** tries++)); again.unref?.(); }
+  };
+  function open() {
+    if (closed || gone || ws) return;
+    let mine;
+    try {
+      const a = accessFor(state.url);
+      const at = `${state.url.replace(/^http/, 'ws').replace(/\/+$/, '')}/api/${SYNC_VERSION}/sync`;
+      mine = ws = new WebSocket(at, a.source ? { headers: { 'CF-Access-Client-Id': a.id, 'CF-Access-Client-Secret': a.secret } } : undefined);
+    } catch { gone = true; return; }
+    token = state.accessToken;
+    heardAt = Date.now();
+    mine.onopen = () => {
+      if (ws !== mine) return;
+      send({ type: 'Connect', sessionId: randomUUID(), connectionCount: tries, lastCloseReason: tries ? 'reconnect' : 'InitialConnect', clientTs: Date.now() });
+      send({ type: 'ModifyQuerySet', baseVersion: 0, newVersion: 1, modifications: [{ type: 'Add', queryId: 0, udfPath: 'news:latest', args: [{ token }] }] });
+    };
+    mine.onmessage = (e) => {
+      if (ws !== mine) return;
+      heardAt = Date.now();
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === 'TransitionChunk') return changed();
+      if (m.type !== 'Transition') { if (m.type === 'FatalError' || m.type === 'AuthError') drop(); return; }
+      for (const q of m.modifications ?? []) {
+        // A server with no `news`: nothing to subscribe to, so ask as before.
+        if (q.type !== 'QueryUpdated') { gone = true; return drop(); }
+        const now = JSON.stringify(q.value ?? null);
+        tries = 0;
+        if (!live) { live = everLive = true; last = now; changed(); } else if (now !== last) { last = now; changed(); }
+      }
+    };
+    mine.onclose = mine.onerror = () => { if (ws === mine) drop(); };
+  }
+  const tick = () => {
+    if (!ws) return;
+    // A line gone quiet without closing, or a sign-in renewed since: begin again.
+    if (Date.now() - heardAt > NEWS_SILENT || (state && token !== state.accessToken)) return drop();
+    if (live) for (const listener of keeping) send({ type: 'Mutation', requestId: requests++, udfPath: 'news:keep', args: [{ token, listener }] });
+  };
+  return {
+    /** Begin, for a command that goes on listening. Without a WebSocket (Node before 22) nothing begins. */
+    start() {
+      if (!closed || typeof WebSocket !== 'function' || process.env.TOWN_NO_NEWS) return;
+      closed = false;
+      began = true;
+      keeper = setInterval(tick, NEWS_KEEP);
+      keeper.unref?.();
+      open();
+    },
+    stop() { closed = true; clearInterval(keeper); clearTimeout(again); again = null; const was = ws; ws = null; live = false; try { was?.close(); } catch {} },
+    began: () => began,
+    /** Hold this listener while subscribed; `false` lets it go. */
+    keep(id, on = true) { on ? keeping.add(id) : keeping.delete(id); },
+    /** What there has been so far: taken before a `listen`, it tells `pause` whether anything came since. */
+    mark: () => version,
+    /** Until there may be news since `mark`: subscribed, until told so or `quiet` passes; else `ms`, as before. Never longer than `most`. */
+    pause(ms, mark, { quiet = NEWS_QUIET, most = Infinity } = {}) {
+      if (!live) return sleep(Math.max(0, Math.min(ms, most)));
+      if (version !== mark) return Promise.resolve();
+      return new Promise((resolve) => {
+        const done = () => { clearTimeout(timer); waiting.delete(done); resolve(); };
+        const timer = setTimeout(done, Math.max(0, Math.min(quiet, most)));
+        waiting.add(done);
+      });
+    },
+  };
+})();
+
 // The watcher's player is no longer in the town (town-bdq).
 const LEFT_TOWN = 'You left the town; the watch has stopped.';
 const REMADE_TOWN = 'You are not in the town as it is now: town enter walks in. The watch has stopped.';
@@ -1889,7 +1980,7 @@ const REMADE_TOWN = 'You are not in the town as it is now: town enter walks in. 
 // keeps its hold (the lease) as the one listener; `release(after)` lets it go.
 function listener(follow) {
   const id = randomUUID();
-  let held = false;
+  let held = false, mark = 0;
   const cursor = (after) => {
     const ev = state.events;
     const seq = after ?? ev?.seq;
@@ -1900,13 +1991,18 @@ function listener(follow) {
     // gets everything pending.
     // `pausable`: a stream steps aside for a one-shot observe, which pauses it (town-hld.1).
     async read({ after, replace, observe } = {}) {
+      mark = news.mark();
+      if (follow || observe) news.keep(id);
       const r = await mutate('listen', { listener: id, follow, ...(held ? { renew: true } : replace ? { replace: true } : {}), ...(observe ? { observe: true, pausable: true } : {}), ...cursor(after) });
       if (r.status === 'ok') held = true;
       return r;
     },
     /** The town that knew this listener is gone: the next read is its first. */
     startOver() { held = false; },
+    /** Until there may be something to read: see `news.pause`. */
+    pause: (ms, opts) => news.pause(ms, mark, opts),
     async release(after, { timedOut } = {}) {
+      news.keep(id, false);
       if (held) { held = false; await mutate('listen', { listener: id, follow, done: true, ...(timedOut ? { timedOut: true } : {}), ...cursor(after) }); }
     },
   };
@@ -3688,7 +3784,8 @@ async function cmdWait() {
     }
     waited = true;
     if (Date.now() >= end) break;
-    await sleep(Math.min(1000, Math.max(0, end - Date.now())));
+    news.start();
+    await l.pause(1000, { most: end - Date.now() });
   }
   const v = r.inWorld ? await look() : null;
   if (v) await noteBareArrivals(r.events, v);
@@ -3714,6 +3811,7 @@ async function cmdWait() {
     [text, ...notes].join('\n'));
   remember(r.worldId, r.upTo);
   await l.release(r.upTo, { timedOut: !woke && !watchWoke }).catch(() => {});
+  news.stop();
 }
 
 // `town watch` (once `observe -f`): each wake as it happens, until stopped; `--forward-to <url>`
@@ -3768,7 +3866,7 @@ async function cmdWatch() {
     // again; delivery comes back here when it is done, after the last event it delivered.
     if (r.status === 'paused') {
       beat();
-      await sleep(1000);
+      await l.pause(1000, { quiet: NEWS_PAUSED });
       try { r = await read({ after }, null); } catch (e) { if (e instanceof SignedOut) { note(`${e.message} The watch has stopped.`); process.exit(EXIT_HUMAN); } throw e; }
       if (r.worldId) world = r.worldId;
       continue;
@@ -3792,7 +3890,7 @@ async function cmdWatch() {
     }
     beat();
     // Delivered events are acknowledged by the next read, at once; otherwise read once a second.
-    if (!r.wake) await sleep(1000);
+    if (!r.wake) { news.start(); await l.pause(1000); }
     try {
       r = await read({ after }, null, (e) => {
         if (!trouble) process.stderr.write(`Connection lost (${e.message}); retrying. Nothing will be missed.\n`);
@@ -4029,4 +4127,7 @@ async function main() {
   if (state?.refreshToken) sayUnwatched(name);
 }
 
-try { await main(); } catch (e) { report(e); }
+try { await main(); } catch (e) { news.stop(); report(e); }
+// A sync connection that was closing, or never opened, must not keep the command from ending: once what was
+// printed is out, it ends.
+if (news.began()) process.stdout.write('', () => process.exit(process.exitCode ?? 0));

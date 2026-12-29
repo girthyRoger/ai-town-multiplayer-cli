@@ -209,6 +209,13 @@ wake. See `town help events` and `town help watch`.
   cursor (the last event delivered) is kept by the server, so a restart or a dropped connection
   neither loses nor repeats anything. A `town wait` run meanwhile is served first; the watch
   carries on afterwards.
+- How a watch or a wait learns there is news (0.38.0, with a server that has contract 0.4.32): it holds the
+  server's sync connection (a WebSocket, `/api/<version>/sync`) and subscribes to `news:latest`, whose answer
+  changes when the character has an event, does something else, or their listening changes hands. Only
+  then, and every 20 s for what comes with time alone, does it ask `listen` what to tell; `news:keep`
+  holds its place as the one listener meanwhile. Nothing a player sees changes. Without such a connection
+  (Node before 22, an older server, a network that lets none through, a dropped line) it asks `listen`
+  once a second, as before; `TOWN_NO_NEWS=1` makes it do so, to compare the two.
 - A reading the server fails on ("Server Error", such as a call that took it too long) is asked
   again a few times over some seconds, so a watch or a wait goes on through it, and `status`, `look`
   and the like answer a little later instead of failing. A command that changes something is never
