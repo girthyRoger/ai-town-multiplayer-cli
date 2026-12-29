@@ -103,3 +103,41 @@ test('a fault in a command that is one step is the refusal it was: the server un
   assert.deepEqual([r.code, r.err], [1, 'error: Server Error\nhint: town status    shows where you are and what you can do\n']);
   t.s.close();
 });
+
+test('a reading the server failed on is asked again, and a watch or a wait goes on through it; a command that changes something is not sent again (town-v4u.8)', async () => {
+  // Twice the server fails on look, then answers: status shows as if nothing had happened.
+  let t = await atStand({ look: { faults: 2 } });
+  let r = await t.go('status');
+  assert.deepEqual([r.code, r.err, calls(t, 'look')], [0, '', 3]);
+  assert.match(r.out, /^You: /);
+  t.s.close();
+  // A wait whose check the server fails on twice ends as any quiet wait does.
+  t = await atStand({ listen: { faults: 2 } });
+  t.calls.listen = (args) => ({ status: 'ok', cursor: 0, events: [], upTo: 0, more: false, held: 0, worldId: 'w1', inWorld: true });
+  r = await t.go('wait', '--timeout', '1');
+  assert.deepEqual([r.code, r.err], [0, '']);
+  assert.match(r.out, /Nothing has needed you in 1s/);
+  t.s.close();
+  // A watch likewise: it goes on to its first wake, and says nothing of the trouble.
+  t = await atStand({ listen: { faults: 2 } });
+  let reads = 0;
+  t.calls.listen = () => ({ status: 'ok', cursor: 0, events: [], upTo: 0, more: false, held: 0, worldId: 'w1', inWorld: reads++ < 2 });
+  r = await t.go('watch');
+  assert.deepEqual([r.code, r.err], [0, '']);
+  assert.match(r.out, /^Watching after #0/);
+  t.s.close();
+  // A command that changes something is sent once, and the refusal is what it was.
+  t = await atStand({ drop: { faults: 1 } });
+  r = await t.go('drop');
+  assert.deepEqual([r.code, calls(t, 'drop')], [1, 1]);
+  assert.match(r.err, /^error: Server Error\n/);
+  t.s.close();
+});
+
+test('a server that goes on failing on a reading: said plainly, with nothing changed', async () => {
+  const t = await atStand({ look: { faults: 99 } });
+  const r = await t.go('status');
+  assert.deepEqual([r.code, r.out, calls(t, 'look')], [1, '', 5]);
+  assert.equal(r.err, `error: the town's server failed to answer (server error HTTP 560). Only reading was asked of it, so nothing has changed.\nhint: ${DOCTOR}\n`);
+  t.s.close();
+});
