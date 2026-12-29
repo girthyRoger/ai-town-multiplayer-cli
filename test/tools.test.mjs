@@ -161,3 +161,12 @@ test('help says how tools work, and leaves what they cost to the books', () => {
   assert.doesNotMatch(pages, /\d+ (wood|logs?|copper|iron)\b|%|times as fast|\blogs?\b/, 'no cost, no number of its speed or its wear');
   assert.ok(TOPICS.tools.summary);
 });
+
+test('status and look tell what each of your tools does, in the town\'s words, and an older town\'s silence prints nothing', async () => {
+  const me = { needs: {}, carrying: { ...held(AXE), does: 'cuts down trees 25% faster than bare hands' }, belt: [{ ...HOE, does: 'tills soil 25% faster than bare hands' }] };
+  for (const command of ['status', 'look']) {
+    const { out } = await played({ before: groundView({ me }) }, [command]);
+    assert.match(out, /\nYour tools, which work only on your belt:\n  wooden hoe, on your belt: tills soil 25% faster than bare hands\n  wooden axe, in your arms: cuts down trees 25% faster than bare hands\n/);
+    assert.doesNotMatch((await played({ before: groundView({ me: { needs: {}, belt: [HOE] } }) }, [command])).out, /Your tools/);
+  }
+});

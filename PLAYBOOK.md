@@ -419,6 +419,12 @@ one and the same.
 A tool makes one kind of work faster. All that you can do with bare hands you can go on doing
 without one.
 
+What they do
+- An axe is for trees, a hoe for tilling, a rod for fishing, a watering can for fields, a pickaxe
+  for rocks, a mallet or a hammer for building, furniture and forging, and a knife for gutting.
+- town look and town status say what each tool that you have or see does, and how much faster.
+  town look <tool> tells of one of them.
+
 The belt
 - A tool does its job only while it hangs on your belt, and by itself: you never choose it.
   In your arms or in a store it does nothing.
@@ -444,8 +450,8 @@ Getting one
 - Tools of metal are forged at an anvil (town help metal), or bought from whoever forges them.
 - Tools are goods: they can be dropped, taken, stored and traded. Each takes your arms whole:
   you carry one at a time. An offer to trade says when a tool is nearly worn out.
-- Which tools there are, what each is for, what it is made of and how a workbench is built is
-  told in a book at the bookshelf (town help bookshelf), not here.
+- What each is made of, how long it lasts and how a workbench is built is told in a book at the
+  bookshelf (town help bookshelf), not here.
 ```
 
 ## Building
