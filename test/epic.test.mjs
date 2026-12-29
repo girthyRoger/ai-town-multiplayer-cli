@@ -53,6 +53,8 @@ test('needs are words, never numbers; you are told what you are doing and why; w
   };
   let quiet = false;
   const server = http.createServer(async (req, res) => {
+    // No sync connection here: a watch or a wait asks every second (town-v4u.10).
+    if (req.method !== 'POST') return res.writeHead(404).end();
     let body = '';
     for await (const c of req) body += c;
     const { args } = JSON.parse(body);

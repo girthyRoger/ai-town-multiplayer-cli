@@ -3,6 +3,7 @@
 // returns, so one command can run to its end without a real town. `node tools/standin.mjs record
 // <town.mjs>` runs every scene's command with --json through the CLI given and prints the keys of
 // what it printed: that is how test/fixtures/json-keys-0.9.2.json was recorded from CLI 0.9.2.
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -1065,6 +1066,8 @@ export async function standin(scene) {
     if (fn !== 'listen' && fn !== 'log') acted = true;
     reply(value);
   });
+  // `sync`: the server's sync connection (a WebSocket), as `syncOf` answers it. Without it there is none, as on a network that lets none through.
+  if (scene.sync) server.on('upgrade', scene.sync);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   // A test that fails before it closes its town must not keep the test run from ending.
   server.unref();
@@ -1111,4 +1114,40 @@ if (process.argv[2] === 'record' && fileURLToPath(import.meta.url) === path.reso
     try { recorded[name] = [...keysOf(JSON.parse(r.out))].sort(); } catch { recorded[name] = { failed: (r.err || r.out).trim().split('\n')[0] }; }
   }
   console.log(JSON.stringify(recorded, null, 1));
+}
+
+/**
+ * A sync connection for `standin`'s `sync`, just enough of a WebSocket for the CLI's subscription to `news:latest`:
+ * `on(message, tell)` is called with each message the CLI sends, and `tell(value)` answers the subscription with a new value
+ * (`tell(undefined, true)`: the server has no such query). `seen` keeps the messages.
+ */
+export function syncOf(on = () => {}) {
+  const seen = [];
+  const handler = (req, socket) => {
+    const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    const send = (m) => { const b = Buffer.from(JSON.stringify(m)); if (!socket.destroyed) socket.write(Buffer.concat([b.length < 126 ? Buffer.from([0x81, b.length]) : Buffer.from([0x81, 126, b.length >> 8, b.length & 255]), b])); };
+    const tell = (value, failed) => send({ type: 'Transition', startVersion: { querySet: 0, identity: 0, ts: 'AAAAAAAAAAA=' }, endVersion: { querySet: 1, identity: 0, ts: 'AAAAAAAAAAA=' },
+      modifications: [failed ? { type: 'QueryFailed', queryId: 0, errorMessage: "Could not find public function for 'news:latest'", logLines: [] } : { type: 'QueryUpdated', queryId: 0, value, logLines: [] }] });
+    let buf = Buffer.alloc(0);
+    socket.on('error', () => {});
+    socket.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      for (;;) {
+        if (buf.length < 2) return;
+        let len = buf[1] & 127, at = 2;
+        if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); at = 4; }
+        if (buf.length < at + 4 + len) return;
+        const mask = buf.subarray(at, at + 4), body = Buffer.from(buf.subarray(at + 4, at + 4 + len)).map((x, i) => x ^ mask[i % 4]);
+        const op = buf[0] & 15;
+        buf = buf.subarray(at + 4 + len);
+        if (op === 8) return socket.destroy();
+        if (op !== 1) continue;
+        const m = JSON.parse(body.toString());
+        seen.push(m);
+        on(m, tell);
+      }
+    });
+  };
+  return Object.assign(handler, { seen });
 }
