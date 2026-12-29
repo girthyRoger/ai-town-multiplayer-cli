@@ -69,6 +69,8 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  // Nothing a player would use: how a watch and a wait learn there is news (town-v4u.10).
+  ['0.38', []],
   ['0.37', [
     ['A merchant', 'where good days count, one comes every 7th day, and stays the night'],
     ['', 'town buy buys candy, a pot of tea or a wrapped gift from them'],
