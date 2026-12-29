@@ -1008,7 +1008,7 @@ export function commitments({ open = [], doing = null, inWorld = true, place = '
  * `served`: the contracts of an older server, which refuses a CLI that needs a later one, and has no
  * function that came since (`lacks`). `lost`: the functions whose reply never comes, though they are carried out:
  * { sell: 'reset' }, the connection is cut; 'silent', nothing is sent; or an HTTP status, with a body that is not the town's
- * (`'fault'`: the server's own, of a function that failed).
+ * (`'fault'`: the server's own, of a function that failed). `{ faults: n }`: the server fails on its next n calls, carrying none of them out.
  */
 export async function standin(scene) {
   let acted = false;
@@ -1019,7 +1019,12 @@ export async function standin(scene) {
     const { args } = JSON.parse(body || '{}');
     const fn = req.url.split('/api/run/town/')[1];
     seen.push({ fn, args });
-    const lost = scene.lost?.[fn];
+    let lost = scene.lost?.[fn];
+    // { faults: n }: the server fails on the next n calls of it, which are not carried out; then it answers.
+    if (lost && typeof lost === 'object') {
+      if (lost.faults-- > 0) { res.statusCode = 560; return res.end(JSON.stringify({ status: 'error', errorMessage: '[Request ID: 1] Server Error\nFunction execution timed out (maximum duration: 1s)' })); }
+      lost = undefined;
+    }
     const reply = (value) => {
       if (lost === 'reset') return req.socket.destroy();
       if (lost === 'silent') return;

@@ -172,7 +172,7 @@ function needState() {
 // Contract 0.4.29 (town-g8u.24) adds changing what two have agreed on, a job or a debt: town change, town agree and town keep; and in look what is asked and not answered.
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.37.0', build: 'dev', contract: '0.4.19', asks: '0.4.31' };
+const CLI = { version: '0.37.1', build: 'dev', contract: '0.4.19', asks: '0.4.31' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -307,7 +307,7 @@ async function readStdin() {
 // No reply, or none that can be read (town-gko.5). `sent`: the call may have reached the town; `changes`: it was
 // one that changes something, so without its reply it is not known whether it was done.
 class NetErr extends Error {
-  constructor(msg, { sent, changes }) { super(msg); Object.assign(this, { sent, changes }); }
+  constructor(msg, { sent, changes, fault }) { super(msg); Object.assign(this, { sent, changes, fault }); }
 }
 // How a call fails before anything of it is sent: no address, no connection, or a certificate that is not
 // trusted. Any other failure, a time limit among them, may come after the town had it.
@@ -372,6 +372,9 @@ async function post(url, kind, fn, args, token) {
   if (extra) throw Object.assign(new NoSuchFunction(`The server's ${fn} takes no ${extra}.`), { argument: extra });
   if (body.errorData === undefined && /Could not find (public )?function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
   if (IN_STEPS.has(fn) && body.errorData === undefined && /Server Error/.test(whole)) throw new NetErr(`server error HTTP ${res.status}`, { sent: true, changes });
+  // The server's own fault in a call that only reads, such as one that took it too long (town-v4u.8): nothing came of
+  // it, so it can be asked again.
+  if (!changes && body.errorData === undefined && /Server Error/.test(whole)) throw new NetErr(`the town's server failed to answer (server error HTTP ${res.status})`, { sent: true, changes, fault: true });
   let msg = typeof body.errorData === 'string' ? body.errorData
     : typeof body.errorData?.message === 'string' ? body.errorData.message
     : body.errorMessage || `HTTP ${res.status}`;
@@ -400,11 +403,20 @@ async function call(kind, fn, args = {}, { since = 0, lacks } = {}) {
   if (additionOf(speaks) < since) fail(`This town's server has no ${lacks} yet: the host needs to update it.`);
   return callOn(speaks, kind, fn, args);
 }
+const FAULT_WAITS = [300, 700, 1500, 3000];
 // The token is renewed shortly before it lapses, and once more if the server says it has.
 async function callOn(contract, kind, fn, args) {
   needState();
   if (!(state.accessExpires - Date.now() > 2 * 60 * 1000)) await renew();
-  const send = () => post(state.url, kind, fn, { ...args, token: state.accessToken, contract }, state.accessToken);
+  // A reading that the server failed on is asked again, a few times over some seconds, before it is given up.
+  const send = async () => {
+    for (let i = 0; ; i++) {
+      try { return await post(state.url, kind, fn, { ...args, token: state.accessToken, contract }, state.accessToken); } catch (e) {
+        if (!e.fault || i >= FAULT_WAITS.length) throw e;
+        await sleep(FAULT_WAITS[i]);
+      }
+    }
+  };
   try { return await send(); } catch (e) {
     if (!(e instanceof SigninExpired)) throw e;
   }

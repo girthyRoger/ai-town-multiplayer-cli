@@ -209,6 +209,10 @@ wake. See `town help events` and `town help watch`.
   cursor (the last event delivered) is kept by the server, so a restart or a dropped connection
   neither loses nor repeats anything. A `town wait` run meanwhile is served first; the watch
   carries on afterwards.
+- A reading the server fails on ("Server Error", such as a call that took it too long) is asked
+  again a few times over some seconds, so a watch or a wait goes on through it, and `status`, `look`
+  and the like answer a little later instead of failing. A command that changes something is never
+  sent again for it (0.37.1).
 - An action (`enter`, `say`, `leave`, `invite`, `accept`, `decline` …) shows anything that was waiting,
   under "Since your last command", unless a watch is running. A command that is refused delivers
   nothing.
