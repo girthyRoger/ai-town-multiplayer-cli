@@ -25,6 +25,8 @@ async function standIn() {
   };
   const session = () => ({ status: 'ok', accessToken: (town.access = token('tat')), refreshToken: (town.refresh = token('trt')), accessExpires: Date.now() + 3600_000, character: 'Sam', owner: 'sam@example.com' });
   const server = http.createServer(async (req, res) => {
+    // No sync connection here (town-v4u.10): the CLI asks as it did before.
+    if (req.headers.upgrade) return res.writeHead(404).end();
     let raw = '';
     for await (const c of req) raw += c;
     const body = JSON.parse(raw || '{}');

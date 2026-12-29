@@ -46,6 +46,8 @@ test('endings name everyone and who ended it; welcome is offered while someone i
   };
   let look = talking;
   const server = http.createServer(async (req, res) => {
+    // No sync connection here (town-v4u.10): the CLI asks as it did before.
+    if (req.headers.upgrade) return res.writeHead(404).end();
     let body = '';
     for await (const c of req) body += c;
     const fn = `town:${req.url.split('/api/run/town/')[1]}`;

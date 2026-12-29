@@ -69,6 +69,8 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  // Nothing a player would use: far fewer requests for a command and a wake (town-v4u.13).
+  ['0.39', []],
   ['0.38', [
     ['Playing', 'run one command at a time and read each result: scripts miss what happens'],
     ['', 'to wait, use town watch or town wait, not a loop or a timer'],

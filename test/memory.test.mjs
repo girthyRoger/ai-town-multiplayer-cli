@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 test('recall lists memories as your own notes, and says when there are none', async () => {
   const memories = { Ana: [{ text: 'Ana told me the lake freezes in winter.', importance: 'important', keptAt: Date.now(), inTownAgoMs: 2 * 3600e3 + 5 * 60e3, place: 'the lake', people: ['Ana', 'Rosa'] }], Bo: [] };
   const server = http.createServer(async (req, res) => {
+    // No sync connection here (town-v4u.10): the CLI asks as it did before.
+    if (req.headers.upgrade) return res.writeHead(404).end();
     let body = '';
     for await (const c of req) body += c;
     const { args } = JSON.parse(body);
@@ -36,6 +38,8 @@ test('recall lists memories as your own notes, and says when there are none', as
 test('remember takes importance as one of five words, and refuses anything else', async () => {
   const sent = [];
   const server = http.createServer(async (req, res) => {
+    // No sync connection here (town-v4u.10): the CLI asks as it did before.
+    if (req.headers.upgrade) return res.writeHead(404).end();
     let body = '';
     for await (const c of req) body += c;
     const { args } = JSON.parse(body);
@@ -72,8 +76,8 @@ test('remember takes importance as one of five words, and refuses anything else'
   assert.match(nothing, /^error: Nothing to remember: say it in your own words\.\nusage: town remember <text>/);
   // The word as given, none when left out; the refused one never reached the server.
   assert.deepEqual(sent.filter((a) => a.text).map((a) => [a.text, a.importance, a.contract]), [
-    ['Ana pulled me out of the lake.', 'vital', '0.4.31'],
-    ['Ana waved.', undefined, '0.4.31'],
-    ['Ana said --never again', undefined, '0.4.31'],
+    ['Ana pulled me out of the lake.', 'vital', '0.4.33'],
+    ['Ana waved.', undefined, '0.4.33'],
+    ['Ana said --never again', undefined, '0.4.33'],
   ]);
 });

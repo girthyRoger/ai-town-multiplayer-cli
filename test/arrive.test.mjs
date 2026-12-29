@@ -16,6 +16,8 @@ test('arriving at a bush stripped on the way says it is bare and points to one w
   let things = [bare, full];
   let delivered = false;
   const server = http.createServer(async (req, res) => {
+    // No sync connection here (town-v4u.10): the CLI asks as it did before.
+    if (req.headers.upgrade) return res.writeHead(404).end();
     let body = '';
     for await (const c of req) body += c;
     const { args } = JSON.parse(body);

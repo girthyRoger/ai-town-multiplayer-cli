@@ -24,6 +24,8 @@ async function standIn({ guard = null, refuse = 'redirect' } = {}) {
   const seen = [];
   let joined = false;
   const server = http.createServer(async (req, res) => {
+    // No sync connection here (town-v4u.10): the CLI asks as it did before.
+    if (req.headers.upgrade) return res.writeHead(404).end();
     let body = '';
     for await (const c of req) body += c;
     if (req.url.startsWith('/cdn-cgi/access/')) {
