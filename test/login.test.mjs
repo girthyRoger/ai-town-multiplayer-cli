@@ -17,7 +17,7 @@ after(() => servers.forEach((s) => s.close()));
 // A stand-in server: version names its own sign-in; /auth/* as the real one answers; player calls
 // accept only the current access token.
 async function standIn() {
-  const town = { approved: false, access: null, refresh: null, n: 0, ended: false, joined: false, given: [], redirectTo: null };
+  const town = { approved: false, access: null, refresh: null, n: 0, ended: false, joined: false, given: [], redirectTo: null, hold: null };
   const token = (prefix) => {
     const t = `${prefix}_${String(++town.n).padStart(64, '0')}`;
     town.given.push(t);
@@ -37,6 +37,11 @@ async function standIn() {
     const fn = `town:${req.url.split('/api/run/town/')[1]}`, args = body.args;
     if (fn === 'town:version') return send({ status: 'success', value: { server: { version: '0.4.0', build: 'test' }, contracts: ['0.2.0'], compatible: true, signIn: base } });
     if (town.ended) return send({ status: 'error', errorMessage: 'x', errorData: { code: 'SIGNED_OUT', message: 'ended' } });
+    if (town.hold) {
+      // On its way while another command renews: the real server no longer knows the token then.
+      await town.hold();
+      if (args.token !== town.access) return send({ status: 'error', errorMessage: 'x', errorData: { code: 'SIGNED_OUT', message: 'ended' } });
+    }
     if (args.token !== town.access) return send({ status: 'error', errorMessage: 'x', errorData: { code: 'SIGNIN_EXPIRED', message: 'renew' } });
     if (fn === 'town:join') town.joined = true;
     send({ status: 'success', value: fn === 'town:look'
@@ -144,6 +149,26 @@ test('an agent gets an address and code for its human, then plays once they appr
   for (const secret of server.given) {
     for (const text of printed) assert.ok(!text.includes(secret), `a sign-in token was printed: ${text}`);
   }
+});
+
+test('a command on its way while another renews the sign-in is sent again, and the sign-in stays (town-700)', async () => {
+  const { base, town: server } = await standIn();
+  const { home, town } = folder();
+  await town(['login', base]);
+  server.approved = true;
+  await town(['login', '--wait']);
+
+  const file = path.join(home, 'state.json');
+  let other;
+  server.hold = async () => {
+    server.hold = null;
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), accessExpires: 0 }));
+    other = await town(['status']);
+  };
+  const first = await town(['status']);
+  assert.equal(other.code, 0, other.stderr);
+  assert.equal(first.code, 0, first.stderr);
+  assert.equal((await town(['status'])).code, 0);
 });
 
 test('a redirect to another host never gets a sign-in token', async () => {

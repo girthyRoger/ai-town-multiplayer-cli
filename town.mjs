@@ -172,7 +172,7 @@ function needState() {
 // Contract 0.4.29 (town-g8u.24) adds changing what two have agreed on, a job or a debt: town change, town agree and town keep; and in look what is asked and not answered.
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.38.1', build: 'dev', contract: '0.4.19', asks: '0.4.31' };
+const CLI = { version: '0.38.2', build: 'dev', contract: '0.4.19', asks: '0.4.31' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -330,6 +330,8 @@ class NoSuchFunction extends Fail {}
 // The server's sign-in answers (bead town-3e9): the access token needs renewing, or the sign-in is
 // over (signed out, removed by the host, unused for 30 days).
 class SigninExpired extends Error {}
+/** The server does not know the access token a call carried: the sign-in is over, or was renewed meanwhile. */
+class TokenUnknown extends Error {}
 class SignedOut extends Fail {}
 async function post(url, kind, fn, args, token) {
   const access = accessFor(url);
@@ -361,7 +363,7 @@ async function post(url, kind, fn, args, token) {
   // The server refused this CLI's contract (structured, so it is never confused with other errors).
   if (body.errorData?.code === 'CONTRACT_UNSUPPORTED') throw mismatch(body.errorData.update, body.errorData.served, args.contract);
   if (body.errorData?.code === 'SIGNIN_EXPIRED') throw new SigninExpired();
-  if (body.errorData?.code === 'SIGNED_OUT') throw signedOut();
+  if (body.errorData?.code === 'SIGNED_OUT') throw new TokenUnknown();
   // Checked on the whole message, which is never shown as is: Convex puts these on its second line,
   // after "Server Error", and an argument error repeats the arguments, token included.
   const whole = String(body.errorMessage || '');
@@ -417,11 +419,18 @@ async function callOn(contract, kind, fn, args) {
       }
     }
   };
-  try { return await send(); } catch (e) {
-    if (!(e instanceof SigninExpired)) throw e;
+  for (let renewed = false; ;) {
+    const sent = state.accessToken;
+    try { return await send(); } catch (e) {
+      if (e instanceof SigninExpired && !renewed) {
+        renewed = true;
+        await renew();
+      // The server checks the token before anything else, so a call refused for it can be sent again.
+      } else if (e instanceof TokenUnknown) {
+        if (!(await takeNewerSignIn(sent))) throw signedOut();
+      } else throw e;
+    }
   }
-  await renew();
-  return send();
 }
 
 // ---------- sign-in (town login, bead town-3e9) ----------
@@ -516,6 +525,18 @@ async function lockRenewal() {
     if (i > 500) fail('Another town command is renewing the sign-in; try again in a moment.', { hint: ['town status'] });
     await sleep(200);
   }
+}
+// A renewal replaces the access token at once, so a call that was on its way with the old one is refused as if the
+// sign-in were over (town-700). Once no renewal is under way: whether this folder has a newer token than `sent`, now in use.
+async function takeNewerSignIn(sent) {
+  const unlock = await lockRenewal();
+  try {
+    const saved = loadState();
+    if (saved?.url !== state.url || !signedIn(saved) || saved.accessToken === sent) return false;
+    const { accessToken, refreshToken, accessExpires, renewedAt } = saved;
+    state = { ...state, accessToken, refreshToken, accessExpires, renewedAt };
+    return true;
+  } finally { unlock(); }
 }
 async function renew() {
   const had = state.refreshToken;
