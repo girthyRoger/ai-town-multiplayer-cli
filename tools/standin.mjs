@@ -1015,6 +1015,8 @@ export async function standin(scene) {
   let acted = false;
   const seen = [];
   const server = http.createServer(async (req, res) => {
+    // A sync connection asked for where the scene has none: there is none, and it is no request of the CLI's to record.
+    if (req.headers.upgrade) return res.writeHead(404).end();
     let body = '';
     for await (const c of req) body += c;
     const { args } = JSON.parse(body || '{}');
@@ -1119,16 +1121,17 @@ if (process.argv[2] === 'record' && fileURLToPath(import.meta.url) === path.reso
 /**
  * A sync connection for `standin`'s `sync`, just enough of a WebSocket for the CLI's subscription to `news:latest`:
  * `on(message, tell)` is called with each message the CLI sends, and `tell(value)` answers the subscription with a new value
- * (`tell(undefined, true)`: the server has no such query). `seen` keeps the messages.
+ * (`tell(undefined, true)`: the server has no such query; a third argument names the query, 0 `news:latest` and
+ * 1 `news:taken`). `seen` keeps the messages.
  */
-export function syncOf(on = () => {}) {
+export function syncOf(on = () => {}, { keep = () => true } = {}) {
   const seen = [];
   const handler = (req, socket) => {
     const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
     const send = (m) => { const b = Buffer.from(JSON.stringify(m)); if (!socket.destroyed) socket.write(Buffer.concat([b.length < 126 ? Buffer.from([0x81, b.length]) : Buffer.from([0x81, 126, b.length >> 8, b.length & 255]), b])); };
-    const tell = (value, failed) => send({ type: 'Transition', startVersion: { querySet: 0, identity: 0, ts: 'AAAAAAAAAAA=' }, endVersion: { querySet: 1, identity: 0, ts: 'AAAAAAAAAAA=' },
-      modifications: [failed ? { type: 'QueryFailed', queryId: 0, errorMessage: "Could not find public function for 'news:latest'", logLines: [] } : { type: 'QueryUpdated', queryId: 0, value, logLines: [] }] });
+    const tell = (value, failed, queryId = 0) => send({ type: 'Transition', startVersion: { querySet: 0, identity: 0, ts: 'AAAAAAAAAAA=' }, endVersion: { querySet: 1, identity: 0, ts: 'AAAAAAAAAAA=' },
+      modifications: [failed ? { type: 'QueryFailed', queryId, errorMessage: 'Could not find public function', logLines: [] } : { type: 'QueryUpdated', queryId, value, logLines: [] }] });
     let buf = Buffer.alloc(0);
     socket.on('error', () => {});
     socket.on('data', (d) => {
@@ -1145,6 +1148,8 @@ export function syncOf(on = () => {}) {
         if (op !== 1) continue;
         const m = JSON.parse(body.toString());
         seen.push(m);
+        // A small call (`news:keep`) is answered: true, or what `keep` says.
+        if (m.type === 'Mutation') send({ type: 'MutationResponse', requestId: m.requestId, success: true, result: keep(m.args[0]), ts: 'AAAAAAAAAAA=', logLines: [] });
         on(m, tell);
       }
     });

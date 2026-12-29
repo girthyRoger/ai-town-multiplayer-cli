@@ -172,7 +172,7 @@ function needState() {
 // Contract 0.4.29 (town-g8u.24) adds changing what two have agreed on, a job or a debt: town change, town agree and town keep; and in look what is asked and not answered.
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.38.2', build: 'dev', contract: '0.4.19', asks: '0.4.31' };
+const CLI = { version: '0.39.0', build: 'dev', contract: '0.4.19', asks: '0.4.33' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -654,6 +654,14 @@ const mutate = (fn, args, since) => call('mutation', fn, args, since);
 async function confirm(pred, ms = 5000) {
   const end = Date.now() + ms;
   let view;
+  // Where the server says when the engine has taken a command in (contract 0.4.33, town-v4u.13), wait for that and
+  // look once. Where it cannot be told, or the look does not show it yet, look every 0.4 s as before.
+  if (additionOf(speaks) >= 33 && (await news.taken(ms)) === true) {
+    view = await look();
+    if (pred(view)) return { view, ok: true };
+    if (Date.now() > end) return { view, ok: false };
+    await sleep(400);
+  }
   for (;;) {
     view = await look();
     if (pred(view)) return { view, ok: true };
@@ -1909,18 +1917,43 @@ const alreadyWatching = (r) => fail(
 // `listen` once a second. Either way `listen` decides what the player is told.
 // A paused watch asks a little oftener: a wait that was killed lets go only by its hold running out.
 const NEWS_PAUSED = 5000;
+// How long a watch or a wait gives the subscription to come up before its first read (a local server takes some 20 ms,
+// one behind Cloudflare some 150): past that it reads, and reads once more when the subscription is there.
+const NEWS_READY = 300;
 const NEWS_QUIET = 20000, NEWS_KEEP = 2000, NEWS_SILENT = 45000, SYNC_VERSION = '1.51.1';
 const news = (() => {
-  let ws = null, live = false, gone = false, closed = true, version = 0, last, token, tries = 0, heardAt = 0, requests = 0, again = null, keeper = null, began = false, everLive = false;
-  const keeping = new Set(), waiting = new Set();
+  let ws = null, connected = false, live = false, gone = false, closed = true, version = 0, key, token, tries = 0, heardAt = 0, requests = 0, again = null, keeper = null, began = false, everLive = false;
+  // What the server last answered: the last event that could wake, the last event of any kind, and whether it tells the two apart (contract 0.4.33).
+  let wakeSeq = 0, eventSeq = 0, tellsWake = false;
+  // The subscriptions wanted: the news itself, for a watch or a wait; and whether a command has been taken in.
+  let lastTaken;
+  let wantLatest = false, wantTaken = false, querySet = 0, added = new Set(), noTaken = false, takenTold = null;
+  const keeping = new Set(), waiting = new Set(), readies = new Set(), answers = new Map();
+  // The answer before this one, and whether all that differs is that a listener of this command now holds what nobody
+  // held: none did, one of its own did, or the last one had let go.
+  let held = null;
+  const ownHold = (was, v) => !!was && !!v && was.world === v.world && was.activity === v.activity && Array.isArray(v.listener) && keeping.has(v.listener[0]) && !v.listener[3]
+    && (was.listener === null || keeping.has(was.listener[0]) || was.listener[2] === true) && !(was.listener && was.listener[3]);
   const changed = () => { version++; for (const w of [...waiting]) w(); };
-  const send = (m) => { try { ws?.send(JSON.stringify(m)); } catch {} };
+  const settle = () => { for (const r of [...readies]) r(); };
+  const send = (m) => { try { ws?.send(JSON.stringify(m)); return true; } catch { return false; } };
+  const subscribe = () => {
+    if (!connected) return;
+    const modifications = [];
+    if (wantLatest && !added.has(0)) { added.add(0); modifications.push({ type: 'Add', queryId: 0, udfPath: 'news:latest', args: [{ token }] }); }
+    if (wantTaken && !added.has(1)) { added.add(1); modifications.push({ type: 'Add', queryId: 1, udfPath: 'news:taken', args: [{ token }] }); }
+    if (modifications.length) send({ type: 'ModifyQuerySet', baseVersion: querySet, newVersion: ++querySet, modifications });
+  };
   const drop = () => {
     const was = ws;
-    ws = null;
+    ws = null; connected = false; added = new Set(); querySet = 0;
+    for (const [, answer] of answers) answer(undefined);
+    answers.clear();
+    takenTold?.(null);
     if (live) { live = false; changed(); }
     // Never once through, five times over: a network that lets no such connection through. Ask as before.
     else if (!everLive && tries >= 5) gone = true;
+    settle();
     try { was?.close(); } catch {}
     if (!closed && !gone && !again) { again = setTimeout(() => { again = null; open(); }, Math.min(30000, 1000 * 2 ** tries++)); again.unref?.(); }
   };
@@ -1931,27 +1964,41 @@ const news = (() => {
       const a = accessFor(state.url);
       const at = `${state.url.replace(/^http/, 'ws').replace(/\/+$/, '')}/api/${SYNC_VERSION}/sync`;
       mine = ws = new WebSocket(at, a.source ? { headers: { 'CF-Access-Client-Id': a.id, 'CF-Access-Client-Secret': a.secret } } : undefined);
-    } catch { gone = true; return; }
+    } catch { gone = true; settle(); return; }
     token = state.accessToken;
     heardAt = Date.now();
     mine.onopen = () => {
       if (ws !== mine) return;
       send({ type: 'Connect', sessionId: randomUUID(), connectionCount: tries, lastCloseReason: tries ? 'reconnect' : 'InitialConnect', clientTs: Date.now() });
-      send({ type: 'ModifyQuerySet', baseVersion: 0, newVersion: 1, modifications: [{ type: 'Add', queryId: 0, udfPath: 'news:latest', args: [{ token }] }] });
+      connected = true;
+      subscribe();
     };
     mine.onmessage = (e) => {
       if (ws !== mine) return;
       heardAt = Date.now();
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === 'MutationResponse') { const answer = answers.get(m.requestId); answers.delete(m.requestId); return answer?.(m.success ? m.result : undefined); }
       if (m.type === 'TransitionChunk') return changed();
       if (m.type !== 'Transition') { if (m.type === 'FatalError' || m.type === 'AuthError') drop(); return; }
       for (const q of m.modifications ?? []) {
+        if (q.queryId === 1) {
+          // A server that cannot say whether a command was taken in: the CLI looks for itself, as before.
+          if (q.type !== 'QueryUpdated') { noTaken = true; takenTold?.(null); } else takenTold?.(q.value ?? null);
+          continue;
+        }
         // A server with no `news`: nothing to subscribe to, so ask as before.
         if (q.type !== 'QueryUpdated') { gone = true; return drop(); }
-        const now = JSON.stringify(q.value ?? null);
+        const v = q.value ?? null;
         tries = 0;
-        if (!live) { live = everLive = true; last = now; changed(); } else if (now !== last) { last = now; changed(); }
+        tellsWake = !!v && typeof v.wake === 'number';
+        // Where the server tells them apart, an event that could not wake is no reason to ask: only how many there are is kept.
+        const now = JSON.stringify(tellsWake ? [v.world, v.activity, v.listener] : v);
+        const woke = tellsWake && v.wake !== wakeSeq;
+        // This command's own listener taking a hold that nobody had is its own doing, and no news.
+        const own = tellsWake && !woke && live && ownHold(held, v);
+        if (v) { wakeSeq = v.wake ?? 0; eventSeq = v.event ?? 0; held = tellsWake ? v : null; }
+        if (!live) { live = everLive = true; key = now; changed(); settle(); } else if (own) key = now; else if (now !== key || woke) { key = now; changed(); }
       }
     };
     mine.onclose = mine.onerror = () => { if (ws === mine) drop(); };
@@ -1962,22 +2009,86 @@ const news = (() => {
     if (Date.now() - heardAt > NEWS_SILENT || (state && token !== state.accessToken)) return drop();
     if (live) for (const listener of keeping) send({ type: 'Mutation', requestId: requests++, udfPath: 'news:keep', args: [{ token, listener }] });
   };
+  const able = () => typeof WebSocket === 'function' && !process.env.TOWN_NO_NEWS;
+  const begin = () => {
+    if (!closed) return;
+    closed = false;
+    began = true;
+    keeper = setInterval(tick, NEWS_KEEP);
+    keeper.unref?.();
+    open();
+  };
   return {
     /** Begin, for a command that goes on listening. Without a WebSocket (Node before 22) nothing begins. */
     start() {
-      if (!closed || typeof WebSocket !== 'function' || process.env.TOWN_NO_NEWS) return;
-      closed = false;
-      began = true;
-      keeper = setInterval(tick, NEWS_KEEP);
-      keeper.unref?.();
-      open();
+      if (!able()) return;
+      wantLatest = true;
+      begin();
+      subscribe();
     },
-    stop() { closed = true; clearInterval(keeper); clearTimeout(again); again = null; const was = ws; ws = null; live = false; try { was?.close(); } catch {} },
+    /** Open the connection and ask for nothing yet: a command that will want to know when it has been taken in. */
+    warm() { if (able() && !noTaken) begin(); },
+    /** Once subscribed, or `ms` have passed, or it is clear that it will not be: answers whether it is. */
+    ready(ms) {
+      if (live || gone || closed) return Promise.resolve(live);
+      return new Promise((resolve) => {
+        const done = () => { clearTimeout(timer); readies.delete(done); resolve(live); };
+        const timer = setTimeout(done, ms);
+        readies.add(done);
+      });
+    },
+    stop() { closed = true; clearInterval(keeper); clearTimeout(again); again = null; const was = ws; ws = null; connected = live = false; settle(); try { was?.close(); } catch {} },
     began: () => began,
+    live: () => live,
+    /** Whether the server says which events could wake (contract 0.4.33), and so takes the small calls of `say`. */
+    fewer: () => live && tellsWake,
     /** Hold this listener while subscribed; `false` lets it go. */
     keep(id, on = true) { on ? keeping.add(id) : keeping.delete(id); },
     /** What there has been so far: taken before a `listen`, it tells `pause` whether anything came since. */
     mark: () => version,
+    /** What the last answer was but for the events, and the events it counted: for `covered`. */
+    seen: () => ({ key, version, eventSeq }),
+    /** Whether all that has changed since `was` is events up to `upTo`, which a `listen` has just read: then nothing is left to ask for. */
+    covered: (was, upTo) => live && tellsWake && key === was.key && wakeSeq <= upTo,
+    /** How many events there have been, of any kind: more than at the last `listen` means some are held. */
+    events: () => eventSeq,
+    /**
+     * What a `listen` with nothing to read used to say, in a small call (`news:keep`): what was shown, or that the listener
+     * lets go. Answers true when the server took it; anything else, and `listen` is asked as before.
+     */
+    say(args) {
+      if (!live || !tellsWake) return Promise.resolve(undefined);
+      return new Promise((resolve) => {
+        const requestId = requests++;
+        const timer = setTimeout(() => { answers.delete(requestId); resolve(undefined); }, 3000);
+        answers.set(requestId, (result) => { clearTimeout(timer); resolve(result); });
+        if (!send({ type: 'Mutation', requestId, udfPath: 'news:keep', args: [{ token, ...args }] })) { clearTimeout(timer); answers.delete(requestId); resolve(undefined); }
+      });
+    },
+    /**
+     * Until the engine has taken in every command sent up to now, or `ms` pass. Asked for after the command's own
+     * reply, so the first answer counts it. Answers true when it has; false or null when that cannot be told here
+     * (no connection, a server without `news:taken`, a town that is stopped, time up): the CLI then looks for itself.
+     */
+    taken(ms) {
+      if (!able() || noTaken || gone) return Promise.resolve(null);
+      begin();
+      return new Promise((resolve) => {
+        let sent;
+        const done = (value) => { clearTimeout(timer); takenTold = null; resolve(value); };
+        const timer = setTimeout(() => done(false), ms);
+        takenTold = (v) => {
+          if (!v || !v.running) return done(v ? false : null);
+          sent ??= v.last;
+          lastTaken = v;
+          if (v.processed >= sent) done(true);
+        };
+        wantTaken = true;
+        subscribe();
+      });
+    },
+    /** The player's last event as the server last told it with `taken`, and the town it is of; undefined: not told. */
+    lastEvent: () => lastTaken && { world: lastTaken.world, seq: lastTaken.event },
     /** Until there may be news since `mark`: subscribed, until told so or `quiet` passes; else `ms`, as before. Never longer than `most`. */
     pause(ms, mark, { quiet = NEWS_QUIET, most = Infinity } = {}) {
       if (!live) return sleep(Math.max(0, Math.min(ms, most)));
@@ -2001,7 +2112,9 @@ const REMADE_TOWN = 'You are not in the town as it is now: town enter walks in. 
 // keeps its hold (the lease) as the one listener; `release(after)` lets it go.
 function listener(follow) {
   const id = randomUUID();
-  let held = false, mark = 0;
+  let held = false, mark = 0, events = 0;
+  // The server takes what a listen with nothing to read used to say in a small call (contract 0.4.33, town-v4u.13).
+  const small = () => additionOf(speaks) >= 33 && news.fewer();
   const cursor = (after) => {
     const ev = state.events;
     const seq = after ?? ev?.seq;
@@ -2011,12 +2124,22 @@ function listener(follow) {
     // `observe`: the server delivers only in wakes (town-a4x.9); a plain read (an action's catch-up)
     // gets everything pending.
     // `pausable`: a stream steps aside for a one-shot observe, which pauses it (town-hld.1).
-    async read({ after, replace, observe } = {}) {
-      mark = news.mark();
+    async read({ after, replace, observe, once } = {}) {
+      const was = news.seen();
+      mark = was.version;
+      events = was.eventSeq;
       if (follow || observe) news.keep(id);
-      const r = await mutate('listen', { listener: id, follow, ...(held ? { renew: true } : replace ? { replace: true } : {}), ...(observe ? { observe: true, pausable: true } : {}), ...cursor(after) });
-      if (r.status === 'ok') held = true;
+      const r = await mutate('listen', { listener: id, follow, ...(held ? { renew: true } : replace ? { replace: true } : {}), ...(observe ? { observe: true, pausable: true } : {}), ...(once ? { once: true } : {}), ...cursor(after) });
+      if (r.status === 'ok') held = !once;
+      // What changed meanwhile was only the events this read has brought: nothing is left to ask for.
+      if (r.status === 'ok' && news.covered(was, r.upTo ?? 0)) mark = news.mark();
       return r;
+    },
+    /** Whether, subscribed, nothing has come since the last read began: neither news nor a lesser event to count. */
+    quiet: () => small() && news.mark() === mark && news.events() <= events,
+    /** Says in a small call that everything up to `after` was shown. False: it was not said, and the next read says it. */
+    async shown(after) {
+      return held && small() && (await news.say({ listener: id, ...cursor(after) })) === true;
     },
     /** The town that knew this listener is gone: the next read is its first. */
     startOver() { held = false; },
@@ -2024,7 +2147,10 @@ function listener(follow) {
     pause: (ms, opts) => news.pause(ms, mark, opts),
     async release(after, { timedOut } = {}) {
       news.keep(id, false);
-      if (held) { held = false; await mutate('listen', { listener: id, follow, done: true, ...(timedOut ? { timedOut: true } : {}), ...cursor(after) }); }
+      if (!held) return;
+      held = false;
+      if (small() && (await news.say({ listener: id, done: true, ...(timedOut ? { timedOut: true } : {}), ...cursor(after) })) === true) return;
+      await mutate('listen', { listener: id, follow, done: true, ...(timedOut ? { timedOut: true } : {}), ...cursor(after) });
     },
   };
 }
@@ -2035,12 +2161,17 @@ function listener(follow) {
 async function newEvents(except = () => false) {
   const l = listener(false);
   let r;
-  try { r = await l.read(); } catch { return []; }
+  // The server reads and lets go in the one call (contract 0.4.33); an older one is told so in a second.
+  const once = additionOf(speaks) >= 33;
+  // Told a moment ago, with the command taken in, that the last event is one already shown: there is nothing to read.
+  const last = news.lastEvent();
+  if (last && typeof last.seq === 'number' && last.world === state.events?.world && last.seq <= (state.events?.seq ?? -1)) return [];
+  try { r = await l.read({ once }); } catch { return []; }
   if (r.status !== 'ok') return [];
   const shown = r.events.filter((e) => !except(e));
   await noteBareArrivals(shown);
   remember(r.worldId, r.upTo);
-  try { await l.release(r.upTo); } catch {}
+  if (!once) try { await l.release(r.upTo); } catch {}
   return shown;
 }
 // Arriving at a thing that was stripped on the way (town-cxj): say it is bare now, and name the
@@ -3777,6 +3908,9 @@ async function cmdWait() {
   process.on('SIGINT', () => { process.stderr.write('wait interrupted\n'); process.exit(130); });
   const beat = heartbeats();
   let r, tookOver = null, waited = false, leftMeanwhile = false;
+  // Subscribed before the first read where that takes no time to speak of, so that nothing has to be read twice.
+  news.start();
+  await news.ready(NEWS_READY);
   for (;;) {
     beat();
     r = await reading(() => l.read({ replace: true, observe: true }), 10000);
@@ -3805,8 +3939,10 @@ async function cmdWait() {
     }
     waited = true;
     if (Date.now() >= end) break;
-    news.start();
     await l.pause(1000, { most: end - Date.now() });
+    // Time is up and, subscribed, nothing has come that a read would tell: the last read stands. Where lesser events
+    // came meanwhile, one more read counts them, as the read at the end always did.
+    if (Date.now() >= end && l.quiet()) break;
   }
   const v = r.inWorld ? await look() : null;
   if (v) await noteBareArrivals(r.events, v);
@@ -3868,6 +4004,8 @@ async function cmdWatch() {
       }
     }
   };
+  news.start();
+  await news.ready(NEWS_READY);
   let r = await read({ replace: flags.replace }, 10000);
   if (r.status === 'busy') alreadyWatching(r);
   let after = r.cursor;
@@ -3876,7 +4014,7 @@ async function cmdWatch() {
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, stop);
   const startedInTown = r.inWorld, startedIn = world;
   if (startedInTown) note(`${r.tookOver ? `Took over from the watch started at ${hhmmss(r.tookOver.since)}. ` : ''}Watching after #${after}: each time the town wakes you, what happened and how things stand. Act on a wake, then end your turn. This goes on until you leave the town or stop it (Ctrl-C); if its lines do not wake you, stop it and use town wait.`);
-  let trouble = false;
+  let trouble = false, acked = false;
   for (;;) {
     if (r.status === 'replaced') {
       if (r.by === 'oneShot') note('Stopped: a town wait took over. To watch again: town watch');
@@ -3901,7 +4039,9 @@ async function cmdWatch() {
       if (forward) await forwardEvent(forward, wake);
       after = r.upTo;
       remember(world, after);
-    }
+      // Said in a small call where the server takes one; else the next read says it, at once.
+      acked = !r.more && r.inWorld && (await l.shown(after));
+    } else acked = false;
     // The player is no longer in the town and everything up to now is delivered: stop, letting
     // the lease go (town-bdq).
     if (!r.inWorld && !r.more) {
@@ -3911,7 +4051,7 @@ async function cmdWatch() {
     }
     beat();
     // Delivered events are acknowledged by the next read, at once; otherwise read once a second.
-    if (!r.wake) { news.start(); await l.pause(1000); }
+    if (!r.wake || acked) await l.pause(1000);
     try {
       r = await read({ after }, null, (e) => {
         if (!trouble) process.stderr.write(`Connection lost (${e.message}); retrying. Nothing will be missed.\n`);

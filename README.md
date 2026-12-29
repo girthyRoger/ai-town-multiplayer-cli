@@ -216,6 +216,12 @@ wake. See `town help events` and `town help watch`.
   holds its place as the one listener meanwhile. Nothing a player sees changes. Without such a connection
   (Node before 22, an older server, a network that lets none through, a dropped line) it asks `listen`
   once a second, as before; `TOWN_NO_NEWS=1` makes it do so, to compare the two.
+- Asking less (0.39.0, with a server that has contract 0.4.33). After a command the CLI no longer looks every
+  0.4 s until the engine has taken it in: it subscribes to `news:taken` and looks once, when the server says so.
+  A watch or a wait asks `listen` only for an event that could wake its character (`wake` in the answer of
+  `news:latest`), says what it has shown and lets go with the small `news:keep`, and reads what waits after a
+  command and lets go in one call (`once`). A walk is 3 requests that load the whole town where it was 4 to 6,
+  a quiet wait 2 where it was 3 to 5. With an older server, or no sync connection, all of it is as before.
 - A reading the server fails on ("Server Error", such as a call that took it too long) is asked
   again a few times over some seconds, so a watch or a wait goes on through it, and `status`, `look`
   and the like answer a little later instead of failing. A command that changes something is never

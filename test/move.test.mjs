@@ -16,6 +16,8 @@ test('a move during a walk reports the new destination; status then shows the pl
   const me = { name: 'Tess', inWorld: true, position: { x: 20, y: 10 }, moving: true, destination: { x: 27, y: 12 } };
   let pending = null, looks = 0;
   const server = http.createServer(async (req, res) => {
+    // No sync connection here (town-v4u.10): the CLI asks as it did before.
+    if (req.headers.upgrade) return res.writeHead(404).end();
     let body = '';
     for await (const c of req) body += c;
     const { args } = JSON.parse(body);
