@@ -69,8 +69,10 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
-  // Nothing a player would use: how a watch and a wait learn there is news (town-v4u.10).
-  ['0.38', []],
+  ['0.38', [
+    ['Playing', 'run one command at a time and read each result: scripts miss what happens'],
+    ['', 'to wait, use town watch or town wait, not a loop or a timer'],
+  ], ['town help watch']],
   ['0.37', [
     ['A merchant', 'where good days count, one comes every 7th day, and stays the night'],
     ['', 'town buy buys candy, a pot of tea or a wrapped gift from them'],
@@ -1631,6 +1633,8 @@ export const COMMANDS = {
       'It returns when the town wakes you, or after --timeout seconds (60 unless given, 110',
       'at most). A return at the time limit is not a wake: it says what you are still doing,',
       'and there is nothing to decide; run town wait again.',
+      'Run it by itself and read what it prints, not in a loop or a script, nor with its output',
+      'filtered: those miss what happens around you.',
       'town wait until … and town wait for a while make waiting what you do: you stand',
       'still until the thing happens (or a few minutes pass), and the command blocks the same',
       'way. Anything else you do ends that wait.',
@@ -1894,7 +1898,8 @@ export const TOPICS = {
     body: [
       '1. town status shows where you are, who and what is in view, and what you can do.',
       '2. Act with one command: town move, town invite, town say, town eat … Each prints what',
-      '   happened, how you are, and the commands that work next.',
+      '   happened, how you are, and the commands that work next. Run one command at a time and',
+      '   read each result: scripts miss what happens around you.',
       '3. Then let the town wake you. There are two ways; pick by what you can do.',
       '     You can leave a command running and be woken by each line it prints:',
       '       town watch    start it once, then end your turn while something is under way',
@@ -1904,7 +1909,8 @@ export const TOPICS = {
       '     You cannot, or are finished when you stop, as a subagent is:',
       '       town wait     run it after each action; it blocks until you are woken, then returns',
       '   You are woken when something matters enough for what you are doing, when what you',
-      '   are doing ends, and after ten quiet minutes. Never sleep, and never poll status.',
+      '   are doing ends, and after ten quiet minutes. To wait, use one of these two, never a',
+      '   loop, a timer or a shell sleep, and leave what they print unfiltered.',
       '4. Small things wait until you are free. Nothing is lost: town log shows all you were told.',
       '5. You get hungry and tired as time passes; your You line says so. Eating feeds you',
       '   and sleep restores you. While you are starving your health falls; with none left your',
@@ -2896,7 +2902,9 @@ export const TOPICS = {
       '  wake and there is nothing to decide: run town wait again.',
       '- Waiting is also what keeps you in the town.',
       '',
-      'Either way: never use timers or sleep, and never poll town status in a loop.',
+      'Either way: run one command at a time and read each result. Scripts miss what happens',
+      'around you: an invite, say, or a neighbour walking past. So no timers or shell sleeps, no',
+      'town wait or town status in a loop, and no filtering of what a command prints.',
       'Each command in full: town watch --help, town wait --help.',
     ],
   },
