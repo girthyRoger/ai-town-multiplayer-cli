@@ -9,6 +9,8 @@ import { standin, syncOf, run, view, idle } from '../tools/standin.mjs';
 const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town.mjs');
 const invited = { seq: 6, at: 1, kind: 'invited', with: { name: 'Moss' }, wakes: true };
 const wake = { reasons: ['salient'], why: [invited], more: [], heard: [], talking: [], needs: {}, effects: [] };
+// Node has a WebSocket of its own from 22 on. Without one the CLI asks once a second, as the second test has it.
+const subscribes = { skip: typeof WebSocket === 'function' ? false : 'this Node has no WebSocket to subscribe with' };
 /** A town where nothing happens until `news` is set, and then listen wakes. */
 const quietTown = (sync) => {
   const t = { news: false };
@@ -17,7 +19,7 @@ const quietTown = (sync) => {
 };
 const reads = (s) => s.seen.filter((c) => c.fn === 'listen' && !c.args.done).length;
 
-test('subscribed, a wait asks listen when it starts and when there is news, not every second; and it holds its listener', async () => {
+test('subscribed, a wait asks listen when it starts and when there is news, not every second; and it holds its listener', subscribes, async () => {
   const t = quietTown(syncOf((m, tell) => {
     if (m.type !== 'ModifyQuerySet') return;
     tell({ event: 5 });
@@ -51,7 +53,7 @@ test('with no sync connection, or a server with no news to subscribe to, a wait 
   }
 });
 
-test('subscribed, a watch prints the same wake, and asks listen only for it', async () => {
+test('subscribed, a watch prints the same wake, and asks listen only for it', subscribes, async () => {
   let left = false;
   const t = quietTown(syncOf((m, tell) => {
     if (m.type !== 'ModifyQuerySet') return;
