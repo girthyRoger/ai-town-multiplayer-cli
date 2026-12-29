@@ -172,7 +172,7 @@ function needState() {
 // Contract 0.4.29 (town-g8u.24) adds changing what two have agreed on, a job or a debt: town change, town agree and town keep; and in look what is asked and not answered.
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.39.0', build: 'dev', contract: '0.4.19', asks: '0.4.33' };
+const CLI = { version: '0.39.1', build: 'dev', contract: '0.4.19', asks: '0.4.33' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -2517,8 +2517,13 @@ async function cmdLook() {
   const { name, text } = v.about;
   printJSONorText(v, frame(v, { result: [`${name.charAt(0).toUpperCase()}${name.slice(1)}, ${where(v.about)}. ${text}`] }));
 }
+/** What each tool that you have with you does, in the server's words; a server before 0.39.2 says nothing of it. */
+const toolRows = ({ belt = [], carrying }) => {
+  const rows = [...belt.map((tool) => [tool, 'on your belt']), ...(carrying ? [[carrying, 'in your arms']] : [])].filter(([tool]) => tool.does);
+  return rows.length ? ['Your tools, which work only on your belt:', ...rows.map(([tool, at]) => `  ${tool.kind}, ${at}: ${tool.does}`)] : [];
+};
 /** The town as it is around you: status, with its own parts, or look. */
-function showTown(v, { middle, after, commit } = {}) {
+function showTown(v, { middle = [], after, commit } = {}) {
   // As JSON: the view, and beside it the keys `status` had while it was the setup check (now
   // town doctor), so nothing that read them breaks.
   const s = state;
@@ -2527,7 +2532,7 @@ function showTown(v, { middle, after, commit } = {}) {
   if (!v.me.inWorld) {
     return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, ...commitmentLines(v.me.commitments), nextText(nextSteps(v))].join('\n'));
   }
-  printJSONorText(json, frame(v, { middle, view: STATUS_VIEW, after, steps: nextSteps(v, { all: true, commit }) }));
+  printJSONorText(json, frame(v, { middle: [...toolRows(v.me), ...middle], view: STATUS_VIEW, after, steps: nextSteps(v, { all: true, commit }) }));
 }
 
 // Where you are on the way in, and the one next step: the bare command, and status before sign-in.
