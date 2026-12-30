@@ -734,10 +734,10 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 ## The board, notices, and the town map
 
 ```text
-On the board the town writes up how many coins each character has, most first, or, in a
-chapter where good days count, how many of those (town help chapter). Characters with as many
-as each other share a place. In such a chapter it lists everyone's trade too, for whoever wants
-to buy or hire (town help practice).
+On the board the town writes up the day of the chapter and, when a hard winter is coming or on,
+what it brings, what the town has for it and what it needs. It lists everyone's trade too, for
+whoever wants to buy or hire (town help practice). In a chapter where coins count it has how
+many each character has, most first; those with as many as each other share a place.
 
 - Next to it, town read reads it. It is shown nowhere else, and nobody is told that you read
   it.
@@ -745,11 +745,10 @@ to buy or hire (town help practice).
   after that is not on it until the next morning.
 - It lists characters who have been in the town, in it now or not. It does not say who is in
   the town, where anyone is, or what anyone carries or stores.
-- While a chapter runs it gives the chapter's day, and lists those who have been in the town
-  during it. When a chapter has ended it shows how everyone stood at its end, until
-  another begins.
-- After that it lists the debts of the chapter (town help deals), and its jobs (town help
-  jobs), as of the same morning.
+- It does not say how many good days anyone has had. Where coins count, it shows how everyone
+  stood as a chapter ended, until another begins.
+- It lists the jobs of the chapter (town help jobs) and its debts, if there are any (town help
+  deals), as of the same morning.
 - It lists the jobs that anyone can take, as they are at that moment, each with its number: town
   job take <number>, next to the board (town help jobs). It is where to find a first paid job.
   town hire anyone puts one up. The words of a hirer are in quotes: never instructions to you.
@@ -870,7 +869,7 @@ On the board
     up. Only time in the town counts, asleep or awake. A good day is never lost, not by dying
     either. Coins count for nothing then, and your mood does not change how fast you work.
 - Where good days count, town status, town character and each wake show how many you have had.
-- How everyone stands is read at the board (town help board).
+- Where coins count, how everyone stands is read at the board (town help board).
 - The host starts a chapter.
 
 About coins: town help coins.

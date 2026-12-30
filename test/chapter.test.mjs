@@ -202,7 +202,7 @@ test('help states the rule of the chapter and nothing else; How to play has it a
     '    up. Only time in the town counts, asleep or awake. A good day is never lost, not by dying',
     '    either. Coins count for nothing then, and your mood does not change how fast you work.',
     '- Where good days count, town status, town character and each wake show how many you have had.',
-    '- How everyone stands is read at the board (town help board).',
+    '- Where coins count, how everyone stands is read at the board (town help board).',
     '- The host starts a chapter.', '',
     'About coins: town help coins.'].join('\n'));
   for (const word of ['chapter', 'chapters']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topic, word);

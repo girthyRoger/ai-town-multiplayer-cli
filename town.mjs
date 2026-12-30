@@ -184,7 +184,7 @@ function needState() {
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
 // Contract 0.4.34 (town-w80.8) adds plans: commitments with steps, plans on the board, and commitments for a step of another's plan.
-const CLI = { version: '0.44.0', build: 'dev', contract: '0.4.19', asks: '0.4.34' };
+const CLI = { version: '0.44.2', build: 'dev', contract: '0.4.19', asks: '0.4.34' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
