@@ -70,6 +70,10 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.45', [
+    ['Swaps', 'town equip <tool> also takes one from your store, or the ground'],
+    ['', 'town equip <tool> --swap <tool> trades places with one on a full belt'],
+  ], ['town equip --help', 'town help tools']],
   ['0.44', [
     ['Plans', 'town commit "<goal>" --step "<step>" gives a commitment steps'],
     ['', 'town close 5.2 "<what happened>" closes one of them'],
@@ -1101,7 +1105,8 @@ export const COMMANDS = {
       'Lists each kind of thing the store takes: how many of it you have there and the most it holds',
       'of it for you, and whether food there is fresh or stale. A store in your own home has no such',
       'limit, and lists only what is in it. In reach is your own',
-      'cell or one of the 8 around it. It takes no time and ends nothing you are doing.',
+      'cell or one of the 8 around it. For a tool there, you are told the town equip command that hangs',
+      'it on your belt. It takes no time and ends nothing you are doing.',
     ],
     refused: [
       ['no store is in reach', 'the refusal names the nearest in view'],
@@ -1363,19 +1368,26 @@ export const COMMANDS = {
     see: ['town fish', 'town cook', 'town help tools', 'town help metal'],
   },
   equip: {
-    summary: 'Hang the tool in your arms on your belt, where it does its job.',
-    usage: ['town equip <tool>'],
-    examples: ['town equip wooden axe'],
+    summary: 'Hang a tool on your belt, where it does its job, or swap it for one there.',
+    usage: ['town equip <tool> [--swap <tool on your belt>]'],
+    examples: ['town equip wooden axe', 'town equip copper pickaxe --swap wooden hoe'],
     happens: [
+      'The tool comes out of your arms, or else out of your store in reach, or off the ground in reach.',
       'Your belt holds two tools. One on it makes its kind of work faster; one in your arms does',
-      'nothing. Hanging it there frees your arms. It takes no time and ends nothing you are doing.',
+      'nothing.',
+      '',
+      'With two there already, the tools change places: the one that comes off goes where the new one',
+      'was, into your arms, your store or onto the ground. A tool for the same job comes off by itself,',
+      'as a wooden axe does for an iron axe. For any other, --swap names the one to take off. What else',
+      'you carry stays in your arms. It takes no time and ends nothing you are doing.',
     ],
     refused: [
-      ['the tool is not in your arms', 'town grab <tool> hangs one that lies in reach on your belt'],
-      ['two tools hang there already', 'town drop <tool> takes one off'],
+      ['the tool is not in your arms or in reach', 'town look'],
+      ['two tools for other jobs hang there', 'add --swap; the refusal shows each command'],
+      ['your store is full of the kind that comes off', 'swap the other one, or town drop <tool>'],
       ['you are asleep', 'town stop'],
     ],
-    see: ['town unequip', 'town drop', 'town help tools'],
+    see: ['town unequip', 'town store', 'town drop', 'town help tools'],
   },
   unequip: {
     summary: 'Take a tool off your belt, into your empty arms.',
@@ -2283,8 +2295,11 @@ export const TOPICS = {
       '- A tool does its job only while it hangs on your belt, and by itself: you never choose it.',
       '  In your arms or in a store it does nothing.',
       '- The belt holds two tools. Others in view see which.',
-      '- town equip <tool> hangs the one in your arms there, and town unequip <tool> takes one off into',
-      '  your empty arms. town drop <tool> puts one off your belt on the ground, whatever you carry.',
+      '- town equip <tool> hangs one there, out of your arms, your store in reach or off the ground in',
+      '  reach. With two there, town equip <tool> --swap <tool> says which comes off; it goes where the',
+      '  new one was. One for the same job comes off by itself.',
+      '- town unequip <tool> takes one off into your empty arms. town drop <tool> puts one off your belt',
+      '  on the ground, whatever you carry.',
       '- A tool that you make, grab, get in a trade or take out of your store goes on your belt while',
       '  there is room there, and else into your empty arms; one that you get in a trade can go into',
       '  your store too.',

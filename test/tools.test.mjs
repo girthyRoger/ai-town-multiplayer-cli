@@ -50,6 +50,20 @@ test('a tool goes on the belt and off it by its name, in the town\'s words', asy
   assert.match(off.out, /\n  town equip wooden axe +hang it on your belt\n/);
   const full = await played({ before: view({ me: { carrying: held(AXE), belt: [AXE, HOE] } }) }, ['status']);
   assert.doesNotMatch(full.out, /town equip/);
+  // With --swap, the one that comes off is named.
+  const swap = await played(SCENES['equip, a swap']);
+  assert.deepEqual(swap.sent, [{ fn: 'equip', args: { tool: 'copper pickaxe', swap: 'wooden axe' } }]);
+  assert.match(swap.out, /^The copper pickaxe is on your belt\. The wooden axe is in your arms now\.\n/);
+  assert.deepEqual((await played(SCENES['equip, a swap'], ['equip', '--swap=wooden axe', '--', 'copper', 'pickaxe'])).sent, swap.sent);
+  // A refusal that names the commands has them as hints, whole.
+  const which = await played({ ...SCENES['equip, a swap'], calls: { equip: { refuse: 'Your belt is full: a wooden axe and a wooden hoe. To swap it for one on your belt: town equip copper pickaxe --swap wooden axe, or town equip copper pickaxe --swap wooden hoe.' } } }, ['equip', 'copper', 'pickaxe']);
+  assert.match(which.err, /\nhint: town equip copper pickaxe --swap wooden axe\n +town equip copper pickaxe --swap wooden hoe\n/);
+  const nothing = await played(SCENES['equip, a swap'], ['equip', 'copper', 'pickaxe', '--swap']);
+  assert.deepEqual([nothing.code, nothing.sent], [2, []]);
+  const either = await played({ before: view({ me: { carrying: { ...held(AXE), actions: ['equip wooden axe --swap mallet'] }, belt: [HOE, HOE] } }) }, ['status']);
+  assert.match(either.out, /\n  town equip wooden axe --swap mallet +hang it on your belt; the mallet goes into your arms\n/);
+  const stored = await played({ ...SCENES.store, calls: { store: { kind: 'chest', items: [{ kind: 'wheat', count: 4 }, { kind: 'mallet', count: 1, told: '1 mallet', actions: ['equip mallet --swap wooden axe', 'equip mallet --swap wooden hoe'] }] } } });
+  assert.match(stored.out, /^Your store in the chest: wheat 4, 1 mallet\.\nTo use a tool from there:\n  town equip mallet --swap wooden axe   hang it on your belt; the wooden axe goes into the store\n/);
   for (const command of ['equip', 'unequip']) {
     const none = await played(SCENES[command], [command]);
     assert.equal(none.code, 2);

@@ -696,6 +696,8 @@ export const SCENES = {
     calls: { make: { tool: 'wooden axe', count: 2, told: '2 wooden axes', already: false, asked: 3, text: 'You begin to make 2 wooden axes: what you carry is enough for 2.' } } },
   equip: { argv: ['equip', 'wooden', 'axe'], before: groundView({ me: { needs: WELL, carrying: axeInArms } }), after: groundView({ me: { needs: WELL, belt: [AXE] } }),
     calls: { equip: { did: 'equipped', tool: 'wooden axe', belt: [AXE], holding: null, text: 'The wooden axe is on your belt.' } } },
+  'equip, a swap': { argv: ['equip', 'copper', 'pickaxe', '--swap', 'wooden', 'axe'], before: groundView({ me: { needs: WELL, belt: [AXE], carrying: { kind: 'copper pickaxe', count: 1, told: '1 copper pickaxe', actions: ['equip copper pickaxe'] } } }), after: groundView({ me: { needs: WELL, belt: [{ kind: 'copper pickaxe', count: 1, told: '1 copper pickaxe' }], carrying: axeInArms } }),
+    calls: { equip: { did: 'equipped', tool: 'copper pickaxe', belt: [{ kind: 'copper pickaxe', told: '1 copper pickaxe' }], holding: axeInArms, off: { kind: 'wooden axe', count: 1, told: '1 wooden axe' }, from: 'arms', text: 'The copper pickaxe is on your belt. The wooden axe is in your arms now.' } } },
   unequip: { argv: ['unequip', 'wooden', 'axe'], before: groundView({ me: { needs: WELL, belt: [AXE] } }), after: groundView({ me: { needs: WELL, carrying: { ...axeInArms, actions: ['equip wooden axe'] } } }),
     calls: { unequip: { did: 'unequipped', tool: 'wooden axe', belt: [], holding: axeInArms, text: 'The wooden axe is off your belt, and in your arms.' } } },
   'drop, a tool': { argv: ['drop', 'wooden', 'axe'], before: groundView({ me: { needs: WELL, belt: [AXE] } }), after: groundView({ things: [axeLies], me: { needs: WELL } }),
