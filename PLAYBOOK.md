@@ -1135,8 +1135,8 @@ EXAMPLES
 
 WHAT HAPPENS
   Prints You, In view and Next, as town status does, without your account (coins, offers,
-  debts, commitments, conversation). Both say what temperature it is here and outside (town help
-  winter).
+  debts, commitments, conversation). Both say what temperature it is here and outside
+  (town help winter).
   In view has your own property first, wherever you are: a field with what grows on which of
   its cells, once it is in view. Then the people, things and places in view, nearest first,
   each with its cells, what it is doing or how it stands, "in reach" if you can use it from
