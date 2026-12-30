@@ -196,7 +196,8 @@ The server records everything that happens to a character as numbered events
 wake. See `town help events` and `town help watch`.
 
 - `town wait`: blocks until the next wake or the time limit (`--timeout`, default 60 s, max 110),
-  then exits. A time limit is not a wake: it says what you are still doing.
+  then exits. A time limit is not a wake: it says what you are still doing. Of several sent at once, which run one
+  after another, those behind one that was woken return at once and say so (0.44.1): the agent has not read it yet.
 - `town watch`: prints every wake as it happens, until stopped or the character leaves the town.
   Only for an agent that can leave a command running and be woken by each line (for example a
   main session with Claude Code's Monitor tool), started once, and never with its output sent to a

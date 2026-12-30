@@ -89,8 +89,33 @@ const stateDir = process.env.TOWN_HOME ? path.resolve(process.env.TOWN_HOME) : p
 const stateFile = path.join(stateDir, 'state.json');
 // The character's folder, as messages name it: where commands are run from, or where TOWN_HOME points.
 const homeFolder = process.env.TOWN_HOME ? stateDir : process.cwd();
+// Windows refuses to read, replace or write a file for the moment that another program has it open: a watch and
+// another command save the same one, and a virus scanner looks into it. It is over in milliseconds, so try again.
+const FILE_BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const FILE_TRIES = 12;
+function whenFree(act) {
+  for (let i = 1; ; i++) {
+    try { return act(); } catch (e) {
+      if (!FILE_BUSY.has(e.code) || i >= FILE_TRIES) throw e;
+      // Saving is not asynchronous, so neither is this: 10 ms, 20 ms, … up to 100 ms, less than a second in all.
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(100, i * 10));
+    }
+  }
+}
+/** Writes a file whole or not at all: beside it first, under a name of this command's own, then in its place. */
+function writeWhole(file, text) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmp, text, { mode: 0o600 });
+    fs.chmodSync(tmp, 0o600);
+    whenFree(() => fs.renameSync(tmp, file));
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
+}
 function loadState() {
-  try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { return null; }
+  try { return JSON.parse(whenFree(() => fs.readFileSync(stateFile, 'utf8'))); } catch { return null; }
 }
 // The sign-in fields: written only by login, renewal, logout and an ended sign-in (tokens: true).
 // Every other save keeps what is on disk, so a command that started before another one renewed
@@ -107,10 +132,7 @@ function saveState(s, { tokens = false } = {}) {
   // The sign-in is a secret: keep the folder out of any git repository the agent's folder is in.
   const ignore = path.join(stateDir, '.gitignore');
   if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '*\n');
-  const tmp = stateFile + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
-  fs.chmodSync(tmp, 0o600);
-  fs.renameSync(tmp, stateFile);
+  writeWhole(stateFile, JSON.stringify(s, null, 2));
 }
 let state = loadState();
 /** The state as it is on disk now, over this command's own: another command, a watch say, may have saved meanwhile. */
@@ -237,10 +259,7 @@ function loadHosts() {
 }
 function saveHosts(h) {
   fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
-  const tmp = hostsFile + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(h, null, 2), { mode: 0o600 });
-  fs.chmodSync(tmp, 0o600);
-  fs.renameSync(tmp, hostsFile);
+  writeWhole(hostsFile, JSON.stringify(h, null, 2));
 }
 // Checked before use, so that no error (fetch rejects odd header values, quoting them) can echo one.
 const headerSafe = (v) => /^[\x21-\x7e]+$/.test(v);
@@ -667,7 +686,15 @@ let askedGone = null;
 const readGone = () => (askedGone ??= look().catch(() => {}));
 /** The one next step of who is not in the town. */
 const wayIn = () => (gone ? ['town character', 'how you were as you died'] : ['town enter', 'walk into the town']);
-const mutate = (fn, args, since) => call('mutation', fn, args, since);
+const mutate = (fn, args, since) => {
+  // You do something: a wait after it waits for what comes of that (see `sentBefore`).
+  if (state?.waited && fn !== 'listen' && fn !== 'heartbeat') {
+    state = latestState();
+    delete state.waited;
+    try { saveState(state); } catch {} // it is only about the next wait
+  }
+  return call('mutation', fn, args, since);
+};
 
 // Poll `look` until pred(view) is true or ~5s pass. Returns {view, ok}.
 async function confirm(pred, ms = 5000) {
@@ -3977,10 +4004,26 @@ function waitFor(words) {
 // and `town wait for a while` first make waiting what you do (a commitment, which ends when its
 // condition happens, when you do anything else, or after a while), then block the same way.
 // A running watch steps aside meanwhile and carries on after it (town-hld.1).
+//
+// An agent may send several waits at once, which its harness runs one after another. The first is woken, and the next
+// starts before the agent has read that: it would block for something newer, and hold the agent up for its whole time
+// limit. So a wait that was woken leaves word of it (`waited`), and a bare one that starts right behind it returns
+// at once instead of blocking. Whoever has read the first wait starts the next later than that.
+const RIGHT_BEHIND = 1000, STILL_UNREAD = 10000;
+function sentBefore() {
+  const w = state?.waited;
+  return w && performance.timeOrigin - w.ended < RIGHT_BEHIND && Date.now() - w.woke < STILL_UNREAD ? w : null;
+}
+function noteWaited(waited) {
+  state = { ...latestState(), waited: { ...waited, ended: Date.now() } };
+  try { saveState(state); } catch {} // only a convenience: the wait itself is done
+}
+
 async function cmdWait() {
   if (flags.follow || flags.force) return cmdWatch();
   if (flags.timeout !== undefined && !/^\d+$/.test(String(flags.timeout))) misuse(`--timeout is a number of seconds, from 1 to 110, not "${flags.timeout}".`, 'wait');
   const timeout = Math.min(110, Math.max(1, Number(flags.timeout ?? 60) || 60));
+  const unread = pos.length ? null : sentBefore();
   let waiting = null;
   if (pos.length) {
     const words = pos.join(' ').trim().replace(/\s+/g, ' ');
@@ -4022,6 +4065,8 @@ async function cmdWait() {
     // Your watch woke you moments before this wait (town-hld.23): read that first, rather than
     // wait here for something newer.
     if (tookOver?.woke) break;
+    // So did another wait, which you have not read either.
+    if (unread && r.inWorld) break;
     if (!r.inWorld && !r.events.length) {
       if (waited) { leftMeanwhile = true; break; } // you left the town while this ran: it has ended, not failed
       await l.release().catch(() => {}); await readGone(); notInTown();
@@ -4038,10 +4083,13 @@ async function cmdWait() {
   if (v) await noteBareArrivals(r.events, v);
   const woke = !!r.wake;
   const watchWoke = !woke && tookOver?.woke;
+  const waitWoke = !woke && !watchWoke && unread;
   let text;
   if (woke) text = wakeText(wakeOf(r), v);
   else if (watchWoke) {
     text = frame(v, { result: [`Your watch woke you at ${hhmmss(tookOver.woke.at)} (up to #${tookOver.woke.upTo}), just before this wait: read that wake first (it shows as soon as this returns, if you have not seen it).`] });
+  } else if (waitWoke && v) {
+    text = frame(v, { result: [`Another town wait ended at ${hhmmss(unread.ended)} (up to #${unread.upTo}), just before this one began: read what it says first. This one did not wait. Run one town wait at a time.`] });
   } else if (v) {
     // The time limit, not a wake (town-ol3.6). With something under way there is nothing to
     // decide, and only carrying on or ending it is offered; with nothing, what is possible.
@@ -4054,10 +4102,12 @@ async function cmdWait() {
   const notes = [];
   if (tookOver && !tookOver.paused) notes.push(`(The watch started at ${hhmmss(tookOver.since)} has stopped; this wait carried on after its last event, #${tookOver.delivered}. To watch again: town watch)`);
   if (tookOver?.paused) notes.push('(Your watch waited while this ran, and carries on from here.)');
-  printJSONorText({ ...(woke ? { wake: r.wake, ...(r.you ? { you: r.you } : {}) } : { timeout, held: r.held ?? 0 }), ...(waiting ? { waiting } : {}), events: r.events.map(eventJSON), ...(tookOver ? { tookOver } : {}), look: v },
+  printJSONorText({ ...(woke ? { wake: r.wake, ...(r.you ? { you: r.you } : {}) } : { timeout, held: r.held ?? 0 }), ...(waitWoke ? { waitWoke: { at: unread.ended, upTo: unread.upTo } } : {}), ...(waiting ? { waiting } : {}), events: r.events.map(eventJSON), ...(tookOver ? { tookOver } : {}), look: v },
     [text, ...notes].join('\n'));
   remember(r.worldId, r.upTo);
-  await l.release(r.upTo, { timedOut: !woke && !watchWoke }).catch(() => {});
+  await l.release(r.upTo, { timedOut: !woke && !watchWoke && !waitWoke }).catch(() => {});
+  if (woke || watchWoke) noteWaited({ woke: Date.now(), upTo: watchWoke ? tookOver.woke.upTo : r.upTo });
+  else if (waitWoke) noteWaited({ woke: unread.woke, upTo: unread.upTo });
   news.stop();
 }
 
