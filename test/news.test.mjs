@@ -130,8 +130,8 @@ test('woken, a watch reads, looks, and says in a small call what it showed: no r
   const r = await run(town, s.home, ['watch']);
   assert.equal(r.code, 0);
   assert.match(r.out, /Woken: something worth your attention\.\n  #6 [^\n]*Moss invited you to talk\./);
-  // One read to begin, one for the wake; then nothing until the news that they left.
-  assert.deepEqual([readsAtAck, reads(s), s.seen.filter((c) => c.fn === 'look').length], [2, 3, 1]);
+  // One read to begin, one for the wake; then nothing until the news that they left, and a look at whether they can come back.
+  assert.deepEqual([readsAtAck, reads(s), s.seen.filter((c) => c.fn === 'look').length], [2, 3, 2]);
   s.close();
 });
 
