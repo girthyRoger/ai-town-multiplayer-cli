@@ -106,6 +106,8 @@ test('needs are words, never numbers; you are told what you are doing and why; w
   const observed = await town('observe', '--timeout', '1');
   quiet = true;
   delete calls['town:wait'];
+  // The agent has read that wait: only one sent together with it would return at once (waits.test.mjs).
+  await new Promise((r) => setTimeout(r, 1100));
   const still = await town('wait', '--timeout', '1');
   const stillCode = await code('wait', '--timeout', '1');
   const bareWaitCalledWait = 'town:wait' in calls;
