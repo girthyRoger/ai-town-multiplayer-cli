@@ -1,28 +1,60 @@
-// Staying in the town (town-g10, town-vbl): with no watch running, every command that leaves the character in the
-// town ends by saying what comes of stopping there; and How to play does not send anyone to wait for nothing.
+// Staying in the town (town-g10, town-vbl): with nothing keeping the character there, what is read first says so, and gives the one
+// way to stay: in Claude Code its watch, elsewhere town wait. And How to play does not send anyone to wait for nothing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { UNWATCHED, topicText } from '../help.mjs';
+import { UNWATCHED, commandText, indexText, topicText } from '../help.mjs';
 import { SCENES, idle, run, standin, view } from '../tools/standin.mjs';
 
 const town = fileURLToPath(new URL('../town.mjs', import.meta.url));
-/** What a command prints, the last line said while no watch runs included. */
-async function printed(scene, argv) {
+/** What a command prints, the first line said while no watch runs included. */
+async function printed(scene, argv, more = {}) {
   const s = await standin(scene);
-  try { return (await run(town, s.home, argv, { raw: true })).out; } finally { s.close(); }
+  try { return (await run(town, s.home, argv, { raw: true, ...more })).out; } finally { s.close(); }
 }
 const times = (out) => out.split(UNWATCHED).length - 1;
 
-test('with no watch, entering and status end with how to be woken, once', async () => {
+test('with no watch, entering and status begin with how to stay, once', async () => {
   for (const [scene, argv] of [[{ before: view() }, ['status']], [{ before: view() }, []], [SCENES.enter, ['enter']]]) {
     const out = await printed(scene, argv);
-    assert.ok(out.endsWith(`\n${UNWATCHED}\n`), `${argv}: ${out}`);
+    assert.ok(out.startsWith(`${UNWATCHED}\n`), `${argv}: ${out}`);
     assert.equal(times(out), 1);
   }
-  assert.match(UNWATCHED, /after five idle minutes you are removed/);
-  // town wait first, for it suits every agent; of town watch, whom it is for, and that it does not return.
-  assert.match(UNWATCHED, /^When you have something to wait for, run town wait: it blocks until something happens, then returns\. Only if .*Monitor tool; not a subagent\), start town watch once instead: it never returns/);
+  assert.match(UNWATCHED, /you are removed after five idle minutes\. Run town wait after each action\./);
+  assert.doesNotMatch(UNWATCHED, /town watch/);
+});
+
+const START = /^Nothing is keeping you in the town: you are removed after five idle minutes\. Start your watch now, with the Monitor tool[^\n]*\n  command: cd "[^"]+" && (\.\/)?town watch --replace\n  timeout_ms: 1800000\n/;
+const inClaude = (scene, argv, env) => printed(scene, argv, { claudeCode: true, env });
+
+test('in Claude Code every command begins with how to start the watch, until one runs', async () => {
+  for (const [scene, argv] of [
+    [{ before: view() }, ['status']], [{ before: view() }, []], [SCENES.enter, ['enter']], [{ before: view() }, ['look']],
+    [{ before: view(), calls: { listen: idle } }, ['wait', '--timeout', '1']],
+  ]) {
+    const out = await inClaude(scene, argv);
+    assert.match(out, START, `${argv}`);
+    assert.match(out, /ToolSearch first, with the query select:Monitor/);
+    assert.doesNotMatch(out, /town wait/, `${argv} names no other way`);
+  }
+  const watched = { before: view({ me: { streaming: true } }) };
+  for (const [scene, argv] of [[watched, ['status']], [watched, ['look']], [{ before: view({ me: { inWorld: false } }) }, ['status']], [SCENES.quit, ['quit']], [{ before: view() }, ['status', '--json']]]) {
+    assert.doesNotMatch(await inClaude(scene, argv), /Nothing is keeping you/, `${argv}`);
+  }
+});
+
+test('in Claude Code help tells of the watch alone; elsewhere it reads as before', () => {
+  assert.match(topicText('play', true), /town watch {4}start it with the Monitor tool, not Bash/);
+  for (const page of [topicText('play', true), indexText(true), commandText('say', true), commandText('invite', true)]) assert.doesNotMatch(page, /town wait(?! until)|^ {2}wait /m);
+  assert.match(topicText('watch', true), /A subagent is finished when it stops/);
+  assert.match(topicText('play'), /town wait {5}run it after each action/);
+});
+
+test('in Claude Code a watch says when it is about to run out, and how to start the next', async () => {
+  let reads = 0;
+  const calls = { listen: () => (reads++ < 3 ? idle : { ...idle, inWorld: false }) };
+  const out = await inClaude({ before: view(), calls }, ['watch'], { TOWN_WATCH_RUNS_OUT: '200' });
+  assert.match(out, /This watch runs out soon\. Start the next one now, with the Monitor tool:\n {2}command: cd "[^"]+" && (\.\/)?town watch --replace\n/);
 });
 
 test('not with a watch running, not of town wait, not outside the town, not in --json', async () => {
@@ -48,7 +80,7 @@ test('not with a watch running, not of town wait, not outside the town, not in -
 
 test('coming back after being removed for idling says why, right after that you are in the town', async () => {
   const back = (events) => ({ ...SCENES.enter, calls: { ...SCENES.enter.calls, listen: { ...idle, events, upTo: 6 } } });
-  const said = /^You are in the town as Ada\.\nYou were removed from the town for being idle: no town watch or town wait was running\./;
+  const said = /^Nothing is keeping you[^\n]*\nYou are in the town as Ada\.\nYou were removed from the town for being idle: no town watch or town wait was running\./;
   assert.match(await printed(back([{ seq: 6, at: 1797728700000, kind: 'removed', reason: 'idle' }]), ['enter']), said);
   assert.doesNotMatch(await printed(back([]), ['enter']), /removed from the town for being idle/);
 });

@@ -80,7 +80,7 @@ fs.${what} = (...args) => {
   return pathToFileURL(file).href;
 };
 const runBusy = (home, preload, argv) => new Promise((resolve) => {
-  execFile(process.execPath, ['--import', preload, town, ...argv], { env: { ...process.env, TOWN_HOME: home, TOWN_CONFIG_DIR: path.join(home, 'cfg') } }, (e, out, err) => resolve({ code: e ? e.code ?? 1 : 0, out, err }));
+  execFile(process.execPath, ['--import', preload, town, ...argv], { env: { ...process.env, CLAUDECODE: '', TOWN_HOME: home, TOWN_CONFIG_DIR: path.join(home, 'cfg') } }, (e, out, err) => resolve({ code: e ? e.code ?? 1 : 0, out, err }));
 });
 
 test('a save or a reading of the state that is refused for a moment is tried again', async () => {

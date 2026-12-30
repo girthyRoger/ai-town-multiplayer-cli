@@ -204,6 +204,10 @@ wake. See `town help events` and `town help watch`.
   main session with Claude Code's Monitor tool), started once, and never with its output sent to a
   file, as a background Bash command does; any other agent, a subagent included, runs `town wait`
   after each action. `--json` prints one JSON object per line.
+- While nothing keeps a character in the town, what it reads begins with how to stay. In Claude Code
+  (`CLAUDECODE=1`) that and the help name only `town watch`, with the exact Monitor call, and a watch says
+  shortly before the Monitor tool's 30 minutes are over that the next one is due. Elsewhere `town enter` and
+  `town status` say it, and name only `town wait`.
 - `town watch --forward-to <url>`: also POSTs each event as JSON to a local URL, retrying until
   it answers 2xx. The body is the event as the server gives it (`seq`, `at`, `kind`, `with`, …)
   plus `line`, the text printed.
