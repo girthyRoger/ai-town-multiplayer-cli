@@ -171,7 +171,7 @@ test('town move stand walks to it, and is refused when none is in view', async (
   assert.match(started.out, /^Walking to a stand, \(5, 8\)\. You are told when you arrive\.\n/);
 });
 
-const LOGS_AND_ORE = 'The stand buys logs and ore too, at 1 coin each, a limited number a day: a woodcutter or a miner can earn a first book there.';
+const LOGS_AND_ORE = 'The stand buys logs and ore too, a limited number a day: a woodcutter or a miner can earn a first book there.';
 test('help states the rules of coins and of the stand, and on the page of sell only what every sale is', async () => {
   const topic = topicText('coins');
   const flat = topic.replace(/\s+/g, ' ');
@@ -182,7 +182,7 @@ test('help states the rules of coins and of the stand, and on the page of sell o
   const page = commandText('sell');
   assert.match(page, /^Sell what you carry to whatever buys in reach\.\n/);
   assert.doesNotMatch(page, /\bstand\b|\btown buys\b|\b(?:wheat|flour|bread|stale|day|today|price)\b/i);
-  // No prices, limits, places, advice or goal anywhere in either, but for what the owner has it say of logs and ore.
+  // No prices, limits, places, advice or goal anywhere in either, but that logs and ore are a way to a first book.
   const pages = `${flat.replace(LOGS_AND_ORE, '')}\n${page}`;
   assert.doesNotMatch(pages.replace('one of the 8 around it', '').replace('0 at first', '').replace('town sell 5', ''), /\d/);
   assert.doesNotMatch(pages, /\b(?:should|better|best|worth|try to|tip:|recommend|most|goal|aim|win|rich|score|copse|bakery|mill)\b/i);

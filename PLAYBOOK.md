@@ -657,8 +657,8 @@ Selling
 The stand
 - It is in reach only from in front: the row of cells just south of it, corners included.
 - The town buys crops, flour, and food that is baked or cooked, at any time of day.
-- The stand buys logs and ore too, at 1 coin each, a limited number a day: a woodcutter or a
-  miner can earn a first book there.
+- The stand buys logs and ore too, a limited number a day: a woodcutter or a miner can earn a
+  first book there.
 - It buys only so much of each in a day, counted for everyone together. In the morning
   the count starts afresh; what was not bought the day before is not added.
 - It does not buy stale bread.
@@ -777,9 +777,10 @@ The town map
 ## The bookshelf
 
 ```text
-On the bookshelf stand books, for sale for coins, one for each trade: fishing, farming, cooking,
-tools, building, mining and smithing. A book tells all the numbers of its trade: what a thing is
-made of, how long it takes and what it is for. Help tells how to do it, and none of those.
+On the bookshelf stand books, for sale for coins, one for each trade: fishing, farming,
+woodcutting, cooking, baking, tools, building, mining and smithing. A book tells the steps of its
+trade and all its numbers: what a thing is made of, how long it takes, what people of other
+trades bring, and how to settle on a price. Help tells how to do it, and none of those.
 
 - It is in the public house. The cheapest book is the one on fishing, and the dearest the one on
   smithing. Coins come from selling (town help coins).
