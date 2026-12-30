@@ -48,6 +48,13 @@ for (let i = 0; i < argv.length; i++) {
     while (i + 1 < argv.length && !/(^|\s)\d+\.\d+$/.test(words.join(' ')) && !argv[i + 1].startsWith('--')) words.push(argv[++i]);
     flags.for = words.join(' ').trim();
   }
+  // The tool that comes off the belt (town-p59.25): of town equip alone. Its name may have several words, up to the next flag.
+  else if (/^--swap(=|$)/.test(a) && pos[0]?.toLowerCase() === 'equip') {
+    const words = a.length > 7 ? [a.slice(7)] : [];
+    while (i + 1 < argv.length && !argv[i + 1].startsWith('--')) words.push(argv[++i]);
+    flags.swap = words.join(' ').trim();
+    if (!flags.swap) missingValue.push('--swap');
+  }
   // Only open commitments (town-w80.2): a switch of town recall alone; elsewhere it is the player's own word.
   else if (a === '--open' && pos[0]?.toLowerCase() === 'recall') flags.open = true;
   // Marks the ground: of town build alone, so that nobody takes it for the way to be asked first by another command.
@@ -211,7 +218,8 @@ function needState() {
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
 // Contract 0.4.34 (town-w80.8) adds plans: commitments with steps, plans on the board, and commitments for a step of another's plan.
-const CLI = { version: '0.44.2', build: 'dev', contract: '0.4.19', asks: '0.4.34' };
+// Contract 0.4.35 (town-p59.25) adds swapping a tool on the belt: town equip <tool> --swap <tool>.
+const CLI = { version: '0.45.0', build: 'dev', contract: '0.4.19', asks: '0.4.35' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -405,8 +413,8 @@ async function post(url, kind, fn, args, token) {
   const whole = String(body.errorMessage || '');
   // A server from before versions does not know the `contract` argument.
   if (/extra field `contract`/.test(whole)) throw mismatch('server', null, args.contract);
-  // A server from before a command took this argument: eat's food (contract 0.4.5), till's count and box, read's book, look's about, drop's tool, buy's what, rent's kind and price.
-  const extra = /extra field `(food|count|book|about|tool|box|what|kind|price)`/.exec(whole)?.[1];
+  // A server from before a command took this argument: eat's food (contract 0.4.5), till's count and box, read's book, look's about, drop's tool, buy's what, rent's kind and price, equip's swap.
+  const extra = /extra field `(food|count|book|about|tool|box|what|kind|price|swap)`/.exec(whole)?.[1];
   if (extra) throw Object.assign(new NoSuchFunction(`The server's ${fn} takes no ${extra}.`), { argument: extra });
   if (body.errorData === undefined && /Could not find (public )?function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
   if (IN_STEPS.has(fn) && body.errorData === undefined && /Server Error/.test(whole)) throw new NetErr(`server error HTTP ${res.status}`, { sent: true, changes });
@@ -1036,7 +1044,11 @@ const THING_ACTION = {
   make: (t, what) => [`town make ${what}`, `make ${isMany(what) ? what : aThing(what)} of what ${t.kind === 'workbench' && !FURNITURE.has(what) ? 'you carry' : `is in the ${t.kind}`}`],
   gut: () => ['town gut', 'gut the raw fish you carry with your knife, so that it keeps longer'],
   place: (t, piece) => [`town place ${piece}`, 'set it in the next free place for one in here'],
-  equip: (t, tool) => [`town equip ${tool}`, 'hang it on your belt'],
+  // `inStore`: it is one that town store lists.
+  equip: (t, what) => {
+    const off = what.split(' --swap ')[1];
+    return [`town equip ${what}`, `hang it on your belt${off ? `; the ${off} goes ${t.inStore ? 'into the store' : t.state === 'on the ground' ? 'where it lies' : 'into your arms'}` : ''}`];
+  },
   unequip: (t, tool) => [`town unequip ${tool}`, 'take it off your belt, into your arms'],
   chop: () => ['town chop', 'cut down the tree next to you; its wood lies where it stood'],
   sell: (t) => { const order = orderFor(t); return ['town sell', order ? `bring ${manyOf(order)} that ${order.who} asks for here, and be paid ${coins(order.price)} each at once` : t.kind === 'counter' ? 'bring what you carry to whoever asks for it here, and be paid at once' : `sell what you carry at the ${t.kind}`]; },
@@ -3038,7 +3050,11 @@ const storeOf = (r, kind) => r.called ?? `your store in the ${kind}`;
 async function cmdStore() {
   if (pos.length) misuse(`town store takes no "${pos.join(' ')}": it lists what is in your store.`, 'store', { hint: ['town store'] });
   const r = await coinsCall(() => call('query', 'store'));
-  done(await after(), [`${storeOf(r, r.kind).replace(/^./, (c) => c.toUpperCase())}: ${r.items.map(storedText).join(', ') || 'nothing'}.`], { json: r });
+  // The tools there that can be hung on the belt from here (town-p59.25).
+  const ways = r.items.flatMap((i) => commandsAt({ ...i, inStore: true }));
+  const wide = Math.max(0, ...ways.map(([command]) => command.length));
+  const hang = ways.length ? ['To use a tool from there:', ...ways.map(([command, does]) => `  ${command.padEnd(wide)}   ${does}`)] : [];
+  done(await after(), [`${storeOf(r, r.kind).replace(/^./, (c) => c.toUpperCase())}: ${r.items.map(storedText).join(', ') || 'nothing'}.`, ...hang], { json: r });
 }
 // What goes in is what you carry, so only how many is taken.
 const depositArgs = onlyCount('deposit', 'it puts in what you carry');
@@ -3365,10 +3381,11 @@ async function cmdPlace() {
 const onBelt = (fn, what) => async () => {
   const tool = pos.join(' ').trim();
   if (!tool) misuse(what, fn);
-  const r = await coinsCall(() => mutate(fn, { tool }));
+  const { swap } = flags;
+  const r = await coinsCall(() => mutate(fn, { tool, ...(swap ? { swap } : {}) }, swap ? { since: 35, lacks: 'swapping of tools (--swap)' } : undefined));
   done(await after(), [r.text], { json: r });
 };
-const cmdEquip = onBelt('equip', 'Hang what on your belt? Name the tool in your arms.');
+const cmdEquip = onBelt('equip', 'Hang what on your belt? Name a tool in your arms, or in reach.');
 const cmdUnequip = onBelt('unequip', 'Take what off your belt? Name the tool.');
 
 // One cell the way you say, or as many as you say, one after another (town-8lk.10); the server picks those, and says how many were
@@ -4335,6 +4352,8 @@ function commandAt(text, replaces) {
   // `town wait`, `town trade` and `town job` have words of their own.
   if (name === 'wait') args = /^ (?:until (?:someone comes|<name> is free|berries|hungry|lonely|tired)|for a while)/.exec(rest)?.[0] ?? args;
   if (name === 'trade') args = /^ (?:cancel|accept|decline)\b/.exec(rest)?.[0] ?? args;
+  // The tool and the one that comes off for it (town-p59.25), or a tool of the same job by itself.
+  if (name === 'equip') args = /^ [a-z ]+?(?= and town |, or town |[.,]|$)/.exec(rest.replace(' --swap ', '  swap  '))?.[0].replace('  swap  ', ' --swap ') ?? args;
   if (name === 'move') args = /^ (?:board|merchant)\b/.exec(rest)?.[0] ?? args;
   if (name === 'hire') args = /^ cancel(?: \d+)?\b/.exec(rest)?.[0] ?? args;
   if (name === 'change') args = /^ \d+(?: by day <day>)?/.exec(rest)?.[0] ?? args;
