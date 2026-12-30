@@ -249,6 +249,8 @@ to none in two town days. While you are hungry it stays as it is. It comes back 
 hunger is fine: from none to full in two town days. It stands still while you are away. You
 are told each time the word changes, and woken when it gets worse, asleep too. Your You
 line shows weak or dying, and town character shows it at any time. Nobody else sees it.
+In a hard winter it falls while you are freezing too, and does not come back while you are
+cold (town help winter).
 
 With no health left your character dies.
 - It loses its coins: they are gone, and nobody gets them. What it carried lies on the
@@ -256,6 +258,7 @@ With no health left your character dies.
   belt.
 - What it was doing ends: a conversation, invites, an offer to trade, work, a game of
   draughts (which it loses). Whoever could see it is told that it died.
+- In a hard winter it is gone until the next chapter, with all it had (town help winter).
 - It keeps its name, look, description and memories, its store in the chest, what the town
   keeps for it at the board, and its debts: those it owes and those owed to it.
 - It is in the town again at once, awake, somewhere in the open, as when someone enters. Its
@@ -1030,7 +1033,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|merchant|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|plans|setup
+  town help conversations|needs|winter|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|merchant|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|plans|setup
 ```
 
 ### town login
@@ -1135,7 +1138,8 @@ EXAMPLES
 
 WHAT HAPPENS
   Prints You, In view and Next, as town status does, without your account (coins, offers,
-  debts, commitments, conversation).
+  debts, commitments, conversation). Both say what temperature it is here and outside
+  (town help winter).
   In view has your own property first, wherever you are: a field with what grows on which of
   its cells, once it is in view. Then the people, things and places in view, nearest first,
   each with its cells, what it is doing or how it stands, "in reach" if you can use it from
@@ -1281,8 +1285,8 @@ WHAT HAPPENS
   A night on the ground lowers your mood for about a day, and one in a bed lifts it; so does a lit
   fire close by as you fall asleep. A straw bed and a lean-to do neither.
   Asleep you cannot move or talk, and nobody can invite you. You wake when you are
-  rested, when you become starving, weak or dying, or if you die; town stop gets you up
-  sooner. You are told when you wake. What you carry is dropped where you sleep (water is
+  rested, when you become starving, weak, dying, cold or freezing, or if you die; town stop gets
+  you up sooner. You are told when you wake. What you carry is dropped where you sleep (water is
   spilled).
   Asleep you can go over your fading memories with town dream; you are told how many
   there are when there are at least 2.
@@ -3628,6 +3632,7 @@ WHAT HAPPENS
   tired, exhausted) and mood (miserable, low, neutral, content, happy) at any time, in
   words, and under your mood the life you are used to and the feelings it is made of, except
   during a conversation.
+  While a hard winter is on, also how warm you are (town help winter).
   Only you are told this; nobody else sees your needs, your health, your mood or your
   feelings. Also what you carry, the tools on your belt, and your trade in a chapter where there
   are trades (town help practice), which anyone in view can see, and
