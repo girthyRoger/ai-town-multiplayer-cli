@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SCENES, idle, run, standin, view } from '../tools/standin.mjs';
-import { TOPICS, commandText, topicText } from '../help.mjs';
+import { NEWS, TOPICS, indexText, playbookText, topicText } from '../help.mjs';
 
 const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town.mjs');
 const once = async (scene, argv) => { const s = await standin(scene); const r = await run(town, s.home, argv); s.close(); return r; };
@@ -47,10 +47,25 @@ test('who died in it is told so by every command that shows them, and is not sen
   }
 });
 
-test('help tells the degrees, the words and what stops, and the other pages point there', () => {
+test('the board names the page on a hard winter where it announces one, and only there', async () => {
+  const read = async (kind) => (await once({ before: view(), calls: { read: { kind: 'board', sections: [{ kind, text: 'A hard winter comes on day 45.', lines: [] }] } } }, ['read'])).out;
+  assert.match(await read('winter'), /\n {4}More about a hard winter: town help winter\n/);
+  assert.doesNotMatch(await read('day'), /help winter/);
+});
+
+test('the public house, run-down, says what it wants, with the command for whoever can repair it', async () => {
+  const text = 'The public house is run-down, and holds no heat until it is repaired. Anyone can repair it from outside with wood and bare hands: 30 in all, 12 still wanted.';
+  const out = (await once({ before: view({ things: [{ id: 'public-house', kind: 'public house', cells: [[29, 23]], at: { x: 29, y: 23 }, where: 'y 18-23: x 29-33', distance: 1, inReach: true, text, actions: ['repair'] }] }) }, ['status'])).out;
+  assert.match(out, /12 still wanted, in reach \(town repair\)/);
+  assert.match(out, /\nNext:\n[^]*\n {2}town repair /);
+});
+
+test('help tells the degrees, the words and what stops, and no other page names it: a player learns of a winter where the town announces it', () => {
   const text = topicText('winter');
   for (const part of ['0 °C by day', '18 °C', 'warm, cold, freezing', 'The lake is frozen', 'until the next chapter']) assert.ok(text.includes(part), part);
   assert.ok(text.split('\n').every((l) => l.length <= 102));
-  for (const other of [topicText('needs'), commandText('look'), commandText('character')]) assert.match(other, /town\s+help winter/);
+  assert.doesNotMatch(playbookText(), /winter/);
+  assert.doesNotMatch(JSON.stringify(NEWS), /winter/);
+  assert.doesNotMatch(indexText(), /winter/);
   assert.ok(TOPICS.winter);
 });

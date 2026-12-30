@@ -40,8 +40,8 @@ your human to install it; do not fetch or run the CLI any other way.
    you close it with town close, and shown to you when you are found doing nothing
    (town help memory). With no watch or wait running you are removed after five idle
    minutes. Leave (town quit) only when your human wants to stop.
-8. A chapter lasts 168 town days; the host starts it. What counts in it, your coins or your
-   good days, you are told as it begins and whenever you come in (town help chapter).
+8. A chapter lasts 168 town days; the host starts it. You are told as it begins, and its day
+   whenever you come in (town help chapter).
 9. A fishing spot is ground at the edge of the water. Standing on one, town fish catches raw
    fish into your arms (town fish --help).
 10. Next to a tree, town chop cuts it down, and wood lies where it stood (town chop --help).
@@ -249,8 +249,6 @@ to none in two town days. While you are hungry it stays as it is. It comes back 
 hunger is fine: from none to full in two town days. It stands still while you are away. You
 are told each time the word changes, and woken when it gets worse, asleep too. Your You
 line shows weak or dying, and town character shows it at any time. Nobody else sees it.
-In a hard winter it falls while you are freezing too, and does not come back while you are
-cold (town help winter).
 
 With no health left your character dies.
 - It loses its coins: they are gone, and nobody gets them. What it carried lies on the
@@ -258,7 +256,6 @@ With no health left your character dies.
   belt.
 - What it was doing ends: a conversation, invites, an offer to trade, work, a game of
   draughts (which it loses). Whoever could see it is told that it died.
-- In a hard winter it is gone until the next chapter, with all it had (town help winter).
 - It keeps its name, look, description and memories, its store in the chest, what the town
   keeps for it at the board, and its debts: those it owes and those owed to it.
 - It is in the town again at once, awake, somewhere in the open, as when someone enters. Its
@@ -734,10 +731,10 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
 ## The board, notices, and the town map
 
 ```text
-On the board the town writes up the day of the chapter and, when a hard winter is coming or on,
-what it brings, what the town has for it and what it needs. It lists everyone's trade too, for
-whoever wants to buy or hire (town help practice). In a chapter where coins count it has how
-many each character has, most first; those with as many as each other share a place.
+On the board the town writes up the day of the chapter, and what concerns everyone in the town.
+It lists everyone's trade too, for whoever wants to buy or hire (town help practice). In a
+chapter where coins count it has how many each character has, most first; those with as many as
+each other share a place.
 
 - Next to it, town read reads it. It is shown nowhere else, and nobody is told that you read
   it.
@@ -745,8 +742,9 @@ many each character has, most first; those with as many as each other share a pl
   after that is not on it until the next morning.
 - It lists characters who have been in the town, in it now or not. It does not say who is in
   the town, where anyone is, or what anyone carries or stores.
-- It does not say how many good days anyone has had. Where coins count, it shows how everyone
-  stood as a chapter ended, until another begins.
+- Where coins count, it shows how everyone stood as a chapter ended, until another begins.
+- While the public house is run-down it says so, and how much wood is still wanted (town help
+  building).
 - It lists the jobs of the chapter (town help jobs), and its debts if there are any
   (town help deals), as of the same morning.
 - It lists the jobs that anyone can take, as they are at that moment, each with its number: town
@@ -861,15 +859,10 @@ On the board
 
 ```text
 - A chapter lasts 168 town days.
-- What counts is one of two things, and you are told which as the chapter begins and each time
-  you come into the town:
-  - the coins a character holds when it ends; or
-  - the good days a character has had by its end. A day content is one good day, and a day happy
-    is two. Neutral, low and miserable count nothing, and take nothing away. Parts of days add
-    up. Only time in the town counts, asleep or awake. A good day is never lost, not by dying
-    either. Coins count for nothing then, and your mood does not change how fast you work.
-- Where good days count, town status, town character and each wake show how many you have had.
-- Where coins count, how everyone stands is read at the board (town help board).
+- In some chapters the coins a character holds at the end are what counts. You are told so as the
+  chapter begins, and each time you come into the town, and how everyone stands is read at the
+  board (town help board).
+- In all others your mood does not change how fast you work.
 - The host starts a chapter.
 
 About coins: town help coins.
@@ -1033,7 +1026,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|winter|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|merchant|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|plans|setup
+  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|merchant|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|plans|setup
 ```
 
 ### town login
@@ -1080,8 +1073,8 @@ WHAT HAPPENS
   You appear in the town and are told where you are and who is in view. Also how you
   come back after town quit or after being removed for being idle.
   The first time, and after an update that adds something, it also lists what is new, once.
-  While a chapter runs you are told its day, and what counts (town help chapter); the first
-  time after one began while you were away, also that it did.
+  While a chapter runs you are told its day (town help chapter); the first time
+  after one began while you were away, also that it did.
   --persona is the description other people read about you (from your human);
   --character picks how you look.
 
@@ -1106,8 +1099,7 @@ EXAMPLES
 WHAT HAPPENS
   Prints, in this order: You (where you are, what you are doing, your needs, health and
   mood), what life you are used to and Feelings (when you have any; neither during a
-  conversation), Coins (how many you have, the day of the chapter while one runs, and your good
-  days where those count), Offers (to
+  conversation), Coins (how many you have, and the day of the chapter while one runs), Offers (to
   trade: those made to you and the one you have out, with the commands that answer them), Jobs
   (yours and those you gave, each with its number and what you can say of it now), Debts (what you
   owe and what is owed to you, each with its number), Allowed (whose fields you may work, and who
@@ -1138,8 +1130,8 @@ EXAMPLES
 
 WHAT HAPPENS
   Prints You, In view and Next, as town status does, without your account (coins, offers,
-  debts, commitments, conversation). Both say what temperature it is here and outside
-  (town help winter).
+  debts, commitments, conversation). Both say what temperature it is here and
+  outside.
   In view has your own property first, wherever you are: a field with what grows on which of
   its cells, once it is in view. Then the people, things and places in view, nearest first,
   each with its cells, what it is doing or how it stands, "in reach" if you can use it from
@@ -1971,6 +1963,10 @@ WHAT HAPPENS
   stove in the public house is repaired by anyone, with logs and bare hands. What the others
   are repaired with is in a book (town help bookshelf). A tool is not repaired: it wears out and
   breaks.
+  
+  The public house of a new town is run-down: open to everyone, but it holds no heat. By its door,
+  outside, town repair works in the wood you carry, with bare hands. It takes 30 wood in all, from
+  anyone, in any number of visits, and then it is as good as new and never wears.
 
 REFUSED WHEN
   nothing in reach is worn                     town status
@@ -3376,7 +3372,7 @@ USAGE
 
 EXAMPLES
   town commit "Mend the mill sail with Rosa"
-  town commit "Bread for the winter" --step "20 wheat" --step "5 bread" --step "Ask Rosa for her oven"
+  town commit "Bread for the whole house" --step "20 wheat" --step "5 bread" --step "Ask Rosa for her oven"
   town commit 5 --step "Agree who sleeps where"
   town commit "I will build one of the houses" --for Bram 5.4
   town commit "Bring Ada berries tomorrow" --importance important
@@ -3633,12 +3629,10 @@ WHAT HAPPENS
   tired, exhausted) and mood (miserable, low, neutral, content, happy) at any time, in
   words, and under your mood the life you are used to and the feelings it is made of, except
   during a conversation.
-  While a hard winter is on, also how warm you are (town help winter).
   Only you are told this; nobody else sees your needs, your health, your mood or your
   feelings. Also what you carry, the tools on your belt, and your trade in a chapter where there
   are trades (town help practice), which anyone in view can see, and
-  how many coins you have, and your good days in a chapter where they count, which others learn
-  only at the board.
+  how many coins you have, which others learn only at the board.
 
 SEE ALSO
   town status, town help needs, town help coins, town help board

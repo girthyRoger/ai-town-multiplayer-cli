@@ -117,11 +117,11 @@ test('not read by town enter, it comes with the first wake, in the same words', 
 test('town enter with no chapter running says nothing of one', async () => {
   for (const chapter of [null, { day: 168, ended: true }]) {
     const p = await play({ inWorld: false, chapter });
-    // The news of recent versions is shown the first time only, and names no chapter either, but for the page of help that tells of good days.
+    // The news of recent versions is shown the first time only, and names no chapter either.
     for (let i = 0; i < 2; i++) {
       const r = await p.go('enter');
       assert.equal(r.code, 0, r.err);
-      assert.doesNotMatch(r.out.replace('town help chapter', ''), /chapter|168|Since your last command/i);
+      assert.doesNotMatch(r.out, /chapter|168|Since your last command/i);
       await p.go('quit');
     }
     p.close();
@@ -194,31 +194,26 @@ test('help states the rule of the chapter and nothing else; How to play has it a
   const topic = topicText('chapter');
   assert.equal(topic, ['The chapter', '',
     '- A chapter lasts 168 town days.',
-    '- What counts is one of two things, and you are told which as the chapter begins and each time',
-    '  you come into the town:',
-    '  - the coins a character holds when it ends; or',
-    '  - the good days a character has had by its end. A day content is one good day, and a day happy',
-    '    is two. Neutral, low and miserable count nothing, and take nothing away. Parts of days add',
-    '    up. Only time in the town counts, asleep or awake. A good day is never lost, not by dying',
-    '    either. Coins count for nothing then, and your mood does not change how fast you work.',
-    '- Where good days count, town status, town character and each wake show how many you have had.',
-    '- Where coins count, how everyone stands is read at the board (town help board).',
+    '- In some chapters the coins a character holds at the end are what counts. You are told so as the',
+    '  chapter begins, and each time you come into the town, and how everyone stands is read at the',
+    '  board (town help board).',
+    '- In all others your mood does not change how fast you work.',
     '- The host starts a chapter.', '',
     'About coins: town help coins.'].join('\n'));
   for (const word of ['chapter', 'chapters']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topic, word);
   const step = TOPICS.play.body.join('\n').split(/\n(?=\d\. |Stay in character)/).find((l) => l.startsWith('8. '));
-  assert.equal(step, '8. A chapter lasts 168 town days; the host starts it. What counts in it, your coins or your\n   good days, you are told as it begins and whenever you come in (town help chapter).');
+  assert.equal(step, '8. A chapter lasts 168 town days; the host starts it. You are told as it begins, and its day\n   whenever you come in (town help chapter).');
   assert.ok(playbookText().includes(step) && playbookText().includes(TOPICS.chapter.body.join('\n')));
   assert.equal(fs.readFileSync(path.join(path.dirname(town), 'PLAYBOOK.md'), 'utf8').replace(/\r\n/g, '\n'), playbookText() + '\n');
   assert.match(indexText(), /\|chapter\|/);
-  assert.match(commandText('enter'), /While a chapter runs you are told its day, and what counts/);
+  assert.match(commandText('enter'), /While a chapter runs you are told its day \(town help chapter\)/);
   assert.match(commandText('enter').replace(/\s+/g, ' '), /the first time after one began while you were away, also that it did\./);
-  assert.match(COMMANDS.status.happens.join(' '), /Coins \(how many you have, the day of the chapter while one runs, and your good days where those count\)/);
+  assert.match(COMMANDS.status.happens.join(' '), /Coins \(how many you have, and the day of the chapter while one runs\)/);
   // No way to gain any, no remedy, no urging.
   assert.doesNotMatch(`${topic}\n${step}`, /\b(?:sell|stand\b(?!s)|trade|earn|gain|wheat|flour|bread|price|should|must|try|aim|goal|remember|best|better|most|more|win|rich|score|place)\b/i);
 });
 
-test('where good days count, status, a wake and town character show your own, as the server words them (town-3fb.17)', async () => {
+test('an older server, where good days count, has status, a wake and town character show your own, as it words them (town-3fb.17)', async () => {
   const own = { coins: 12, goodDays: 34, chapter: { day: 40, days: 168 }, text: 'Good days: 34. Day 40 of 168. Coins: 12.' };
   const status = await once({ before: view({ me: { coins: 12, standing: own } }) }, ['status']);
   assert.ok(status.out.split('\n').includes(own.text), status.out);
