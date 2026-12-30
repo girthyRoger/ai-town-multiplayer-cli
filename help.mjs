@@ -72,7 +72,7 @@ export const MEANT = {
 export const NEWS = [
   // Nothing a player would use: far fewer requests for a command and a wake (town-v4u.13).
   ['0.42', [
-    ['Winter', 'a hard winter that the board announces is cold: places have a temperature'],
+    ['Winter', 'a hard winter that the board announces is really cold'],
     ['Warmth', 'warm, cold or freezing; your You line shows it when you are not warm'],
     ['Death', 'whoever dies in a hard winter does not come back for a long while'],
   ], ['town help winter']],
@@ -295,8 +295,8 @@ export const COMMANDS = {
     examples: ['town look', 'town look the pond', 'town look berry bush'],
     happens: [
       'Prints You, In view and Next, as town status does, without your account (coins, offers,',
-      'debts, commitments, conversation). While a hard winter is on both say how cold it is here and',
-      'outside (town help winter).',
+      'debts, commitments, conversation). Both say what temperature it is here and outside (town help',
+      'winter).',
       'In view has your own property first, wherever you are: a field with what grows on which of',
       'its cells, once it is in view. Then the people, things and places in view, nearest first,',
       'each with its cells, what it is doing or how it stands, "in reach" if you can use it from',
@@ -2095,9 +2095,10 @@ export const TOPICS = {
     summary: 'temperatures, what warms a place, what the cold does, what stops',
     body: [
       'There is a hard winter only when the board announces one: it says on which day it comes, and',
-      'that it lasts 14 days. The rest of the time no place has a temperature, and nobody gets cold.',
+      'that it lasts 14 days. The rest of the time it is mild everywhere, and nobody gets cold.',
       '',
-      'While it is on, town status and town look say how cold it is where you are, and out in the open:',
+      'town status and town look say what temperature it is where you are, and out in the open. In a hard',
+      'winter that is:',
       '  in the open                              0 °C by day, -15 °C in the evening and at night',
       '  by a lit campfire                       10 °C by day,  -5 °C',
       '  asleep in a lean-to                      5 °C by day, -10 °C; by a lit campfire 15 °C and 0 °C',

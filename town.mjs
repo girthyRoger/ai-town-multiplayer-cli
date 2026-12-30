@@ -1586,7 +1586,7 @@ function frame(v, { result = [], needs, view = null, middle = [], after = [], ef
     ...result,
     ...(view && v.mine && v.me.inWorld ? [] : shapeKey(said)),
     youLine(v, needs),
-    // How cold it is here and outside, while a hard winter is on (server 0.40.0).
+    // What temperature it is here and outside: in a hard winter (server 0.40.0), and at all times (server 0.43.0).
     ...(view && v.me.temperature ? [v.me.temperature.text] : []),
     ...draughtsLines(v.me.draughts, v.me.draughts && (v.me.draughts.yourTurn || board)),
     ...middle,
