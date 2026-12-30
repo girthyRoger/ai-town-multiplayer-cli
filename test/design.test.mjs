@@ -166,7 +166,7 @@ test('a refusal exits 1 with error: and a hint: that is a command; needing a hum
 
 test('every command prints the one layout, keeps its --json keys, and offers commands that run', async () => {
   // As CLI 0.9.2 printed them; for a command that came later, as its first release did.
-  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.23.0', '0.27.0', '0.34.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
+  const fixtures = Object.assign({}, ...['0.9.2', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.23.0', '0.27.0', '0.34.0', '0.40.0'].map((v) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `json-keys-${v}.json`), 'utf8'))));
   const offered = new Set();
   for (const [name, scene] of Object.entries(SCENES)) {
     const s = await standin(scene);
@@ -174,7 +174,7 @@ test('every command prints the one layout, keeps its --json keys, and offers com
     assert.equal(r.code, 0, `${name}: ${r.err}`);
     assert.deepEqual(retiredIn(r.out), [], name);
     // Parts in one order: the result, You, (In view), (Good to know), Next. Next is last.
-    if (!['character', 'doctor', 'remember', 'recall', 'commit', 'close', 'dream', 'dream, folding', 'quit'].includes(name)) {
+    if (!['character', 'doctor', 'remember', 'recall', 'commit', 'commit, a plan', 'commit, a step', 'close', 'close, a step', 'recall, a plan', 'dream', 'dream, folding', 'quit'].includes(name)) {
       const at = ['You: Ada', 'In view:', 'Good to know:', 'Next:'].map((label) => r.out.indexOf(`\n${label}`) + r.out.startsWith(label)).filter((i) => i > 0);
       assert.ok(r.out.includes('You: Ada, ') && r.out.includes('\nNext:\n'), `${name}: ${r.out}`);
       assert.deepEqual(at, [...at].sort((a, b) => a - b), `${name}: parts out of order`);
