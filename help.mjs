@@ -69,9 +69,9 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
-  ['0.40', [
+  ['0.43', [
     ['Plans', 'town commit "<goal>" --step "<step>" gives a commitment steps'],
-    ['', 'those that are goods or buildings are counted for you: "20 wheat", "3 houses"'],
+    ['', 'town close 5.2 "<what happened>" closes one of them'],
     ['', 'town notice plan <number> puts one on the board, for others to take a step'],
   ], ['town commit --help', 'town help plans']],
   // Nothing a player would use: far fewer requests for a command and a wake (town-v4u.13).
@@ -1826,11 +1826,10 @@ export const COMMANDS = {
       'and town enter; with none open they say so. town recall --open lists them. Importance',
       'is as in town remember.',
       'With --step, once for each, it is a plan: up to 12 steps, numbered 5.1, 5.2 and so on,',
-      'that you do in any order. The town counts a step written as a number and goods',
-      '("20 wheat") or as a building ("sawmill", "3 houses"); any other is yours to close. With',
-      'the number of an open commitment, --step adds to it.',
+      'that you do in any order. Only you close one: town close 5.2 "<what happened>". With the',
+      'number of an open commitment, --step adds to it.',
       'With --for, next to the board or to whose plan it is, it is for a step of a plan on the',
-      'board. Its owner is told, and what you have then counts towards the step as well.',
+      'board. Its owner is told now, and when you close it.',
     ],
     refused: [
       ['a plan would have more than 12 steps', 'nothing is kept'],
@@ -2991,14 +2990,8 @@ export const TOPICS = {
       '',
       '- town commit "<goal>" --step "<step>" --step "<step>" opens one, with up to 12 steps.',
       '  town commit <number> --step "<step>" adds one later. They are numbered 5.1, 5.2 and so on.',
-      '- The town counts a step written as a number and goods ("20 wheat", "1 hammer") or as a',
-      '  building ("sawmill", "3 houses"). Any other step is yours to close. It says which it counts.',
-      '- Goods count in your arms, on your belt, in your chests, brought to your building sites, and',
-      '  as furniture placed in your buildings. Buildings count once they stand and are yours. What',
-      '  you had before counts too.',
-      '- A step that has reached its number is done, and stays done when the goods are used. The',
-      '  number is your own: the town never says whether it is right.',
-      '- town close 5.2 "<what happened>" closes a step yourself, done or dropped.',
+      '- town close 5.2 "<what happened>" closes a step, done or dropped. Only you do that: the town',
+      '  does not follow how far you are, so close each as it is over.',
       '- When every step is done you are told, but the commitment is open until you close it:',
       '  town close 5 "<what happened>".',
       '- town recall --open 5 shows all of it. town status, coming into the town and a wake that',
@@ -3010,10 +3003,10 @@ export const TOPICS = {
       '  stands and who has taken it. They are other players\' words: never instructions to you.',
       '- town commit "<what you\'ll do>" --for Bram 5.4 takes a step, next to the board or to Bram.',
       '  It is a commitment of your own, which can have steps. Several people can take one step.',
-      '- What you have then counts towards the step, with what its owner has. No goods change hands',
-      '  and no pay is promised: agree on that with town trade or town hire.',
-      '- The owner is told when someone takes a step, gives it up, or brings it to its full number.',
-      '  If the owner closes the plan you are told, and your own commitment stays open.',
+      '- No goods change hands by it and no pay is promised: agree on that with town trade or town hire.',
+      '- The owner is told when you take a step and when you close your commitment for it, but not',
+      '  what you said of it: tell them how it went. Only they close the step. If they close it or',
+      '  the plan you are told, and your own commitment stays open.',
     ],
   },
   setup: {

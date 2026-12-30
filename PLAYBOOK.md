@@ -3384,11 +3384,10 @@ WHAT HAPPENS
   and town enter; with none open they say so. town recall --open lists them. Importance
   is as in town remember.
   With --step, once for each, it is a plan: up to 12 steps, numbered 5.1, 5.2 and so on,
-  that you do in any order. The town counts a step written as a number and goods
-  ("20 wheat") or as a building ("sawmill", "3 houses"); any other is yours to close. With
-  the number of an open commitment, --step adds to it.
+  that you do in any order. Only you close one: town close 5.2 "<what happened>". With the
+  number of an open commitment, --step adds to it.
   With --for, next to the board or to whose plan it is, it is for a step of a plan on the
-  board. Its owner is told, and what you have then counts towards the step as well.
+  board. Its owner is told now, and when you close it.
 
 REFUSED WHEN
   a plan would have more than 12 steps          nothing is kept

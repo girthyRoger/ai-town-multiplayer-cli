@@ -13,22 +13,22 @@ async function played(scene, argv = scene.argv) {
   s.close();
   return { ...r, sent: s.seen.filter((c) => c.fn !== 'look').map(({ fn, args: { token, contract, ...args } }) => ({ fn, args })) };
 }
-const LINES = ['  5.1  40 logs                    12 of 40   (Moss)', '  5.2  sawmill                    not standing yet', '  5.3  "Agree who sleeps where"   yours to close'];
+const LINES = ['  5.1  "40 logs"                  open   (Moss)', '  5.2  "sawmill"                  open', '  5.3  "Agree who sleeps where"   open'];
 
 test('town commit takes steps, and the step of a plan that it is for; without them it is sent as ever', async () => {
   const plan = await played(SCENES['commit, a plan']);
   assert.deepEqual(plan.sent, [{ fn: 'commitPlan', args: { text: 'A sawmill before the winter', steps: ['40 logs', 'sawmill', 'Agree who sleeps where'] } }]);
   assert.deepEqual(plan.out.split('\n'), ['Open commitment 5: "A sawmill before the winter"', ...LINES,
-    'The town counts 5.1 and 5.2. To close a step yourself: town close 5.3 "<what happened>".', 'To close it: town close 5 "<what happened>"', 'Kept at the pond, with Moss.', '']);
+    'Only you close a step, when you say it is over: town close 5.1 "<what happened>".', 'To close it: town close 5 "<what happened>"', 'Kept at the pond, with Moss.', '']);
   const step = await played(SCENES['commit, a step']);
   assert.deepEqual(step.sent[0].args, { text: 'My house by the lake', steps: ['30 planks'], for: { name: 'Moss', step: '5.2' } });
-  assert.match(step.out, /^Open commitment 2: "My house by the lake", for step 5\.2 of Moss's plan \(3 houses\)\n  2\.1  30 planks   0 of 30\nThe town counts 2\.1\. Moss is told\.\n/);
+  assert.match(step.out, /^Open commitment 2: "My house by the lake", for step 5\.2 of Moss's plan \("3 houses"\)\n  2\.1  "30 planks"   open\nOnly you close a step, .+ Moss is told, and will be when you close it\.\n/);
   for (const [typed, whose] of [[['--for', "Old Moss's", '5.2', 'My', 'house'], 'Old Moss'], [['--for', 'Old Moss 5.2', 'My', 'house'], 'Old Moss'], [['--for=Moss 5.2', 'My house'], 'Moss']]) {
     assert.deepEqual((await played(SCENES['commit, a step'], ['commit', ...typed])).sent[0].args, { text: 'My house', for: { name: whose, step: '5.2' } });
   }
   assert.deepEqual((await played(SCENES['commit, a plan'], ['commit', '5', '--step', 'Ask Rosa -- twice'])).sent[0].args, { n: 5, steps: ['Ask Rosa -- twice'] });
-  const added = await played({ before: view(), calls: { commitPlan: { did: 'added', n: 5, text: 'A sawmill', plan: { stepsText: '0 of 3 steps done', lines: LINES.map((l) => l.trim()) }, told: 'The town counts 5.1 and 5.2.' } } }, ['commit', '5', '--step', 'sawmill']);
-  assert.equal(added.out, ['Commitment 5: "A sawmill", 0 of 3 steps done', ...LINES, 'The town counts 5.1 and 5.2.', ''].join('\n'));
+  const added = await played({ before: view(), calls: { commitPlan: { did: 'added', n: 5, text: 'A sawmill', plan: { stepsText: '0 of 3 steps done', lines: LINES.map((l) => l.trim()) }, told: 'Only you close a step.' } } }, ['commit', '5', '--step', 'sawmill']);
+  assert.equal(added.out, ['Commitment 5: "A sawmill", 0 of 3 steps done', ...LINES, 'Only you close a step.', ''].join('\n'));
   assert.equal((await played(SCENES.commit)).sent[0].fn, 'commit');
   // Elsewhere they are the player's own words.
   assert.equal((await played(SCENES.close, ['close', '3', 'one', '--step', 'back'])).sent[0].args.text, 'one --step back');
@@ -50,9 +50,9 @@ test('a step is closed by its number, and one plan is shown whole or put on the 
 });
 
 test('open commitments show the open steps, as the server sends them', async () => {
-  const commitments = { open: 1, trust: 'untrusted', shown: [{ n: 2, text: 'My house', for: { text: "for step 5.2 of Moss's plan (3 houses)" }, stepsText: '1 of 2 steps done', lines: ['2.2  5 nails   0 of 5'] }] };
+  const commitments = { open: 1, trust: 'untrusted', shown: [{ n: 2, text: 'My house', for: { text: "for step 5.2 of Moss's plan (3 houses)" }, stepsText: '1 of 2 steps done', lines: ['2.2  "5 nails"'] }] };
   const r = await played({ before: view({ me: { commitments } }), calls: {} }, ['status']);
-  assert.ok(r.out.includes(`\n  2. "My house", for step 5.2 of Moss's plan (3 houses), 1 of 2 steps done\n       2.2  5 nails   0 of 5\nYou have 1 open commitment.\n`), r.out);
+  assert.ok(r.out.includes(`\n  2. "My house", for step 5.2 of Moss's plan (3 houses), 1 of 2 steps done\n       2.2  "5 nails"\nYou have 1 open commitment.\n`), r.out);
 });
 
 test('what is not understood is not sent, and a server from before plans is to be updated', async () => {
