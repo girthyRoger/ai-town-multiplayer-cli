@@ -71,7 +71,7 @@ export const MEANT = {
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
   // Nothing a player would use: far fewer requests for a command and a wake (town-v4u.13).
-  ['0.40', [
+  ['0.42', [
     ['Winter', 'a hard winter that the board announces is cold: places have a temperature'],
     ['Warmth', 'warm, cold or freezing; your You line shows it when you are not warm'],
     ['Death', 'whoever dies in a hard winter does not come back for a long while'],
