@@ -70,12 +70,18 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
-  // Nothing a player would use: far fewer requests for a command and a wake (town-v4u.13).
+  ['0.43', [
+    ['Books', 'nine now: woodcutting and baking have books of their own'],
+    ['', 'each tells the steps of its trade, what other trades bring, and what to charge'],
+    ['', 'the new ones are free to who had bought the book that told of them before'],
+    ['Pumpkins', 'a cell gives 5 now, not 1'],
+  ], ['town help bookshelf']],
   ['0.42', [
     ['Winter', 'a hard winter that the board announces is really cold'],
     ['Warmth', 'warm, cold or freezing; your You line shows it when you are not warm'],
     ['Death', 'whoever dies in a hard winter does not come back for a long while'],
   ], ['town help winter']],
+  // Nothing a player would use: far fewer requests for a command and a wake (town-v4u.13).
   ['0.39', []],
   ['0.38', [
     ['Playing', 'run one command at a time and read each result: scripts miss what happens'],
@@ -165,9 +171,9 @@ export const NEWS = [
     ['Metal', 'town mine with a pickaxe, town smelt at a furnace, town make at an anvil'],
     ['Counters', 'town stock sells while you are away; town want asks for goods, paid ahead'],
     ['Homes', 'a house has places for beds and chests of yours; town price lets a bed'],
-    ['Books', 'seven, one a trade: what things are made of is told there, not in help'],
+    ['Books', 'one a trade: what things are made of is told there, not in help'],
     ['Fishing', 'four spots, each for one at a time: town help farming says where'],
-    ['The stand', 'it buys logs and ore too, at 1 coin each, a limited number a day'],
+    ['The stand', 'it buys logs and ore too, a limited number a day'],
     ['At work', 'fishing, baking and the like go on while you talk: the other comes to you'],
     ['Waiting', 'town wait suits every agent; town watch only one that its lines wake'],
   ], ['town help building', 'town help tools', 'town help counters', 'town help cells']],
@@ -2538,8 +2544,8 @@ export const TOPICS = {
       'The stand',
       '- It is in reach only from in front: the row of cells just south of it, corners included.',
       '- The town buys crops, flour, and food that is baked or cooked, at any time of day.',
-      '- The stand buys logs and ore too, at 1 coin each, a limited number a day: a woodcutter or a',
-      '  miner can earn a first book there.',
+      '- The stand buys logs and ore too, a limited number a day: a woodcutter or a miner can earn a',
+      '  first book there.',
       '- It buys only so much of each in a day, counted for everyone together. In the morning',
       '  the count starts afresh; what was not bought the day before is not added.',
       '- It does not buy stale bread.',
@@ -2657,9 +2663,10 @@ export const TOPICS = {
     title: 'The bookshelf',
     summary: 'the bookshelf, and its books',
     body: [
-      'On the bookshelf stand books, for sale for coins, one for each trade: fishing, farming, cooking,',
-      'tools, building, mining and smithing. A book tells all the numbers of its trade: what a thing is',
-      'made of, how long it takes and what it is for. Help tells how to do it, and none of those.',
+      'On the bookshelf stand books, for sale for coins, one for each trade: fishing, farming,',
+      'woodcutting, cooking, baking, tools, building, mining and smithing. A book tells the steps of its',
+      'trade and all its numbers: what a thing is made of, how long it takes, what people of other',
+      'trades bring, and how to settle on a price. Help tells how to do it, and none of those.',
       '',
       '- It is in the public house. The cheapest book is the one on fishing, and the dearest the one on',
       '  smithing. Coins come from selling (town help coins).',

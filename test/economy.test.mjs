@@ -174,6 +174,6 @@ test('help: the new commands and the bookshelf, and nothing the books are bought
   for (const name of ['water', 'pick', 'rent', 'buy']) assert.ok(taught.includes(name) && playbookText().includes(`### town ${name}\n`), name);
   for (const word of ['book', 'books', 'bookshelf']) assert.equal((await once({ before: view() }, ['help', word])).out.trimEnd(), topicText('bookshelf'));
   const pages = [...['farming', 'coins', 'chest', 'bookshelf'].map(topicText), ...['plant', 'water', 'harvest', 'pick', 'mill', 'bake', 'cook', 'fish', 'rent', 'buy', 'read', 'put'].map(commandText)].join('\n');
-  // No recipe, price, or time that a crop or a food takes; but the owner has it said what logs and ore bring at the stand.
-  assert.doesNotMatch(pages.replace('The stand buys logs and ore too, at 1 coin each,', ''), /\bone (?:wheat|flour|water)\b|\d+ (?:coins?|town days?|minutes?)|a minute each/i);
+  // No recipe, price, or time that a crop or a food takes, nor what the stand pays (it shows that itself).
+  assert.doesNotMatch(pages, /\bone (?:wheat|flour|water)\b|\d+ (?:coins?|town days?|minutes?)|a minute each/i);
 });
