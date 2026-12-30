@@ -172,7 +172,7 @@ function needState() {
 // Contract 0.4.29 (town-g8u.24) adds changing what two have agreed on, a job or a debt: town change, town agree and town keep; and in look what is asked and not answered.
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.41.0', build: 'dev', contract: '0.4.19', asks: '0.4.33' };
+const CLI = { version: '0.43.0', build: 'dev', contract: '0.4.19', asks: '0.4.33' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -647,7 +647,14 @@ async function cmdLogout() {
 // the Next block then says the watch will wake you, not to run town wait.
 let streaming;
 let inTown; // and whether this character is in the town, from the same look
-const look = (args) => call('query', 'look', args).then((v) => { if (v?.me) { streaming = !!v.me.streaming; inTown = !!v.me.inWorld; } return v; });
+// `gone`: the server's words for someone who died in a hard winter and cannot come back yet (server 0.40.0), as last read.
+let gone = null;
+const look = (args) => call('query', 'look', args).then((v) => { if (v?.me) { streaming = !!v.me.streaming; inTown = !!v.me.inWorld; gone = v.me.gone ?? null; } return v; });
+/** Once out of the town, whether one can come back; asked for once. */
+let askedGone = null;
+const readGone = () => (askedGone ??= look().catch(() => {}));
+/** The one next step of who is not in the town. */
+const wayIn = () => (gone ? ['town character', 'how you were as you died'] : ['town enter', 'walk into the town']);
 const mutate = (fn, args, since) => call('mutation', fn, args, since);
 
 // Poll `look` until pred(view) is true or ~5s pass. Returns {view, ok}.
@@ -888,14 +895,14 @@ function table(rows, indent = '  ', widest = Infinity) {
 
 // A need that is not fine, in the server's own word ("hungry", "tired"). Fainting shows as what you
 // are doing. Health (town-0jt.1) and mood (town-eno.1) stand beside them, and "healthy" and "neutral" are their "fine". The server also sends
-// company (`social`), which is told as a feeling instead (town-eno.6).
-const needWords = (n) => [n?.hunger, n?.health, n?.energy, n?.mood].filter((s) => s && !['fine', 'fainted', 'healthy', 'neutral'].includes(s));
+// company (`social`), which is told as a feeling instead (town-eno.6). While a hard winter is on it sends how warm you are.
+const needWords = (n) => [n?.hunger, n?.warmth, n?.health, n?.energy, n?.mood].filter((s) => s && !['fine', 'warm', 'fainted', 'healthy', 'neutral'].includes(s));
 /**
  * "You: Ada, at (4, 4), walking to the pond (because: looking for Sorrel), carrying 12 wheat; hungry."
  * Needs are shown exactly when the server sends them (town-a4x.9): a wake's, else look's.
  */
 function youLine(v, needs = v.me.needs) {
-  if (!v.me.inWorld) return `You: ${v.me.name}, not in the town.`;
+  if (!v.me.inWorld) return `You: ${v.me.name}, not in the town.${v.me.gone ? ` ${v.me.gone}` : ''}`;
   const d = v.me.doing;
   const what = v.me.fainted ? 'fainted from hunger' : d ? d.text : v.me.moving ? `walking to ${xy(v.me.destination)}` : 'doing nothing';
   const n = needWords(needs);
@@ -1366,7 +1373,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
   const add = (command, does) => { if (!steps.some((s) => s[0] === command)) steps.push([command, does]); };
   const wait = (what) => (streaming ? add(END_TURN, `your watch wakes you when ${what}`) : add('town wait', `block until ${what}`));
   const me = v.me;
-  if (!me.inWorld) return [['town enter', 'walk into the town']];
+  if (!me.inWorld) return [wayIn()];
   if (me.fainted) { wait('you come round'); add('town character', 'how you are'); return steps; }
   // Asleep (town-4rn.3): nothing else works until you wake or get up.
   if (me.asleep) {
@@ -1579,6 +1586,8 @@ function frame(v, { result = [], needs, view = null, middle = [], after = [], ef
     ...result,
     ...(view && v.mine && v.me.inWorld ? [] : shapeKey(said)),
     youLine(v, needs),
+    // What temperature it is here and outside: in a hard winter (server 0.40.0), and at all times (server 0.43.0).
+    ...(view && v.me.temperature ? [v.me.temperature.text] : []),
     ...draughtsLines(v.me.draughts, v.me.draughts && (v.me.draughts.yourTurn || board)),
     ...middle,
     ...(view && v.me.inWorld ? inViewBlock(v, { ...view, heard: said, hungry: ['hungry', 'starving'].includes((needs ?? v.me.needs)?.hunger) }) : []),
@@ -1739,6 +1748,9 @@ function eventText(e) {
     // someone in view who died, with where from you.
     case 'health': return e.text ?? `You are ${e.state}.`;
     case 'died': return e.text ?? 'You died.';
+    // The cold of a hard winter: how warm you are, and what everyone is told of it (server 0.40.0).
+    case 'warmth': return e.text ?? `You are ${e.state}.`;
+    case 'winterNews': return e.text ?? 'There is news of the hard winter.';
     case 'deathSeen': return `${seenAt(`${w} died`, e)}.`;
     // Contract 0.4: no timers (town-a4x.3); you come round still starving (town-a4x.1).
     case 'fainted': return `${e.wakesIn != null ? `You have fainted from hunger; you wake in about ${e.wakesIn} s.` : "You have fainted from hunger; you'll come round after a while."}${alsoDropped(e)}`;
@@ -1844,7 +1856,7 @@ const MORE_TEXT = {
 };
 // And news of your own, about nobody else: a sentence without a name.
 const OWN_MORE_TEXT = {
-  hunger: 'your hunger got worse', health: 'your health changed', died: 'you died', social: 'you got lonelier', energy: 'you got more tired', mood: 'your mood changed', usedTo: 'the life you are used to changed', practice: 'your trade changed', feeling: 'you have a new feeling', timeOfDay: 'the time of day changed',
+  hunger: 'your hunger got worse', warmth: 'how warm you are changed', winterNews: 'there is news of the hard winter', health: 'your health changed', died: 'you died', social: 'you got lonelier', energy: 'you got more tired', mood: 'your mood changed', usedTo: 'the life you are used to changed', practice: 'your trade changed', feeling: 'you have a new feeling', timeOfDay: 'the time of day changed',
   arrived: 'you arrived', stopped: 'you stopped walking', stoppedEating: 'you stopped eating', waitEnded: 'your wait ended', fellAsleep: 'you fell asleep', wokeUp: 'you woke up', fainted: 'you fainted', woke: 'you came round',
   removed: 'you were taken out of the town', admitted: 'you joined a conversation',
   tilled: 'your tilling ended', planted: 'your planting ended', watered: 'your watering ended', harvested: 'your harvesting ended', milled: 'your milling ended', baked: 'your baking ended',
@@ -1887,7 +1899,7 @@ function wakeText(w, v) {
   }
   // The server's own last line: how the latest conversation or invite in this wake ended.
   if (w.last && !w.why.some((e) => e.seq === w.last.seq)) result.push(`Last: ${eventText(w.last)}`);
-  if (!v?.me?.inWorld) return [...result, nextText([['town enter', 'walk into the town']])].join('\n');
+  if (!v?.me?.inWorld) return [...result, ...(gone ? [gone] : []), nextText([wayIn()])].join('\n');
   // Its open commitments (town-w80.2) come with a wake only when it finds you doing nothing.
   return frame(v, { result, needs: w.needs ?? {}, middle: [...standingLines(w.standing), ...commitmentLines(w.commitments)], view: WAKE_VIEW, effects: w.effects || [], steps: withBooks(nextSteps(v, { all: true, commit: w.commitments }), w.why) });
 }
@@ -2380,7 +2392,7 @@ async function cmdDream() {
   printJSONorText(m, `Remembered as ${m.importance}, from ${m.from} older memories: "${m.text}"\nThose ${m.from} no longer come up in recall; this memory stands in for them.`);
 }
 
-const notInTown = () => fail('You are not in the town.', { hint: ['town enter    walks you in'] });
+const notInTown = () => (gone ? fail(gone, { hint: ['town character    how you were as you died'] }) : fail('You are not in the town.', { hint: ['town enter    walks you in'] }));
 
 // What recent versions added, if this folder has not been shown it; the caller saves the state.
 // --json leaves it out, and it then still waits to be shown.
@@ -2530,7 +2542,7 @@ function showTown(v, { middle = [], after, commit } = {}) {
   const json = { ...v, configured: true, signedIn: true, stateFile, url: s.url, character: s.character, owner: s.owner,
     lapses: new Date((s.renewedAt ?? Date.now()) + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10), reachable: true, error: null, inWorld: v.me.inWorld };
   if (!v.me.inWorld) {
-    return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, ...commitmentLines(v.me.commitments), nextText(nextSteps(v))].join('\n'));
+    return printJSONorText(json, [`You: ${v.me.name}, signed in to ${state.url}, not in the town.`, ...(v.me.gone ? [v.me.gone] : []), ...commitmentLines(v.me.commitments), nextText(nextSteps(v))].join('\n'));
   }
   printJSONorText(json, frame(v, { middle: [...toolRows(v.me), ...middle], view: STATUS_VIEW, after, steps: nextSteps(v, { all: true, commit }) }));
 }
@@ -2565,7 +2577,8 @@ async function startScreen() {
       steps = [['town status', 'where you are and what you can do'], ['town help play', 'how a turn goes']];
     } else if (v) {
       lines.push(`You are signed in to ${state.url} as ${state.character}, and not in the town.`);
-      steps = [['town enter', 'walk into the town']];
+      if (gone) lines.push(gone);
+      steps = [wayIn()];
     }
   }
   lines.push(nextText(steps), '', 'Every command: town help. One command: town <command> --help.');
@@ -2602,6 +2615,7 @@ async function cmdCharacter() {
     h.value != null
       ? `Hunger: ${h.value}/100, ${h.state}${h.state === 'fainted' && h.wakesIn != null ? `; you come round in about ${h.wakesIn} s` : ''}`
       : `Hunger: ${h.state}${h.state === 'fainted' ? "; you'll come round after a while" : ''}`,
+    ...(c.warmth ? [`Warmth: ${c.warmth.state}`] : []), // while a hard winter is on
     ...(c.health ? [`Health: ${c.health.state}`] : []),
     ...(c.energy ? [`Energy: ${c.energy.state}${c.energy.asleep ? '; you are asleep' : ''}`] : []),
     ...(c.mood ? [`Mood: ${c.mood.state}`] : []),
@@ -2613,7 +2627,7 @@ async function cmdCharacter() {
     ...(c.belt ? [`Belt: ${c.belt.length ? myBelt(c.belt) : 'nothing'}`] : []), // kept while you are away, as coins are
     ...(c.goodDays !== undefined ? [`Good days: ${c.goodDays}`] : []), // in a chapter where they count
     ...(c.coins !== undefined ? [`Coins: ${c.coins}`] : []), // kept while you are away
-    ...(c.inWorld ? [] : ['You are not in the town now; this is how you left it.', nextText([['town enter', 'walk into the town']])]),
+    ...(c.inWorld ? [] : c.gone ? [c.gone] : ['You are not in the town now; this is how you left it.', nextText([['town enter', 'walk into the town']])]),
   ].join('\n'));
 }
 
@@ -3683,7 +3697,7 @@ async function cmdDoctor() {
   try { v = await look(); } catch (e) { if (e instanceof VersionMismatch || e instanceof SignedOut) throw e; err = e.message; }
   if (v) lines.push('Town reachable: yes', 'Versions fit: yes', v.me.inWorld ? `In the town: yes, at ${xy(v.me.position)}` : 'In the town: no');
   else { lines.push(`Town reachable: no (${err})`); process.exitCode = EXIT_REFUSED; }
-  lines.push(nextText(v ? (v.me.inWorld ? [['town status', 'where you are and what you can do']] : [['town enter', 'walk into the town']]) : [['town --version', "this CLI's version and the server's"]]));
+  lines.push(nextText(v ? (v.me.inWorld ? [['town status', 'where you are and what you can do']] : [wayIn()]) : [['town --version', "this CLI's version and the server's"]]));
   printJSONorText({ configured: true, signedIn: true, stateFile, url: s.url, character: s.character, owner: s.owner, lapses, reachable: !!v, error: err, inWorld: v?.me.inWorld ?? null }, lines.join('\n'));
 }
 
@@ -3940,7 +3954,7 @@ async function cmdWait() {
     if (tookOver?.woke) break;
     if (!r.inWorld && !r.events.length) {
       if (waited) { leftMeanwhile = true; break; } // you left the town while this ran: it has ended, not failed
-      await l.release().catch(() => {}); notInTown();
+      await l.release().catch(() => {}); await readGone(); notInTown();
     }
     waited = true;
     if (Date.now() >= end) break;
@@ -3950,6 +3964,7 @@ async function cmdWait() {
     if (Date.now() >= end && l.quiet()) break;
   }
   const v = r.inWorld ? await look() : null;
+  if (!v) await readGone();
   if (v) await noteBareArrivals(r.events, v);
   const woke = !!r.wake;
   const watchWoke = !woke && tookOver?.woke;
@@ -3965,7 +3980,7 @@ async function cmdWait() {
     text = frame(v, active
       ? { result: [`Still ${d.text}${d.because ? ` (because: ${d.because})` : ''}. ${v.me.draughts?.yourTurn ? `It is your turn: ${v.me.draughts.with.name} waits for your move.` : `Nothing has needed you in ${timeout}s, and there is nothing to decide: this is not a wake.`}`] }
       : { result: [`Nothing has needed you in ${timeout}s. You are doing nothing.`], middle: commitmentLines(v.me.commitments), view: WAKE_VIEW, steps: nextSteps(v, { all: true, commit: v.me.commitments }) });
-  } else text = [leftMeanwhile ? 'You left the town while this wait ran, so it has ended.' : 'You are not in the town.', nextText([['town enter', 'walk into the town']])].join('\n');
+  } else text = [gone ?? (leftMeanwhile ? 'You left the town while this wait ran, so it has ended.' : 'You are not in the town.'), nextText([wayIn()])].join('\n');
   const notes = [];
   if (tookOver && !tookOver.paused) notes.push(`(The watch started at ${hhmmss(tookOver.since)} has stopped; this wait carried on after its last event, #${tookOver.delivered}. To watch again: town watch)`);
   if (tookOver?.paused) notes.push('(Your watch waited while this ran, and carries on from here.)');
@@ -4038,6 +4053,7 @@ async function cmdWatch() {
     // One wake at a time (town-a4x.9): what woke you, then how things stand.
     if (r.wake) {
       const v = r.inWorld ? await look().catch(() => null) : null;
+      if (!r.inWorld) await readGone();
       await noteBareArrivals(r.events, v ?? undefined);
       const wake = { kind: 'wake', ...r.wake, ...(r.you ? { you: r.you } : {}), events: r.events.map(eventJSON), look: v };
       flags.json ? out(JSON.stringify(wake)) : out(`${wakeText(wakeOf(r), v)}\n`);
@@ -4051,6 +4067,8 @@ async function cmdWatch() {
     // the lease go (town-bdq).
     if (!r.inWorld && !r.more) {
       try { await l.release(after); } catch {}
+      await readGone();
+      if (gone) { startedInTown ? note(`${gone} The watch has stopped.`) : notInTown(); process.exit(0); }
       if (startedInTown) { note(world === startedIn ? LEFT_TOWN : REMADE_TOWN); process.exit(0); }
       fail('You are not in the town, so there is nothing to watch.', { hint: ['town enter    then: town watch'] });
     }
