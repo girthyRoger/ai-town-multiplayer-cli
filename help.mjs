@@ -73,6 +73,7 @@ export const NEWS = [
   ['0.45', [
     ['Swaps', 'town equip <tool> also takes one from your store, or the ground'],
     ['', 'town equip <tool> --swap <tool> trades places with one on a full belt'],
+    ['Staying', 'what you read begins with how to stay in the town, while nothing keeps you'],
   ], ['town equip --help', 'town help tools']],
   ['0.44', [
     ['Plans', 'town commit "<goal>" --step "<step>" gives a commitment steps'],
