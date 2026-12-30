@@ -17,6 +17,7 @@ const ROSA = { playerId: 'p:3', name: 'Rosa', description: 'Keeps the mill.', po
 const BUSH = { id: 'bush:1', kind: 'berry bush', state: 'berries', distance: 8, direction: 'east', near: { id: 'mill', name: 'the windmill' }, actions: ['eat berries'] };
 const POND = { name: 'the pond', kind: 'open water', description: 'A pond at the foot of the waterfall.', distance: 11, direction: 'south', nearest: { x: 4, y: 15 } };
 const withMoss = { playerId: 'p:2', name: 'Moss' };
+const PLAN_LINES = ['5.1  "40 logs"                  open   (Moss)', '5.2  "sawmill"                  open', '5.3  "Agree who sleeps where"   open'];
 const line = (author, authorName, text, time) => ({ author, authorName, text, time });
 
 // Feelings as the server words them (contract 0.4.7, convex/aiTown/mood.ts there).
@@ -646,6 +647,14 @@ export const SCENES = {
   // Commitments (town-w80.2): opening one, and closing it with what happened.
   commit: { argv: ['commit', 'Mend', 'the', 'mill', 'sail'], before: view(), calls: { commit: { n: 3, text: 'Mend the mill sail', importance: 'notable', keptAt: 1797728700000, place: 'the pond', people: ['Moss'], open: 1 } } },
   close: { argv: ['close', '3', 'The sail turns again'], before: view(), calls: { close: { n: 3, commitment: 'Mend the mill sail', text: 'The sail turns again', importance: 'notable', keptAt: 1797739500000, place: null, people: [], open: 0 } } },
+  // Plans (town-w80.8): a commitment with steps, one for a step of another's plan, a step closed, a plan shown whole and one put on the board.
+  'commit, a plan': { argv: ['commit', 'A sawmill before the winter', '--step', '40 logs', '--step', 'sawmill', '--step', 'Agree who sleeps where'], before: view(), calls: { commitPlan: { did: 'opened', n: 5, text: 'A sawmill before the winter', importance: 'notable', keptAt: 1797728700000, place: 'the pond', people: ['Moss'], open: 2,
+    plan: { done: 0, of: 3, stepsText: '0 of 3 steps done', steps: [], lines: PLAN_LINES }, told: 'Only you close a step, when you say it is over: town close 5.1 "<what happened>".' } } },
+  'commit, a step': { argv: ['commit', 'My house by the lake', '--for', 'Moss', '5.2', '--step', '30 planks'], before: view(), calls: { commitPlan: { did: 'opened', n: 2, text: 'My house by the lake', importance: 'notable', keptAt: 1797728700000, place: null, people: [], open: 1,
+    plan: { for: { owner: 'Moss', step: '5.2', what: '"3 houses"', text: 'for step 5.2 of Moss\'s plan ("3 houses")' }, done: 0, of: 1, stepsText: '0 of 1 step done', steps: [], lines: ['2.1  "30 planks"   open'] }, told: 'Only you close a step, when you say it is over: town close 2.1 "<what happened>". Moss is told, and will be when you close it.' } } },
+  'close, a step': { argv: ['close', '5.3', 'Moss takes the loft'], before: view(), calls: { closeStep: { did: 'closedStep', n: 5, step: '5.3', what: '"Agree who sleeps where"', text: 'Moss takes the loft', commitment: 'A sawmill before the winter', plan: {}, told: '1 of 3 steps done.' } } },
+  'recall, a plan': { argv: ['recall', '--open', '5'], before: view(), calls: { plan: { n: 5, text: 'A sawmill before the winter', open: true, keptAt: 1797728700000, trust: 'untrusted', plan: { pinned: true, done: 0, of: 3, stepsText: '0 of 3 steps done', steps: [], lines: PLAN_LINES } } } },
+  'notice, a plan': { argv: ['notice', 'plan', '5'], before: groundView({ things: [noticeBoard] }), calls: { pinPlan: { did: 'putUp', n: 5, plan: { lines: PLAN_LINES }, text: 'Your plan is on the board: "A sawmill before the winter", 0 of 3 steps done.' } } },
   sit: { argv: ['sit'], before: view({ things: [TABLE] }), after: view(atTable()), calls: { sit: { already: false, with: ['Moss'] } } },
   'draughts, asking': { argv: ['draughts', 'Moss'], before: view({ things: [TABLE] }), after: view(atTable({ draughtsAsk: { by: 'you', to: 'Moss' } })), calls: { draughts: { did: 'asked', with: 'Moss' }, listen: idle } },
   'draughts, moving': { argv: ['draughts', '9', '14'], before: view(atTable({ draughts: draughtsGame() })), after: view(atTable({ draughts: draughtsGame({ moves: 1, yourTurn: false, legal: undefined }) })),

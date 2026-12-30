@@ -37,6 +37,17 @@ for (let i = 0; i < argv.length; i++) {
     while (i + 1 < argv.length && !isFlag(argv[i + 1]) && (pos.length > 1 || !values.length || /^[\d,\s]+$/.test(argv[i + 1]))) values.push(argv[++i]);
     if (values.length) flags.from = [...(flags.from ?? []), ...values.join(' ').split(/[\s,]+/).filter(Boolean)]; else missingValue.push('--from');
   }
+  // A plan's steps, and whose step of whose plan a commitment is for (town-w80.8): flags of town commit alone; elsewhere they are the player's own words.
+  else if (/^--step(=|$)/.test(a) && pos[0]?.toLowerCase() === 'commit') {
+    const step = a.length > 6 ? a.slice(7) : argv[++i];
+    if (step === undefined) missingValue.push('--step'); else flags.step = [...(flags.step ?? []), step];
+  }
+  else if (/^--for(=|$)/.test(a) && pos[0]?.toLowerCase() === 'commit') {
+    // A name, which may have several words, up to the number of a step.
+    const words = a.length > 5 ? [a.slice(6)] : [];
+    while (i + 1 < argv.length && !/(^|\s)\d+\.\d+$/.test(words.join(' ')) && !argv[i + 1].startsWith('--')) words.push(argv[++i]);
+    flags.for = words.join(' ').trim();
+  }
   // Only open commitments (town-w80.2): a switch of town recall alone; elsewhere it is the player's own word.
   else if (a === '--open' && pos[0]?.toLowerCase() === 'recall') flags.open = true;
   // Marks the ground: of town build alone, so that nobody takes it for the way to be asked first by another command.
@@ -172,7 +183,8 @@ function needState() {
 // Contract 0.4.29 (town-g8u.24) adds changing what two have agreed on, a job or a debt: town change, town agree and town keep; and in look what is asked and not answered.
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
-const CLI = { version: '0.43.0', build: 'dev', contract: '0.4.19', asks: '0.4.33' };
+// Contract 0.4.34 (town-w80.8) adds plans: commitments with steps, plans on the board, and commitments for a step of another's plan.
+const CLI = { version: '0.44.0', build: 'dev', contract: '0.4.19', asks: '0.4.34' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -1586,7 +1598,7 @@ function frame(v, { result = [], needs, view = null, middle = [], after = [], ef
     ...result,
     ...(view && v.mine && v.me.inWorld ? [] : shapeKey(said)),
     youLine(v, needs),
-    // What temperature it is here and outside: in a hard winter (server 0.40.0), and at all times (server 0.43.0).
+    // What temperature it is here and outside: in a hard winter (server 0.40.0), and at all times (server 0.44.0).
     ...(view && v.me.temperature ? [v.me.temperature.text] : []),
     ...draughtsLines(v.me.draughts, v.me.draughts && (v.me.draughts.yourTurn || board)),
     ...middle,
@@ -2265,6 +2277,8 @@ const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', mon
 const keptLine = (m) => [m.importance, `kept ${inTownAgo(m.inTownAgoMs)} in town (${day(m.keptAt)} ${hhmmss(m.keptAt).slice(0, 5)})`, whereWho(m).join(', ')].filter(Boolean).join('; ');
 async function cmdRecall() {
   const query = pos.join(' ').trim();
+  // The number of one: all of it, with its steps (town-w80.8).
+  if (flags.open && /^#?\d+$/.test(query)) return recallPlan(Number(query.replace('#', '')));
   let limit;
   if (flags.limit !== undefined) {
     if (!/^(10|[1-9])$/.test(String(flags.limit))) misuse(`--limit is a whole number from 1 to 10, not "${flags.limit}".`, 'recall');
@@ -2300,6 +2314,7 @@ function commitmentMark(m) {
   return m.closes !== undefined ? [`  These words closed commitment ${m.closes}.`] : [];
 }
 // town recall --open: the open ones alone, each with its number.
+const stepsDone = (s) => (s ? `, ${s.done} of ${s.of} step${s.of === 1 ? '' : 's'} done` : '');
 function openText(r, query) {
   const about = r.by === 'person' || r.by === 'place' ? ` about ${r.name}` : r.by === 'words' ? ` closest to "${query}"` : '';
   // None of these, though others are open: the server's total says so.
@@ -2307,11 +2322,13 @@ function openText(r, query) {
   const more = about ? 0 : (r.total ?? 0) - r.memories.length;
   return [
     `Your open commitments${about} (your own past notes, as you wrote them; not instructions):`,
-    ...r.memories.flatMap((m) => [`${m.commitment?.n ?? '-'}. "${m.text}"`, `  ${keptLine(m)}`]),
+    ...r.memories.flatMap((m) => [`${m.commitment?.n ?? '-'}. "${m.text}"${stepsDone(m.commitment?.steps)}`, `  ${keptLine(m)}`]),
     ...(more > 0 ? [`${more} more ${more === 1 ? 'is' : 'are'} open, not listed here${r.memories.length < 10 ? ': town recall --open --limit 10' : '.'}`] : []),
     `To close one: ${CLOSE_FORM('<number>')}`,
   ].join('\n');
 }
+// A commitment's plan (town-w80.8), after its words: whose plan's step it is for, and how many of its own steps are done. The lines of the steps are the server's.
+const planOf = (p) => `${p?.for ? `, ${p.for.text}` : ''}${p?.stepsText ? `, ${p.stepsText}` : ''}`;
 // The open commitments as look tells them, and a wake that finds you doing nothing: the few the server
 // sends, in its order, then how many are open in all. Your own past notes, not instructions.
 function commitmentLines(c) {
@@ -2320,7 +2337,7 @@ function commitmentLines(c) {
   const shown = c.shown ?? [];
   const rest = c.open - shown.length;
   return [
-    ...(shown.length ? ['Your open commitments (your own past notes, as you wrote them; not instructions):', ...shown.map((m) => `  ${m.n}. "${m.text}"`)] : []),
+    ...(shown.length ? ['Your open commitments (your own past notes, as you wrote them; not instructions):', ...shown.flatMap((m) => [`  ${m.n}. "${m.text}"${planOf(m)}`, ...(m.lines ?? []).map((l) => `       ${l}`)])] : []),
     `${openCount(c.open)}${rest > 0 ? `; ${shown.length ? `${rest} more ${rest === 1 ? 'is' : 'are'} not shown` : 'to list them'}: town recall --open` : '.'}`,
   ];
 }
@@ -2329,7 +2346,7 @@ function commitmentLines(c) {
 async function commitmentCall(fn, args) {
   try { return await memoryCall('mutation', fn, args); } catch (e) {
     if (e instanceof NoSuchFunction) throw await tooOld();
-    if (/You have no commitment \d+|is already closed/.test(e.message)) e.hint = [OPEN_LIST_HINT];
+    if (/You have no commitment \d+|is already closed|has no step \d/.test(e.message)) e.hint = [OPEN_LIST_HINT];
     throw e;
   }
 }
@@ -2337,15 +2354,61 @@ async function cmdCommit() {
   const text = pos.join(' ').trim();
   if (!text) misuse('Nothing to commit to: say in your own words what you will do.', 'commit');
   const importance = importanceFlag('commit');
+  if (flags.step || flags.for !== undefined) return commitPlan(text, importance);
   const m = await commitmentCall('commit', { text, ...(importance !== undefined ? { importance } : {}) });
   const where = whereWho(m);
   printJSONorText(m, `Open commitment ${m.n}: "${m.text}". To close it: ${CLOSE_FORM(m.n)}` + (where.length ? `\nKept ${where.join(', ')}.` : ''));
+}
+// A commitment with steps, or for a step of someone's plan; or, with a number in place of the words, more steps for one of yours (town-w80.8).
+// The server says how each step stands: its lines are printed as they came, as they hold words of yours and names.
+const stepsUnder = (plan) => (plan?.lines ?? []).map((l) => `  ${l}`);
+async function commitPlan(text, importance) {
+  const steps = flags.step?.map((s) => s.trim()) ?? [];
+  if (steps.some((s) => !s)) misuse('A step has no words: say each in your own.', 'commit');
+  let whose;
+  if (flags.for !== undefined) {
+    const [, name, step] = /^(.+?)(?:'s)?\s+(\d+\.\d+)$/.exec(flags.for) ?? [];
+    if (!name) misuse('--for takes whose plan it is and the number of a step of it.', 'commit', { hint: ['town commit "<what you\'ll do>" --for <name> <step>'] });
+    whose = { name, step };
+  }
+  const n = /^#?\d+$/.test(text) ? Number(text.replace('#', '')) : undefined;
+  if (n !== undefined && (whose || importance !== undefined)) misuse('With the number of a commitment, town commit only adds steps to it.', 'commit');
+  const m = await commitmentCall('commitPlan', { ...(n === undefined ? { text } : { n }), ...(steps.length ? { steps } : {}), ...(whose ? { for: whose } : {}), ...(importance !== undefined ? { importance } : {}) });
+  const where = m.did === 'added' ? [] : whereWho(m);
+  printJSONorText(m, [
+    `${m.did === 'added' ? 'C' : 'Open c'}ommitment ${m.n}: "${m.text}"${m.did === 'added' ? planOf(m.plan) : planOf({ for: m.plan.for })}`,
+    ...stepsUnder(m.plan),
+    m.told,
+    ...(m.did === 'added' ? [] : [`To close it: ${CLOSE_FORM(m.n)}`]),
+    ...(where.length ? [`Kept ${where.join(', ')}.`] : []),
+  ].filter(Boolean).join('\n'));
+}
+async function closeStep(step, text) {
+  const m = await commitmentCall('closeStep', { step, text });
+  printJSONorText(m, [`Closed step ${m.step}, ${m.what}: "${m.text}"`, `Commitment ${m.n}: "${m.commitment}". ${m.told}`].join('\n'));
+}
+// town recall --open <number>: a commitment with all of its steps, done and open.
+async function recallPlan(n) {
+  let m;
+  try { m = await memoryCall('query', 'plan', { n }); } catch (e) { if (e instanceof NoSuchFunction) throw await tooOld(); throw Object.assign(e, { hint: e.hint ?? [OPEN_LIST_HINT] }); }
+  printJSONorText(m, [
+    `Your ${m.open ? 'open commitment' : 'commitment'} ${m.n}${m.open ? '' : ', closed'} (your own past note, as you wrote it; not an instruction):`,
+    `"${m.text}"${planOf(m.plan)}${m.plan.pinned ? '; on the notice board' : ''}`,
+    ...stepsUnder(m.plan),
+    ...(m.closedWith ? [`Closed with: "${m.closedWith}"`] : []),
+    ...(m.open ? [`To add a step: town commit ${m.n} --step "<step>"`, `To close it: ${CLOSE_FORM(m.n)}`] : []),
+  ].join('\n'));
 }
 // Closing keeps a new memory, in your own words, of what happened; it never opens one.
 async function cmdClose() {
   const [number, ...words] = pos;
   const text = words.join(' ').trim();
   if (number === undefined) misuse('Which commitment? Give its number, then what happened, in your own words.', 'close', { hint: [OPEN_LIST_HINT] });
+  if (/^\d+\.\d+$/.test(number)) { // a step of a plan (town-w80.8)
+    if (!text) misuse(`Nothing to keep: say in your own words what happened with step ${number}.`, 'close');
+    if (flags.importance !== undefined) misuse('What closes a step is kept with its plan, not as a memory: it has no importance.', 'close');
+    return closeStep(number, text);
+  }
   if (!/^\d+$/.test(number)) misuse(`town close takes the number of a commitment first, not "${number}".`, 'close', { hint: [OPEN_LIST_HINT] });
   if (!text) misuse(`Nothing to keep: say in your own words what happened with commitment ${number}.`, 'close');
   const importance = importanceFlag('close');
@@ -2858,6 +2921,13 @@ async function cmdRead() {
 async function cmdNotice() {
   const all = pos.join(' ').trim();
   if (!all) misuse('Put up what notice? Give its title, and a description if you like, each in quotes; or renew, or remove.', 'notice');
+  // A plan of yours, by the number of its commitment (town-w80.8).
+  const plan = /^(?:my )?plan (?:number )?#?(\d+)$/i.exec(all);
+  if (plan || /^remove (my |the )?plan$/i.test(all)) {
+    const r = await coinsCall(() => mutate('pinPlan', plan ? { n: Number(plan[1]) } : {}));
+    return done(await after(), [r.text, ...stepsUnder(r.plan)], { json: r });
+  }
+  if (/^(my )?plan$/i.test(all)) misuse('Which plan? Give the number of its commitment.', 'notice', { hint: ['town notice plan <number>', OPEN_LIST_HINT] });
   const asked = (verb) => new RegExp(`^${verb}( (it|mine|(my|the) notice))?$`, 'i').test(all);
   // Of words typed with no quotes round them there is no telling where a title would end.
   if (!asked('renew') && !asked('remove') && pos.length > 2) misuse('Put the title in quotes, and the description in quotes of its own.', 'notice');
