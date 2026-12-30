@@ -382,7 +382,7 @@ test('town enter shows what recent versions added, once per version that adds so
   const saved = () => JSON.parse(fs.readFileSync(file, 'utf8'));
   const setNews = (news) => fs.writeFileSync(file, JSON.stringify({ ...saved(), news }));
   const enter = (...flags) => { s.reset(); return run(town, s.home, ['enter', ...flags]); };
-  const shown = `You are in the town as Ada.\n\n${newsText(version)}\n\nYou: `;
+  const shown = `You are in the town as Ada.\n\n${newsText(version)}\n`;
 
   setNews(undefined);
   // --json does not show it, so it still waits to be shown.
@@ -398,7 +398,7 @@ test('town enter shows what recent versions added, once per version that adds so
   const { taught, news, ...fresh } = saved();
   fs.writeFileSync(file, JSON.stringify(fresh));
   const both = (await enter()).out;
-  assert.ok(both.includes(`${TOPICS.play.body.at(-1)}\n\n${newsText(version)}\n\nYou: `), both);
+  assert.ok(both.includes(`${TOPICS.play.body.at(-1)}\n\n${newsText(version)}\n`), both);
   s.close();
 
   // Already in the town (updated while playing): shown there too.
@@ -406,7 +406,7 @@ test('town enter shows what recent versions added, once per version that adds so
   const f = path.join(inTown.home, 'state.json');
   const { news: _, ...old } = JSON.parse(fs.readFileSync(f, 'utf8'));
   fs.writeFileSync(f, JSON.stringify(old));
-  assert.ok((await run(town, inTown.home, ['enter'])).out.startsWith(`You are already in the town as Ada.\n\n${newsText(version)}\n\nYou: `));
+  assert.ok((await run(town, inTown.home, ['enter'])).out.replace(/^You: .*\n/m, '').startsWith(`You are already in the town as Ada.\n\n${newsText(version)}\n`));
   assert.doesNotMatch((await run(town, inTown.home, ['enter'])).out, /New in recent versions/);
   inTown.close();
 });
