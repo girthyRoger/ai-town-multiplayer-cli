@@ -15,7 +15,7 @@ async function chop(heard, then = { started: true }, more = {}) {
   let tries = 0, reads = 0;
   const calls = { moveTo: { destination: TREE, name: 'a tree', kind: 'thing', gap: 1 }, chop: () => (tries++ ? then : FAR), listen: ({ done }) => (done ? idle : heard[Math.min(reads++, heard.length - 1)]), ...more };
   const s = await standin({ before: view(), calls });
-  try { return { ...(await run(town, s.home, ['chop'])), seen: s.seen.map((c) => c.fn).filter((fn) => ['chop', 'moveTo'].includes(fn)) }; } finally { s.close(); }
+  try { return { ...(await run(town, s.home, ['chop'], { walks: true })), seen: s.seen.map((c) => c.fn).filter((fn) => ['chop', 'moveTo'].includes(fn)) }; } finally { s.close(); }
 }
 
 test('one command walks to the nearest one in view, and does it there', async () => {

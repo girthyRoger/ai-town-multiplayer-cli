@@ -1100,11 +1100,11 @@ export async function standin(scene) {
 /** What a command printed, without what every answer has: the first line said while no watch runs (town-g10) and the one on what you can do (town-9jo.2). Each has a test of its own (idle.test.mjs, first-lines.test.mjs). */
 export const said = (text) => text.replace(`${UNWATCHED}\n`, '').replace(/^Can do: .*\n/m, '');
 
-/** `raw`: with that first line. */
-export function run(town, home, argv, { stdin, raw, claudeCode, env } = {}) {
+/** `raw`: with that first line. `walks`: what is out of reach is walked to first (go-and-do.test.mjs); without it the refusal is read as it is. */
+export function run(town, home, argv, { stdin, raw, claudeCode, walks, env } = {}) {
   return new Promise((resolve) => {
     const child = execFile(process.execPath, [town, ...argv],
-      { env: { ...process.env, TOWN_HOME: home, TOWN_CONFIG_DIR: path.join(home, 'cfg'), TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TOWN_RELEASES_URL: 'http://127.0.0.1:1/releases', ...(claudeCode ? { CLAUDECODE: '1' } : {}), ...env } },
+      { env: { ...process.env, TOWN_HOME: home, TOWN_CONFIG_DIR: path.join(home, 'cfg'), TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TOWN_RELEASES_URL: 'http://127.0.0.1:1/releases', ...(claudeCode ? { CLAUDECODE: '1' } : {}), ...(walks ? {} : { TOWN_NO_WALK: '1' }), ...env } },
       (e, out, err) => resolve({ code: e ? e.code ?? 1 : 0, out: raw ? out : said(out), err }));
     child.stdin.end(stdin ?? '');
   });

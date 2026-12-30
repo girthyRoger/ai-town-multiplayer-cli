@@ -1645,6 +1645,8 @@ const urgentText = (v) => {
 };
 /** The first of the Next block's commands, on one line. */
 const CAN_DO = 5;
+// What is asked for to be read: that comes first, whole.
+const PAGES = new Set(['look', 'read', 'log', 'who', 'recall']);
 const canDo = (steps) => (steps.length ? [`Can do: ${steps.slice(0, CAN_DO).map(([command]) => command.replace(/^\((.*)\)$/, '$1')).join(' | ')}`] : []);
 function frame(v, { result = [], needs, view = null, middle = [], after = [], effects = [], board = false, steps = nextSteps(v) } = {}) {
   if (view || steps.some(([command]) => /^town (rent|buy) /.test(command))) notePrices(v);
@@ -1654,12 +1656,14 @@ function frame(v, { result = [], needs, view = null, middle = [], after = [], ef
   // The first three lines are enough to go on (town-9jo.2), as smaller models often keep no more: what happened, with what cannot
   // wait; how you are; what you can do. A wake has its own needs, and tells first what woke you.
   const [first, ...rest] = result;
-  const lead = needs || !result.length ? result : [`${first}${urgentText(v)}`];
+  const asked = needs || PAGES.has(nameOf(cmd ?? 'status'));
+  const lead = !result.length || asked ? result : [`${first}${urgentText(v)}`];
   return [
     ...lead,
-    ...(needs ? shapes() : []),
+    ...(asked ? shapes() : []),
     youLine(v, needs),
-    ...(needs ? [] : [...canDo(steps), ...(result.length ? rest : []), ...shapes()]),
+    ...(needs ? [] : canDo(steps)),
+    ...(asked ? [] : [...rest, ...shapes()]),
     // What temperature it is here and outside: in a hard winter (server 0.40.0), and at all times (server 0.44.0).
     ...(view && v.me.temperature ? [v.me.temperature.text] : []),
     ...draughtsLines(v.me.draughts, v.me.draughts && (v.me.draughts.yourTurn || board)),
@@ -2869,7 +2873,7 @@ const TURNS_TO_YOU = new Set(['invited', 'message', 'joining', 'tradeOffer', 'jo
 async function goAndDo(name, fn) {
   let refused, there;
   try { return await fn(); } catch (e) { refused = e; there = WALKS.has(name) ? wayTo(e) : null; }
-  if (!there) throw refused;
+  if (!there || process.env.TOWN_NO_WALK) throw refused; // the variable is for tests
   const v = await look().catch(() => null);
   if (!v?.me.inWorld || activeConvo(v)) throw refused;
   const r = await mutate('moveTo', { target: there, ...because() }).catch(() => null);
@@ -2879,6 +2883,7 @@ async function goAndDo(name, fn) {
   saveState(state);
   const again = ['town', name, ...pos].join(' ');
   const end = Date.now() + WALK_MS, l = listener(false), beat = heartbeats();
+  let looked = Date.now();
   news.start();
   await news.ready(NEWS_READY);
   // As town wait listens: a watch stands aside meanwhile, and carries on after the last event told here.
@@ -2894,6 +2899,12 @@ async function goAndDo(name, fn) {
       const now = got.inWorld ? await look() : null;
       return printJSONorText({ ok: false, walkingTo: { name: what, ...to }, events: got.events.map(eventJSON), look: now },
         `Not done yet: ${now?.me.moving ? `you are still walking to ${what}, ${xy(to)}` : `you did not get to ${what}, ${xy(to)}`}. When this is seen to: ${again}\n${wakeText(wakeOf(got), now)}`);
+    }
+    // Told of nothing for a while: standing there is arriving too.
+    if (Date.now() - looked > 5000) {
+      looked = Date.now();
+      const now = await look().catch(() => null);
+      if (now && !now.me.moving && samePos(now.me.position, to)) { await l.release(got.upTo).catch(() => {}); break; }
     }
     if (Date.now() >= end) {
       await l.release(got.upTo, { timedOut: true }).catch(() => {});

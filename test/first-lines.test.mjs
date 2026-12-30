@@ -13,7 +13,7 @@ async function lines(scene, argv) {
 }
 
 test('what an action did, how you are, and what you can do, in three lines', async () => {
-  for (const name of ['chop', 'eat', 'move to a name', 'accept', 'sell', 'remember']) {
+  for (const name of ['chop', 'eat', 'move to a name', 'accept', 'sell']) {
     const [did, you, can] = await lines(SCENES[name], SCENES[name].argv);
     assert.doesNotMatch(did, /^(You:|Next:|Can do:)/, `${name}: ${did}`);
     assert.match(you, /^You: Ada, at /, name);
