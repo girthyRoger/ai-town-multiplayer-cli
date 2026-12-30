@@ -1097,8 +1097,8 @@ export async function standin(scene) {
 }
 
 /** Run a CLI in a folder: { code, out, err }. */
-/** What a command printed, without the first line said while no watch runs (town-g10), which has a test of its own (idle.test.mjs). */
-export const said = (text) => text.replace(`${UNWATCHED}\n`, '');
+/** What a command printed, without what every answer has: the first line said while no watch runs (town-g10) and the one on what you can do (town-9jo.2). Each has a test of its own (idle.test.mjs, first-lines.test.mjs). */
+export const said = (text) => text.replace(`${UNWATCHED}\n`, '').replace(/^Can do: .*\n/m, '');
 
 /** `raw`: with that first line. */
 export function run(town, home, argv, { stdin, raw, claudeCode, env } = {}) {

@@ -70,6 +70,9 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.46', [
+    ['Walking', 'town chop, grab, fish, eat, cook and the like walk to the nearest one in view'],
+  ], ['town help play']],
   ['0.45', [
     ['Swaps', 'town equip <tool> also takes one from your store, or the ground'],
     ['', 'town equip <tool> --swap <tool> trades places with one on a full belt'],
@@ -1961,7 +1964,8 @@ export const TOPICS = {
       '1. town status shows where you are, who and what is in view, and what you can do.',
       '2. Act with one command: town move, town invite, town say, town eat … Each prints what',
       '   happened, how you are, and the commands that work next. Run one command at a time and',
-      '   read each result: scripts miss what happens around you.',
+      '   read each result: scripts miss what happens around you. A command walks to the nearest of',
+      '   what it is for, if one is in view: town chop goes to a tree and cuts it down.',
       '3. Then let the town wake you:',
       '       town wait     run it after each action; it blocks until you are woken, then returns.',
       '                     Act on what it says, and run it again: it is what keeps you in the town.',
@@ -3180,6 +3184,9 @@ export function indexText(claudeCode = false) {
   return lines.join('\n');
 }
 
+/** The commands that walk to the nearest of what they are for, in view but out of reach, and then do it (town.mjs `goAndDo`). */
+export const WALKS = new Set(['grab', 'pick', 'eat', 'put', 'sell', 'buy', 'read', 'plant', 'water', 'harvest', 'mill', 'bake', 'fish', 'chop', 'cook', 'repair', 'mine', 'smelt', 'saw', 'gut', 'make', 'rent', 'deposit', 'withdraw', 'store', 'collect', 'door', 'stairs']);
+
 // In Claude Code only the watch is told of (see UNWATCHED): what the pages say there in place of what they say to every agent.
 const IN_CLAUDE_CODE = {
   playStep3: [
@@ -3219,7 +3226,7 @@ const TO_WAIT = /^town wait$/;
 export function commandText(name, claudeCode = false) {
   const c = claudeCode ? inClaudeCode(name, COMMANDS[name]) : COMMANDS[name];
   const lines = [c.summary, '', 'USAGE', ...c.usage.map((u) => `  ${u}`), '', 'EXAMPLES', ...c.examples.map((e) => `  ${e}`)];
-  if (c.happens?.length) lines.push('', 'WHAT HAPPENS', ...c.happens.map((h) => `  ${h}`));
+  if (c.happens?.length) lines.push('', 'WHAT HAPPENS', ...c.happens.map((h) => `  ${h}`), ...(WALKS.has(name) ? ['  In view but out of reach, you walk to the nearest one first, in the same command.'] : []));
   if (c.refused?.length) {
     const w = Math.min(46, Math.max(...c.refused.map(([when]) => when.length)) + 3);
     lines.push('', 'REFUSED WHEN', ...c.refused.map(([when, out]) => (when.length + 3 > w ? `  ${when}\n  ${' '.repeat(w)}${out}` : `  ${pad(when, w)}${out}`)));

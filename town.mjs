@@ -8,7 +8,7 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { COMMANDS, SECOND_NAMES, TOPICS, indexText, commandText, topicText, playbookText, didYouMean, usageOf, latestNews, newsText, playBody, UNWATCHED, unwatchedInClaudeCode } from './help.mjs';
+import { COMMANDS, SECOND_NAMES, TOPICS, indexText, commandText, topicText, playbookText, didYouMean, usageOf, latestNews, newsText, playBody, WALKS, UNWATCHED, unwatchedInClaudeCode } from './help.mjs';
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
@@ -219,7 +219,7 @@ function needState() {
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
 // Contract 0.4.34 (town-w80.8) adds plans: commitments with steps, plans on the board, and commitments for a step of another's plan.
 // Contract 0.4.35 (town-p59.25) adds swapping a tool on the belt: town equip <tool> --swap <tool>.
-const CLI = { version: '0.45.0', build: 'dev', contract: '0.4.19', asks: '0.4.35' };
+const CLI = { version: '0.46.0', build: 'dev', contract: '0.4.19', asks: '0.4.35' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -1637,13 +1637,29 @@ function draughtsLines(g, full = g?.yourTurn) {
  * In view (a wake and status; an action leaves it out), with its limits. `middle`: status's own
  * parts (Conversation) after You; `after`: after In view (Recent). `effects`: Good to know.
  */
+/** What you need at once, for the end of what happened: " You are starving." */
+const urgentText = (v) => {
+  const n = v.me.inWorld ? v.me.needs ?? {} : {};
+  const words = [n.hunger === 'starving' && 'starving', ['weak', 'dying'].includes(n.health) && n.health].filter(Boolean);
+  return words.length ? ` You are ${words.join(' and ')}.` : '';
+};
+/** The first of the Next block's commands, on one line. */
+const CAN_DO = 5;
+const canDo = (steps) => (steps.length ? [`Can do: ${steps.slice(0, CAN_DO).map(([command]) => command.replace(/^\((.*)\)$/, '$1')).join(' | ')}`] : []);
 function frame(v, { result = [], needs, view = null, middle = [], after = [], effects = [], board = false, steps = nextSteps(v) } = {}) {
   if (view || steps.some(([command]) => /^town (rent|buy) /.test(command))) notePrices(v);
+  if (walked && result.length) { result = [`${walked}${result[0]}`, ...result.slice(1)]; walked = ''; }
   const said = [...result, ...after, ...effects];
+  const shapes = () => (view && v.mine && v.me.inWorld ? [] : shapeKey(said));
+  // The first three lines are enough to go on (town-9jo.2), as smaller models often keep no more: what happened, with what cannot
+  // wait; how you are; what you can do. A wake has its own needs, and tells first what woke you.
+  const [first, ...rest] = result;
+  const lead = needs || !result.length ? result : [`${first}${urgentText(v)}`];
   return [
-    ...result,
-    ...(view && v.mine && v.me.inWorld ? [] : shapeKey(said)),
+    ...lead,
+    ...(needs ? shapes() : []),
     youLine(v, needs),
+    ...(needs ? [] : [...canDo(steps), ...(result.length ? rest : []), ...shapes()]),
     // What temperature it is here and outside: in a hard winter (server 0.40.0), and at all times (server 0.44.0).
     ...(view && v.me.temperature ? [v.me.temperature.text] : []),
     ...draughtsLines(v.me.draughts, v.me.draughts && (v.me.draughts.yourTurn || board)),
@@ -2838,6 +2854,61 @@ function pointed(e) {
   else if (/" is no direction/.test(e.message)) e.hint = ['town till --help    names the directions'];
   return e;
 }
+// ---------- go there and do it (town-9jo.1) ----------
+// What is asked of a thing in view but out of reach: you walk there, and then it is done. One command, as smaller models type it.
+/** What a refusal says to walk to, by the name that town move takes; null when it is about something else. */
+const wayTo = (e) => {
+  if (!(e instanceof Fail) || (e.exit ?? EXIT_REFUSED) !== EXIT_REFUSED) return null;
+  return /^town move ([a-z' ]+?)(?: {2,}|$)/.exec([].concat(e.hint ?? [])[0] ?? '')?.[1] ?? /\btown move (door|stairs) walks to the nearest/.exec(e.message)?.[1] ?? null;
+};
+/** Said in front of what came of the command, once you have walked to it. */
+let walked = '';
+const WALK_MS = 95_000; // an agent's shell gives a command two minutes
+// What stops a walk being only the way to something: what cannot be ignored, and somebody turning to you. The rest is in town log.
+const TURNS_TO_YOU = new Set(['invited', 'message', 'joining', 'tradeOffer', 'job', 'notDone', 'died', 'removed']);
+async function goAndDo(name, fn) {
+  let refused, there;
+  try { return await fn(); } catch (e) { refused = e; there = WALKS.has(name) ? wayTo(e) : null; }
+  if (!there) throw refused;
+  const v = await look().catch(() => null);
+  if (!v?.me.inWorld || activeConvo(v)) throw refused;
+  const r = await mutate('moveTo', { target: there, ...because() }).catch(() => null);
+  if (!r?.destination || r.already || samePos(r.destination, v.me.position)) throw refused;
+  const { destination: to, name: what } = r;
+  state.lastMoveTarget = { ...to, name: what, kind: r.kind, gap: r.gap, stranded: !!r.stranded, ...(r.thingId ? { thingId: r.thingId } : {}) };
+  saveState(state);
+  const again = ['town', name, ...pos].join(' ');
+  const end = Date.now() + WALK_MS, l = listener(false), beat = heartbeats();
+  news.start();
+  await news.ready(NEWS_READY);
+  // As town wait listens: a watch stands aside meanwhile, and carries on after the last event told here.
+  for (;;) {
+    beat();
+    const got = await reading(() => l.read({ replace: true, observe: true }), 10000);
+    if (got.status !== 'ok') fail(`You are walking to ${what}, ${xy(to)}.`, { hint: [`${again}    once you are there`] });
+    if (got.wake || got.events?.length) remember(got.worldId, got.upTo);
+    const ended = got.events?.find((e) => ['arrived', 'stopped'].includes(e.kind) && samePos(e.destination, to));
+    if (ended?.kind === 'arrived') { await l.release(got.upTo).catch(() => {}); break; }
+    if (ended || !got.inWorld || got.wake?.reasons.includes('breakThrough') || got.events?.some((e) => TURNS_TO_YOU.has(e.kind))) {
+      await l.release(got.upTo).catch(() => {});
+      const now = got.inWorld ? await look() : null;
+      return printJSONorText({ ok: false, walkingTo: { name: what, ...to }, events: got.events.map(eventJSON), look: now },
+        `Not done yet: ${now?.me.moving ? `you are still walking to ${what}, ${xy(to)}` : `you did not get to ${what}, ${xy(to)}`}. When this is seen to: ${again}\n${wakeText(wakeOf(got), now)}`);
+    }
+    if (Date.now() >= end) {
+      await l.release(got.upTo, { timedOut: true }).catch(() => {});
+      const now = await look();
+      return done(now, [`Not done yet: ${what}, ${xy(to)}, is a long walk, and you are still on the way. Once you are there: ${again}`], { json: { ok: false, walkingTo: { name: what, ...to } } });
+    }
+    await l.pause(1000, { most: end - Date.now() });
+  }
+  walked = `You walked to ${what}, ${xy(to)}. `;
+  try { return await fn(); } catch (e) {
+    if (e instanceof Fail && !(e instanceof SignedOut)) e.message = `${walked}${e.message}`;
+    throw e;
+  }
+}
+
 // A farming command. On a server from before farming (contract 0.4.5) it did nothing (exit 1); one that
 // has it and is older than this CLI is a mismatch like any other. The rest say where to go or what works.
 const hasFarming = (served) => (served || []).some((c) => { const [major, minor, patch] = c.split('.').map(Number); return major > 0 || minor > 4 || (minor === 4 && patch >= 5); });
@@ -4470,7 +4541,7 @@ async function main() {
   if (unknownFlags.length && !TEXT.has(name)) misuse(`town ${name} has no flag ${unknownFlags[0].split('=')[0]}.`, name);
   if (!OPEN.has(name)) needState();
   if (holding(name)) held = [];
-  await fn();
+  await goAndDo(name, fn);
   letOut();
 }
 
