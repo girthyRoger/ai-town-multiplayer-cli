@@ -52,7 +52,7 @@ test('a cell off the map is the town\'s to answer if it is on the map the other 
   assert.ok(!off.sent.some((c) => c.fn === 'move'));
 });
 
-const TITLES = { fishing: "Still Waters: An Angler's Notes", farming: "The Tiller's Almanac", cooking: 'The Hearth and Oven Cookbook', tools: "A Toolmaker's Primer", building: 'From Logs to Lodgings', mining: "Veins and Seams: A Prospector's Guide", smithing: 'Hammer and Tongs' };
+const TITLES = { fishing: "Still Waters: An Angler's Notes", farming: "The Tiller's Almanac", woodcutting: 'From Stump to Plank', cooking: 'The Hearth Cookbook', baking: 'Daily Bread', tools: "A Toolmaker's Primer", building: 'From Logs to Lodgings', mining: "Veins and Seams: A Prospector's Guide", smithing: 'Hammer and Tongs' };
 const PLACE = 'the bookshelf in the public house';
 const toBuy = (book, what) => `The book "${TITLES[book]}" (${book}), at ${PLACE}, tells ${what}.`;
 const toRead = (book, what) => `Your copy of "${TITLES[book]}" (${book}) says ${what}: it is read at ${PLACE}.`;

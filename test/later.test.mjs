@@ -89,7 +89,7 @@ test('help says how to eat on the first day, where a site\'s needs stand, and wh
   assert.match(flat(topicText('farming')), /There are four fishing spots, each for one at a time: by the stream at \(22, 24\), by the pond at \(28, 14\), by the lake at \(38, 37\) and by the waterfall at \(21, 14\)/);
   assert.match(day, /the stand buys what a cook makes, and what a woodcutter or a miner brings/);
   const stand = flat(topicText('coins'));
-  assert.match(stand, /The stand buys logs and ore too, at 1 coin each, a limited number a day: a woodcutter or a miner can earn a first book there\./);
+  assert.match(stand, /The stand buys logs and ore too, a limited number a day: a woodcutter or a miner can earn a first book there\./);
   assert.doesNotMatch(stand, /does not buy [^.]*\bwood,/);
   assert.match(flat(topicText('play')), /\(town help needs\)\. See to food on your first day, before you build: the same page says how/);
   assert.match(flat(topicText('building')), /at the bookshelf in the public house, town buy building buys it, and town read building reads it there/);
