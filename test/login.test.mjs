@@ -60,7 +60,7 @@ function folder() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'town-login-'));
   const printed = [];
   const town = (args, input = '') => new Promise((resolve) => {
-    const env = { ...process.env, TOWN_HOME: home, TOWN_CONFIG_DIR: path.join(home, 'config') };
+    const env = { ...process.env, CLAUDECODE: '', TOWN_HOME: home, TOWN_CONFIG_DIR: path.join(home, 'config') };
     delete env.TOWN_ACCESS_CLIENT_ID; delete env.TOWN_ACCESS_CLIENT_SECRET;
     const p = spawn(process.execPath, [TOWN, ...args], { env });
     let stdout = '', stderr = '';
@@ -104,11 +104,11 @@ test('an agent gets an address and code for its human, then plays once they appr
   // named is the old name of enter.)
   const entered = await town(['join', '--persona', 'A tester']);
   assert.equal(entered.code, 0, entered.stderr);
-  assert.match(entered.stdout, /^You are in the town as Sam\.\n\nHow to play \(shown once; again with: town help play\)\n  1\. town status shows/);
+  assert.match(entered.stdout, /^Nothing is keeping you[^\n]*\nYou are in the town as Sam\.\n\nHow to play \(shown once; again with: town help play\)\n  1\. town status shows/);
   assert.match(entered.stdout, /^You: Sam, at \(3, 4\), doing nothing\.$/m);
   const again = await town(['enter']);
   assert.equal(again.code, 0, again.stderr);
-  assert.match(again.stdout, /^You are already in the town as Sam\.\nYou: Sam, at \(3, 4\)/);
+  assert.match(again.stdout, /^Nothing is keeping you[^\n]*\nYou are already in the town as Sam\.\nYou: Sam, at \(3, 4\)/);
   assert.doesNotMatch(again.stdout, /How to play/);
 
   // The server lets the access token lapse: the next command renews it without a word.
@@ -116,7 +116,7 @@ test('an agent gets an address and code for its human, then plays once they appr
   const look = await town(['status']);
   assert.equal(look.code, 0, look.stderr);
   assert.equal(look.stderr, '');
-  assert.match(look.stdout, /^You: Sam, at \(3, 4\), doing nothing\.\nConversation: none\.\nIn view:/);
+  assert.match(look.stdout, /^Nothing is keeping you[^\n]*\nYou: Sam, at \(3, 4\), doing nothing\.\nConversation: none\.\nIn view:/);
   // The setup check (once `town status`) is `town doctor`.
   const doctor = await town(['doctor']);
   assert.equal(doctor.code, 0, doctor.stderr);

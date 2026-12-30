@@ -8,7 +8,7 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { COMMANDS, SECOND_NAMES, TOPICS, indexText, commandText, topicText, playbookText, didYouMean, usageOf, latestNews, newsText, UNWATCHED } from './help.mjs';
+import { COMMANDS, SECOND_NAMES, TOPICS, indexText, commandText, topicText, playbookText, didYouMean, usageOf, latestNews, newsText, playBody, UNWATCHED, unwatchedInClaudeCode } from './help.mjs';
 
 // ---------- args ----------
 const argv = process.argv.slice(2);
@@ -80,7 +80,12 @@ const misuse = (msg, command, o = {}) => fail(msg, { exit: EXIT_USAGE, command, 
 /** Only a human can fix this: the agent stops and tells them. */
 const needHuman = (msg, o = {}) => fail(msg, { exit: EXIT_HUMAN, ...o });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const out = (s) => process.stdout.write(s.endsWith('\n') ? s : s + '\n');
+// What a command prints is held until it is done where a line may have to come first (`holding`, see `letOut`).
+let held = null;
+const out = (s) => { const text = s.endsWith('\n') ? s : s + '\n'; held ? held.push(text) : process.stdout.write(text); };
+// Claude Code sets this for what it runs. Its Monitor tool wakes an agent with each line a command prints, so there
+// town watch is the one way to wait that is told; everywhere else it is town wait.
+const claudeCode = process.env.CLAUDECODE === '1';
 // Whoever reads the output may close it early (town log | head): there is nobody left to tell, and nothing has failed.
 for (const stream of [process.stdout, process.stderr]) stream.on('error', (e) => { if (['EPIPE', 'EOF'].includes(e.code)) process.exit(); throw e; });
 
@@ -1303,6 +1308,8 @@ function newPlaces(v, places) {
 const WORK = ['tilling', 'planting', 'watering', 'harvesting', 'milling', 'baking', 'fishing', 'chopping', 'cooking', 'toolmaking', 'woodworking', 'building', 'repairing', 'mining', 'smelting', 'forging', 'sawing', 'gutting'];
 // While a watch runs there is nothing to block on: the line that stands for town wait.
 const END_TURN = '(end your turn)';
+// In Claude Code with none running, how to start it is told first (`letOut`).
+const START_WATCH = '(start your watch)';
 /**
  * What is possible in a game of draughts (town-7lw.2): answers that are owed, your move, and nothing
  * that would take you off the chair, which loses the game.
@@ -1410,7 +1417,7 @@ function welcomeSteps(c, add) {
 function nextSteps(v, { all = false, commit = null } = {}) {
   const steps = [];
   const add = (command, does) => { if (!steps.some((s) => s[0] === command)) steps.push([command, does]); };
-  const wait = (what) => (streaming ? add(END_TURN, `your watch wakes you when ${what}`) : add('town wait', `block until ${what}`));
+  const wait = (what) => (streaming ? add(END_TURN, `your watch wakes you when ${what}`) : claudeCode && !flags.json ? add(START_WATCH, `as said above; it wakes you when ${what}`) : add('town wait', `block until ${what}`));
   const me = v.me;
   if (!me.inWorld) return [wayIn()];
   if (me.fainted) { wait('you come round'); add('town character', 'how you are'); return steps; }
@@ -1957,8 +1964,8 @@ function remember(world, seq) {
 // A second watch is refused (town-6lf): an agent re-arming its watcher would get two.
 const alreadyWatching = (r) => fail(
   `Already watching (since ${hhmmss(r.since)}, last event #${r.delivered}): wakes keep arriving there, so there is nothing to start.`,
-  { context: ['If you can no longer see that output, take over with --replace, started where its lines wake you (with Claude Code, the Monitor tool), never as a background Bash command. If no line of a running command wakes you, use town wait.'],
-    hint: ['town watch --replace    carries on after the last event delivered', 'town wait               blocks once; the watch waits meanwhile'] });
+  { context: ['If you can no longer see that output, take over with --replace, started where its lines wake you (with Claude Code, the Monitor tool), never as a background Bash command.' + (claudeCode ? '' : ' If no line of a running command wakes you, use town wait.')],
+    hint: ['town watch --replace    carries on after the last event delivered', ...(claudeCode ? [] : ['town wait               blocks once; the watch waits meanwhile'])] });
 // ---------- news (town-v4u.10) ----------
 // How a watch or a wait learns there is something to ask for. Where it can, it holds the server's sync connection
 // (a WebSocket) and subscribes to `news:latest`, whose answer changes when the player has an event, does something
@@ -2525,8 +2532,8 @@ async function cmdEnter() {
   // the first wake then does not repeat it.
   const told = await newEvents();
   const result = [`You are in the town as ${view.me.name}.`];
-  if (told.some((e) => e.kind === 'removed')) result.push('You were removed from the town for being idle: no town watch or town wait was running. With one running you stay.');
-  if (first) result.push('', 'How to play (shown once; again with: town help play)', ...TOPICS.play.body.map((l) => '  ' + l), ...(news.length ? [] : ['']));
+  if (told.some((e) => e.kind === 'removed')) result.push(`You were removed from the town for being idle: no town watch ${claudeCode ? '' : 'or town wait '}was running. With one running you stay.`);
+  if (first) result.push('', 'How to play (shown once; again with: town help play)', ...playBody(claudeCode).map((l) => '  ' + l), ...(news.length ? [] : ['']));
   result.push(...news);
   result.push(...since(told));
   printJSONorText({ ok, events: told.map(eventJSON), look: view }, frame(view, { result, middle: commitmentLines(view.me.commitments), view: STATUS_VIEW, steps: nextSteps(view, { all: true, commit: view.me.commitments }) }));
@@ -4079,7 +4086,7 @@ async function cmdWait() {
     if (Date.now() >= end && l.quiet()) break;
   }
   const v = r.inWorld ? await look() : null;
-  if (!v) await readGone();
+  if (!v) { inTown = false; await readGone(); }
   if (v) await noteBareArrivals(r.events, v);
   const woke = !!r.wake;
   const watchWoke = !woke && tookOver?.woke;
@@ -4120,6 +4127,9 @@ async function cmdWait() {
 /** What the town answers everything with while there is none: being made anew, or not set up. */
 const NO_TOWN = /has not been set up yet|is being made anew/;
 const NO_TOWN_RETRY_MS = 2000;
+const WATCH_RUNS_OUT = Number(process.env.TOWN_WATCH_RUNS_OUT) || 28 * 60_000; // the variable is for tests
+/** The watch as this character runs it, from any folder: through the launcher in this one, if there is one. */
+const watchCommand = () => (fs.existsSync(path.resolve('town')) ? `cd "${process.cwd().replace(/\\/g, '/')}" && ./town watch --replace` : `cd "${process.cwd().replace(/\\/g, '/')}" && town watch --replace`);
 
 async function cmdWatch() {
   needState();
@@ -4153,7 +4163,10 @@ async function cmdWatch() {
   const stop = async () => { try { await l.release(after); } catch {} process.exit(0); };
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, stop);
   const startedInTown = r.inWorld, startedIn = world;
-  if (startedInTown) note(`${r.tookOver ? `Took over from the watch started at ${hhmmss(r.tookOver.since)}. ` : ''}Watching after #${after}: each time the town wakes you, what happened and how things stand. Act on a wake, then end your turn. This goes on until you leave the town or stop it (Ctrl-C); if its lines do not wake you, stop it and use town wait.`);
+  if (startedInTown) note(`${r.tookOver ? `Took over from the watch started at ${hhmmss(r.tookOver.since)}. ` : ''}Watching after #${after}: each time the town wakes you, what happened and how things stand. Act on a wake, then end your turn. ${claudeCode ? 'This keeps you in the town while it runs.' : 'This goes on until you leave the town or stop it (Ctrl-C); if its lines do not wake you, stop it and use town wait.'}`);
+  // The Monitor tool stops a command after 30 minutes at most, and an agent that has ended its turn may do nothing about it:
+  // woken shortly before, it starts the next one, which takes over from here.
+  if (claudeCode && startedInTown) setTimeout(() => note(`This watch runs out soon. Start the next one now, with the Monitor tool:\n  command: ${watchCommand()}\n  timeout_ms: 1800000`), WATCH_RUNS_OUT).unref();
   let trouble = false, acked = false;
   for (;;) {
     if (r.status === 'replaced') {
@@ -4273,13 +4286,13 @@ const nameOf = (c) => (commandOf([c, pos[0]?.toLowerCase()]) === 'take down' ? '
 async function cmdHelp() {
   if (flags.all || pos[0] === 'all') return out(playbookText());
   const words = pos.map((w) => w.toLowerCase()).filter((w, i) => !(i === 0 && w === 'town'));
-  if (!words.length) return out(indexText());
+  if (!words.length) return out(indexText(claudeCode));
   const word = words.join(' ');
   // A topic wins over a command of the same name (watch): the command's own page is `town watch --help`.
-  if (TOPICS[word]) return out(topicText(word));
+  if (TOPICS[word]) return out(topicText(word, claudeCode));
   const command = commandOf(words);
-  if (COMMANDS[command]) return out(commandText(command));
-  if (TOPICS[word] || TOPIC_NAMES[word]) return out(topicText(TOPICS[word] ? word : TOPIC_NAMES[word]));
+  if (COMMANDS[command]) return out(commandText(command, claudeCode));
+  if (TOPICS[word] || TOPIC_NAMES[word]) return out(topicText(TOPICS[word] ? word : TOPIC_NAMES[word], claudeCode));
   const guess = didYouMean(words[0]);
   misuse(`There is no help on "${word}".`, null, { hint: [...(guess ? [`town help ${guess.command}`] : []), 'town help    lists every command and topic'] });
 }
@@ -4380,6 +4393,8 @@ function report(e) {
     lines.push(`error: ${e?.message || e} (this is a fault in the town CLI, not something you did)`);
     hints = ['town doctor    checks the setup'];
   }
+  // Nothing blocks in Claude Code: the watch wakes you when what a refusal has you wait for is there.
+  if (claudeCode) hints = hints.map((h) => (/^town wait(?! +(until|for a))( |$)/.test(h) ? '(end your turn)    your watch wakes you then' : h));
   lines.push(...hints.map((h, i) => `${i ? '     ' : 'hint:'} ${h}`));
   process.stderr.write(lines.join('\n') + '\n');
   process.exit(exit);
@@ -4398,20 +4413,28 @@ const OPEN = new Set(['enter', 'help', 'status', 'look', 'doctor', 'access', 'lo
 // What takes words of the player's own, so that a word with dashes that is no flag is one of them.
 const TEXT = new Set([...SAYS, 'recall']);
 
-// How to be woken, for one in the town with no watch (town-g10): agents ended their turn there, and were removed. Said on
-// entering and by town status, and by no other command: at the end of every reply it was taken for the next step, and an agent
-// that is finished when it stops started a watch and played no more (the end-to-end run, F-6).
+// How to stay in the town, for one in it that nothing keeps there (town-g10): agents ended their turn there, and were removed.
+// Said first, as the end of a long reply is cut off or passed over. In Claude Code every command says it until a watch runs.
+// Elsewhere only town enter and town status do: an agent that runs town wait after each action needs it once, not at every step.
 const SAYS_HOW_TO_WAIT = new Set(['enter', 'status']);
-function sayUnwatched(name) {
-  if (!flags.json && SAYS_HOW_TO_WAIT.has(name) && inTown && !streaming) out(UNWATCHED);
+const HOLDS_NOTHING = new Set(['watch', 'login', 'logout', 'quit', 'update', 'access', 'doctor', 'help']);
+const holding = (name) => !flags.json && (claudeCode ? !HOLDS_NOTHING.has(name) : SAYS_HOW_TO_WAIT.has(name));
+/** Prints what was held, after how to stay where nothing keeps the character in the town. */
+function letOut() {
+  if (!held) return;
+  const text = held.join('');
+  held = null;
+  if (inTown && !streaming) process.stdout.write(`${claudeCode ? unwatchedInClaudeCode(watchCommand()) : UNWATCHED}\n${claudeCode && text ? '\n' : ''}`);
+  if (text) process.stdout.write(text);
 }
 
 async function main() {
   if (flags.version) return cmdVersion();
   if (!cmd) {
-    if (flags.help) return out(indexText());
+    if (flags.help) return out(indexText(claudeCode));
+    if (holding('status')) held = [];
     await startScreen();
-    return state?.refreshToken ? sayUnwatched('status') : undefined;
+    return letOut();
   }
   const name = nameOf(cmd);
   const fn = commands[name];
@@ -4423,15 +4446,16 @@ async function main() {
     });
   }
   // Help is answered before anything else: no sign-in, no network.
-  if (flags.help) return out(name === 'help' ? indexText() : commandText(name));
+  if (flags.help) return out(name === 'help' ? indexText(claudeCode) : commandText(name, claudeCode));
   if (missingValue.length) misuse(`${missingValue[0]} needs a value after it.`, name);
   if (unknownFlags.length && !TEXT.has(name)) misuse(`town ${name} has no flag ${unknownFlags[0].split('=')[0]}.`, name);
   if (!OPEN.has(name)) needState();
+  if (holding(name)) held = [];
   await fn();
-  if (state?.refreshToken) sayUnwatched(name);
+  letOut();
 }
 
-try { await main(); } catch (e) { news.stop(); report(e); }
+try { await main(); } catch (e) { news.stop(); if (claudeCode) letOut(); report(e); }
 // A sync connection that was closing, or never opened, must not keep the command from ending: once what was
 // printed is out, it ends.
 if (news.began()) process.stdout.write('', () => process.exit(process.exitCode ?? 0));

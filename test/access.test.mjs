@@ -79,7 +79,7 @@ function machine() {
     // Runs `town <args>` for a character; `env` adds variables, `input` goes to standard input.
     town(home, args, { env = {}, input = '' } = {}) {
       // TOWN_RELEASES_URL: --version looks for a newer release; here it finds none, at once.
-      const vars = { ...process.env, TOWN_HOME: home, TOWN_CONFIG_DIR: config, TOWN_RELEASES_URL: 'http://127.0.0.1:9/releases', ...env };
+      const vars = { ...process.env, CLAUDECODE: '', TOWN_HOME: home, TOWN_CONFIG_DIR: config, TOWN_RELEASES_URL: 'http://127.0.0.1:9/releases', ...env };
       for (const k of ['TOWN_ACCESS_CLIENT_ID', 'TOWN_ACCESS_CLIENT_SECRET']) if (!(k in env)) delete vars[k];
       return new Promise((resolve) => {
         const p = spawn(process.execPath, [TOWN, ...args], { env: vars });
@@ -124,7 +124,7 @@ test('saved settings get every call through, join and --version included, and go
   const a = m.character();
   const j = await m.town(signedIn(a, `${guarded.url}`), ['join', '--persona', 'A tester']);
   assert.equal(j.code, 0, j.stderr);
-  assert.match(j.stdout, /^You are in the town as Tess\./);
+  assert.match(j.stdout, /^Nothing is keeping you[^\n]*\nYou are in the town as Tess\./);
   assert.match(j.stdout, /^You: Tess, at \(3, 4\), doing nothing\.$/m);
   const v = await m.town(a, ['--version']);
   assert.equal(v.code, 0, v.stderr);
