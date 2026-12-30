@@ -206,7 +206,7 @@ function needState() {
 // Contract 0.4.31 (town-3fb.18, town-3fb.20) adds the visiting merchant: town buy of the treats they sell, town pour tea and town give.
 // A server from before it is played as ever: `contract` is what this CLI needs, and `asks` what it asks for where that is served.
 // Contract 0.4.34 (town-w80.8) adds plans: commitments with steps, plans on the board, and commitments for a step of another's plan.
-const CLI = { version: '0.44.1', build: 'dev', contract: '0.4.19', asks: '0.4.34' };
+const CLI = { version: '0.44.2', build: 'dev', contract: '0.4.19', asks: '0.4.34' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -1075,10 +1075,10 @@ const commandsAt = (t) => (t.actions || []).map((a) => commandFor(t, a)).filter(
 const isStack = (t) => t.count !== undefined;
 const BUILDINGS = ['smithy', 'sawmill', 'mill', 'bakery', 'house'];
 const FARM_KINDS = new Set(['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board', 'bookshelf', 'merchant', 'fishing spot', 'tree', 'stump', 'fire pit', 'workbench', 'town map',
-  'building site', ...BUILDINGS, 'furnace', 'anvil', 'saw bench', 'millstone', 'counter', 'stove', 'fireplace', 'copper rock', 'iron rock', 'rubble']);
+  'building site', ...BUILDINGS, 'furnace', 'anvil', 'saw bench', 'millstone', 'counter', 'stove', 'fireplace', 'copper rock', 'iron rock', 'rubble', 'public house']);
 const isFarm = (t) => isStack(t) || FARM_KINDS.has(t.kind);
 // Nothing is done at these from afar, so Next has no walk there. A building is gone into by its door.
-const NO_WALK = new Set(['stump', 'rubble', ...BUILDINGS]);
+const NO_WALK = new Set(['stump', 'public house', 'rubble', ...BUILDINGS]);
 // A field is one line, its cells counted by state; a stack says how many, and how bread looks. What
 // buys says what it pays and how many it still wants, which the server tells only in reach of it. What is
 // in your store is told by town store alone (town-3fb.4).
@@ -2578,7 +2578,7 @@ async function recentLines(n) {
 // the town as it is now and never delivers an event; it does not count the ones being held
 // either (town-ol3.7). Before sign-in, or outside the town, it says which step is next.
 // Your own coins and the chapter's day (town-3fb.7), in the server's words: "Coins: 14. Day 12 of 168.", or,
-// where good days count (town-3fb.17), "Good days: 7. Day 12 of 168. Coins: 14."
+// with an older server, where good days count (town-3fb.17), "Good days: 7. Day 12 of 168. Coins: 14."
 // A wake prints its own `standing`, which the server leaves out during a conversation; status prints
 // look's, which is there at any time. Nobody else's coins are shown but in town read.
 const standingLines = (standing) => (standing?.text ? [standing.text] : []);
@@ -2715,7 +2715,7 @@ async function cmdCharacter() {
     ...(c.doing ? [doingLine(c.doing)] : []),
     ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),
     ...(c.belt ? [`Belt: ${c.belt.length ? myBelt(c.belt) : 'nothing'}`] : []), // kept while you are away, as coins are
-    ...(c.goodDays !== undefined ? [`Good days: ${c.goodDays}`] : []), // in a chapter where they count
+    ...(c.goodDays !== undefined ? [`Good days: ${c.goodDays}`] : []), // told by a server before 0.46.1
     ...(c.coins !== undefined ? [`Coins: ${c.coins}`] : []), // kept while you are away
     ...(c.inWorld ? [] : c.gone ? [c.gone] : ['You are not in the town now; this is how you left it.', nextText([['town enter', 'walk into the town']])]),
   ].join('\n'));
@@ -2941,7 +2941,7 @@ async function cmdRead() {
   const named = book && !/^(the )?((notice ?)?board|notices)$/i.test(book) ? { book } : {};
   const r = await coinsCall(() => call('query', 'read', named));
   // Notices are players' words, and the rest names players: all of it is printed as it came.
-  const said = (r.sections || []).flatMap((s) => [...(s.text ? [`  ${s.text}`] : []), ...(s.lines || []).map((l) => `    ${l}`)]);
+  const said = (r.sections || []).flatMap((s) => [...(s.text ? [`  ${s.text}`] : []), ...(s.lines || []).map((l) => `    ${l}`), ...(s.kind === 'winter' ? ['    More about a hard winter: town help winter'] : [])]);
   done(await after(), [r.title ? `You read the book "${r.title}":` : `You read the ${r.kind}:`, ...said], { json: r });
 }
 // A notice of yours on the board in reach (town-8lk.40, town-7wv): a title, and a description. To the server, one without words takes yours down; here that is asked for.

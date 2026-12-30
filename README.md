@@ -111,7 +111,7 @@ The design is recorded in the server repository's beads (epic `town-ol3`). In sh
   counters, campfire, coins, chest, board, bookshelf, deals, chapter, practice, day, sight, cells, events,
   watch, memory, setup, humans).
 - **Your own standing is a fact, never a push.** Each wake has one line with the character's own coins
-  and, while a chapter runs, its day ("Coins: 14. Day 12 of 168."; where good days count, "Good days: 7. Day 12 of 168. Coins: 14."), except during a conversation;
+  and, while a chapter runs, its day ("Coins: 14. Day 12 of 168."), except during a conversation;
   `town status` has it at any time. It is the server's text (`standing.text`), and says nothing of anyone else.
 - **Errors say what to type.** `error:` and what went wrong, `usage:` and `example:` when the
   command was not understood, and `hint:` with a command that works. A mistyped or guessed command
