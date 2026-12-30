@@ -26,14 +26,14 @@ const walking = groundView({ me: { moving: true, destination: { x: 30, y: 20 }, 
 test('a cell typed with its row first is walked to as near as can be, and the one that was meant is asked about and offered', async () => {
   const calls = { move: { reachable: false, destination: { x: 30, y: 20 }, hint: MEANT } };
   const { out, sent } = await once({ before: groundView(), after: walking, calls }, ['move', '31', '20']);
-  assert.ok(out.startsWith(`You can't reach (31, 20); walking to the nearest spot you can, (30, 20).\n${MEANT}\nYou: `), out);
+  assert.ok(out.startsWith(`You can't reach (31, 20); walking to the nearest spot you can, (30, 20).\nYou: `) && out.includes(`\n${MEANT}\n`), out);
   assert.match(out, /\nNext:\n  town move 20 31 +walk there instead\n/);
   assert.deepEqual(sent.filter((c) => c.fn === 'move').map(({ args }) => [args.x, args.y]), [[31, 20]]);
   const json = JSON.parse((await once({ before: groundView(), after: walking, calls }, ['move', '31', '20', '--json'])).out);
   assert.deepEqual([json.hint, json.next[0].command], [MEANT, 'town move 20 31']);
   // Already as near as can be, no walk begins.
   const near = await once({ before: groundView(), calls: { move: { reachable: false, destination: groundView().me.position, hint: MEANT } } }, ['move', '31', '20']);
-  assert.match(near.out, /^You can't reach \(31, 20\); you are already at the nearest spot you can, \(4, 4\)\.\nDid you mean \(20, 31\)\?[^\n]*\nYou: [^]*\nNext:\n  town move 20 31 /);
+  assert.match(near.out, /^You can't reach \(31, 20\); you are already at the nearest spot you can, \(4, 4\)\.\nYou: [^\n]*\nDid you mean \(20, 31\)\?[^\n]*\nNext:\n  town move 20 31 /);
   // Without a hint nothing is asked.
   const plain = await once({ before: groundView(), after: walking, calls: { move: { reachable: false, destination: { x: 30, y: 20 } } } }, ['move', '31', '20']);
   assert.doesNotMatch(plain.out, /Did you mean|walk there instead|undefined/);

@@ -102,7 +102,7 @@ test('refused awake, for a number that is not fading, and by a server from befor
 test('a sleeper is told how many memories are fading, and offered town dream only then', async () => {
   const sleep = (fading) => once({ before: view(), after: asleep(fading), calls: { sleep: { on: 'ground', where: 'on the ground', already: false, ...fading } } }, ['sleep']);
   const some = await sleep({ fading: 6 });
-  assert.match(some.out, /^You go to sleep on the ground\.[^\n]*\nYou have 6 fading memories to go over while you sleep: town dream\nYou: Ada/);
+  assert.match(some.out, /^You go to sleep on the ground\.[^\n]*\nYou: Ada[^\n]*\nYou have 6 fading memories to go over while you sleep: town dream\n/);
   assert.match(some.out, /\nNext:\n  town wait +block until you wake up\n  town dream +go over your 6 fading memories\n  town stop /);
   assert.doesNotMatch((await sleep({})).out, /fading|town dream/);
 

@@ -12,14 +12,14 @@ const town = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'town
 const once = async (scene, argv) => { const s = await standin(scene); const r = await run(town, s.home, argv); s.close(); return { ...r, seen: s.seen }; };
 // What look shows you doing once it has begun.
 const DOING = { till: 'tilling', plant: 'planting', water: 'watering', bake: 'baking', cook: 'cooking' };
-/** What a command that worked says before the You line, and what it sent. */
+/** What a command that worked says but for the You line, and what it sent. */
 async function says(argv, reply, scene = {}) {
   const fn = scene.fn ?? argv[0];
   const after = DOING[fn] && { after: view({ me: { doing: { kind: DOING[fn], text: DOING[fn] } } }) };
   const r = await once({ before: view(), ...after, ...scene, calls: { [fn]: reply, listen: idle, ...scene.calls } }, argv);
   assert.equal(r.code, 0, r.err);
   const { token, contract, ...sent } = r.seen.find((c) => c.fn === fn).args;
-  return [r.out.split('\nYou: ')[0].split('\n'), sent];
+  return [r.out.split('\nNext:')[0].split('\n').filter((l) => !l.startsWith('You: ')), sent];
 }
 /** The error and hints of a command the town refused. */
 async function refused(argv, refuse, before = view()) {

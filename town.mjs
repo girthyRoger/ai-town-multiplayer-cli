@@ -1646,7 +1646,7 @@ const urgentText = (v) => {
 /** The first of the Next block's commands, on one line. */
 const CAN_DO = 5;
 // What is asked for to be read: that comes first, whole.
-const PAGES = new Set(['look', 'read', 'log', 'who', 'recall']);
+const PAGES = new Set(['look', 'read', 'log', 'who', 'recall', 'store']);
 const canDo = (steps) => (steps.length ? [`Can do: ${steps.slice(0, CAN_DO).map(([command]) => command.replace(/^\((.*)\)$/, '$1')).join(' | ')}`] : []);
 function frame(v, { result = [], needs, view = null, middle = [], after = [], effects = [], board = false, steps = nextSteps(v) } = {}) {
   if (view || steps.some(([command]) => /^town (rent|buy) /.test(command))) notePrices(v);

@@ -80,7 +80,7 @@ test('not with a watch running, not of town wait, not outside the town, not in -
 
 test('coming back after being removed for idling says why, right after that you are in the town', async () => {
   const back = (events) => ({ ...SCENES.enter, calls: { ...SCENES.enter.calls, listen: { ...idle, events, upTo: 6 } } });
-  const said = /^Nothing is keeping you[^\n]*\nYou are in the town as Ada\.\nYou were removed from the town for being idle: no town watch or town wait was running\./;
+  const said = /^Nothing is keeping you[^\n]*\nYou are in the town as Ada\.\nYou: [^\n]*\nCan do: [^\n]*\nYou were removed from the town for being idle: no town watch or town wait was running\./;
   assert.match(await printed(back([{ seq: 6, at: 1797728700000, kind: 'removed', reason: 'idle' }]), ['enter']), said);
   assert.doesNotMatch(await printed(back([]), ['enter']), /removed from the town for being idle/);
 });

@@ -84,7 +84,7 @@ test('endings name everyone and who ended it; welcome is offered while someone i
   assert.ok(!looked.includes('town welcome Rowan'), 'no welcome is owed to someone already welcomed');
   assert.match(looked, /^In view:\n  Ada +1 cell east +talking with you, moving into place\n  Moss +1 cell east +free, walking east, passing by$/m);
   assert.ok(!looked.includes('human player'), 'status does not say who plays a character');
-  assert.match(welcomed, /^Ada has already welcomed Rowan: Rowan joins on arriving\.\nSince your last command:\n  #1 14:00:00  The conversation is over/);
+  assert.match(welcomed, /^Ada has already welcomed Rowan: Rowan joins on arriving\.\nYou: [^\n]*\nCan do: [^\n]*\nSince your last command:\n  #1 14:00:00  The conversation is over/);
   for (const line of [
     'The conversation is over: Cy was the last to leave.',
     'Ben fainted from hunger, so the conversation has ended.',

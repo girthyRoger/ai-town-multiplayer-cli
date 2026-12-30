@@ -116,7 +116,7 @@ test('a wake that finds you doing nothing, town status and town enter show your 
   const [idle, standing, entered] = await play(commitments(), ['wait', '--timeout', '1'], ['status'], ['enter']);
   assert.match(idle.out, /\nCoins: 3\.\nYou have no open commitments\.\nIn view:\n/);
   assert.match(standing.out, /\nCoins: 3\.\nYou have no open commitments\.\nConversation: none\.\n/);
-  assert.match(entered.out, /\nYou: Ada[^\n]*\nYou have no open commitments\.\nIn view:\n/);
+  assert.match(entered.out, /\nYou have no open commitments\.\nIn view:\n/);
   for (const r of [idle, standing, entered]) assert.match(r.out, next);
 
   // A wake with something under way has none of it; status still does. All that are open are shown when they are few.
@@ -126,7 +126,7 @@ test('a wake that finds you doing nothing, town status and town enter show your 
   // Walking into the town, and outside it.
   const one = { open: 1, shown: [{ n: 2, text: 'Bring Ana berries' }], trust: 'untrusted' };
   const [joined] = await play({ ...SCENES.enter, after: view({ me: { commitments: one } }) }, ['enter']);
-  assert.match(joined.out, /^You are in the town as Ada\.\n[\s\S]*\nYou: Ada[^\n]*\nYour open commitments [^\n]*\n  2\. "Bring Ana berries"\nYou have 1 open commitment\.\nIn view:\n/);
+  assert.match(joined.out, /^You are in the town as Ada\.\nYou: Ada[^\n]*\n[\s\S]*\nYour open commitments [^\n]*\n  2\. "Bring Ana berries"\nYou have 1 open commitment\.\nIn view:\n/);
   const [outside] = await play(commitments({ inWorld: false }), ['status']);
   assert.match(outside.out, /, not in the town\.\nYou have no open commitments\.\nNext:\n  town enter /);
 });

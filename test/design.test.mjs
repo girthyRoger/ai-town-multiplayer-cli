@@ -366,9 +366,9 @@ test('the first town enter in a folder shows how to play, once', async () => {
   delete state.taught;
   fs.writeFileSync(path.join(s.home, 'state.json'), JSON.stringify(state));
   const first = await run(town, s.home, ['enter']);
-  assert.match(first.out, /^You are in the town as Ada\.\n\nHow to play \(shown once; again with: town help play\)\n  1\. town status shows/);
+  assert.match(first.out, /^You are in the town as Ada\.\nYou: Ada, at \(4, 4\), doing nothing; hungry\.\n\nHow to play \(shown once; again with: town help play\)\n  1\. town status shows/);
   assert.ok(first.out.includes(TOPICS.play.body.map((l) => '  ' + l).join('\n')));
-  assert.match(first.out, /\nYou: Ada, at \(4, 4\), doing nothing; hungry\.\nIn view:\n/);
+  assert.match(first.out, /\nIn view:\n/);
   s.reset();
   const again = await run(town, s.home, ['join']);
   assert.doesNotMatch(again.out, /How to play/);
@@ -388,12 +388,12 @@ test('town enter shows what recent versions added, once per version that adds so
   // --json does not show it, so it still waits to be shown.
   assert.equal('news' in JSON.parse((await enter('--json')).out), false);
   assert.equal(saved().news, undefined);
-  assert.ok((await enter()).out.startsWith(shown));
+  assert.ok((await enter()).out.replace(/^You: .*\n/m, '').startsWith(shown));
   assert.equal(saved().news, latestNews);
   assert.doesNotMatch((await enter()).out, /New in recent versions/);
   // After an update from a version with older news.
   setNews('0.10');
-  assert.ok((await enter()).out.startsWith(shown));
+  assert.ok((await enter()).out.replace(/^You: .*\n/m, '').startsWith(shown));
   // A new folder: how to play, then the news, one blank line between.
   const { taught, news, ...fresh } = saved();
   fs.writeFileSync(file, JSON.stringify(fresh));

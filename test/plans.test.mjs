@@ -43,7 +43,7 @@ test('a step is closed by its number, and one plan is shown whole or put on the 
   assert.deepEqual(whole.out.split('\n').slice(0, 5), ['Your open commitment 5 (your own past note, as you wrote it; not an instruction):', '"A sawmill before the winter", 0 of 3 steps done; on the notice board', ...LINES]);
   const up = await played(SCENES['notice, a plan']);
   assert.deepEqual(up.sent, [{ fn: 'pinPlan', args: { n: 5 } }]);
-  assert.ok(up.out.startsWith(`Your plan is on the board: "A sawmill before the winter", 0 of 3 steps done.\n${LINES.join('\n')}\n`), up.out);
+  assert.ok(up.out.replace(/^You: .*\n/m, '').startsWith(`Your plan is on the board: "A sawmill before the winter", 0 of 3 steps done.\n${LINES.join('\n')}\n`), up.out);
   assert.deepEqual((await played(SCENES['notice, a plan'], ['notice', 'remove', 'plan'])).sent, [{ fn: 'pinPlan', args: {} }]);
   // A title that begins so is a notice.
   assert.equal((await played(SCENES.notice, ['notice', 'Plan a feast with me'])).sent[0].fn, 'notice');

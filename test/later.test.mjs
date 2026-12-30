@@ -31,7 +31,7 @@ test('answered as asleep and awake after all, because the bed was lost, sleep sa
   // Slow to be seen asleep, and nothing said against it, it is told as begun, with what else has happened.
   const slow = await once({ before: groundView(), calls: { sleep, listen: listen([{ seq: 6, at: 1797728700000, kind: 'mood', text: 'Your mood is low now.' }]) } }, 'sleep');
   assert.equal(slow.code, 0, slow.err);
-  assert.match(slow.out, /^You go to sleep in a bed\.[^\n]*\nSince your last command:\n  #6 [^\n]*Your mood is low now\./);
+  assert.match(slow.out, /^You go to sleep in a bed\.[^\n]*\nYou: [^\n]*\nSince your last command:\n  #6 [^\n]*Your mood is low now\./);
   assert.match((await once({ before: groundView(), after: asleep, calls: { sleep } }, 'sleep')).out, /^You go to sleep in a bed\./);
 });
 

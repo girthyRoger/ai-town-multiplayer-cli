@@ -21,6 +21,11 @@ test('what an action did, how you are, and what you can do, in three lines', asy
   }
 });
 
+test('what is asked for to be read comes first, whole', async () => {
+  const out = await lines(SCENES['look at a thing'] ?? { before: view(), calls: { log: { worldId: 'w1', inWorld: true, events: [{ seq: 4, at: 1797728700000, kind: 'watered' }] } } }, SCENES['look at a thing']?.argv ?? ['log']);
+  assert.ok(out.findIndex((l) => l.startsWith('You: ')) > 1, out.join('\n'));
+});
+
 test('what cannot wait ends the first line; hungry alone does not', async () => {
   const me = (needs) => { const v = view(); return view({ me: { ...v.me, needs: { ...v.me.needs, ...needs } } }); };
   const did = async (needs) => (await lines({ ...SCENES.chop, before: me(needs), after: me(needs) }, ['chop']))[0];

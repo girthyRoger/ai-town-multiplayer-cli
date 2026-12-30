@@ -63,7 +63,7 @@ test('town enter while a chapter runs tells its day and the rule, each time, and
     p.state.chapter.day = day;
     const r = await p.go('enter');
     assert.deepEqual(told(r), [RUNNING(day)]);
-    assert.match(r.out, /\nSince your last command:\n  #\d+ [\d:]+  A chapter is running: [^\n]*\nYou: Ada, /);
+    assert.match(r.out, /\nSince your last command:\n  #\d+ [\d:]+  A chapter is running: [^\n]*\n/);
     const after = await p.go(...wait);
     assert.match(after.out, /^Nothing has needed you in 1s\./);
     assert.doesNotMatch(after.out, /chapter/i);

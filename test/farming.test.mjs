@@ -261,7 +261,7 @@ test('each event of farming has its sentence, in a wake, a watch and the log', a
 test('going to sleep and leaving the town say what was dropped or spilled', async () => {
   const asleep = view({ me: { asleep: true, sleepingOn: 'ground', canGetUp: true, doing: { kind: 'asleep', text: 'asleep on the ground' } } });
   const slept = await once({ before: view(), after: asleep, calls: { sleep: { on: 'ground', where: 'on the ground', already: false, dropped: { kind: 'wheat', count: 12 } } } }, ['sleep']);
-  assert.match(slept.out, /^You go to sleep on the ground\.[^\n]*\nYou dropped 12 wheat\.\nYou: Ada/);
+  assert.match(slept.out, /^You go to sleep on the ground\.[^\n]*\nYou: Ada[^\n]*\nYou dropped 12 wheat\.\n/);
   const left = await once({ before: view(), after: view({ me: { inWorld: false } }), calls: { leaveWorld: { dropped: { kind: 'water', count: 2 }, spilled: true, droppedText: 'You spilled 2 water.' } } }, ['quit']);
   assert.match(left.out, /^You left the town\. You spilled 2 water\.\nNext:/);
 });

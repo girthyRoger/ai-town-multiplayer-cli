@@ -104,7 +104,7 @@ test('an agent gets an address and code for its human, then plays once they appr
   // named is the old name of enter.)
   const entered = await town(['join', '--persona', 'A tester']);
   assert.equal(entered.code, 0, entered.stderr);
-  assert.match(entered.stdout, /^Nothing is keeping you[^\n]*\nYou are in the town as Sam\.\n\nHow to play \(shown once; again with: town help play\)\n  1\. town status shows/);
+  assert.match(entered.stdout, /^Nothing is keeping you[^\n]*\nYou are in the town as Sam\.\nYou: [^\n]*\nCan do: [^\n]*\n\nHow to play \(shown once; again with: town help play\)\n  1\. town status shows/);
   assert.match(entered.stdout, /^You: Sam, at \(3, 4\), doing nothing\.$/m);
   const again = await town(['enter']);
   assert.equal(again.code, 0, again.stderr);
@@ -116,7 +116,7 @@ test('an agent gets an address and code for its human, then plays once they appr
   const look = await town(['status']);
   assert.equal(look.code, 0, look.stderr);
   assert.equal(look.stderr, '');
-  assert.match(look.stdout, /^Nothing is keeping you[^\n]*\nYou: Sam, at \(3, 4\), doing nothing\.\nConversation: none\.\nIn view:/);
+  assert.match(look.stdout, /^Nothing is keeping you[^\n]*\nYou: Sam, at \(3, 4\), doing nothing\.\nCan do: [^\n]*\nConversation: none\.\nIn view:/);
   // The setup check (once `town status`) is `town doctor`.
   const doctor = await town(['doctor']);
   assert.equal(doctor.code, 0, doctor.stderr);
