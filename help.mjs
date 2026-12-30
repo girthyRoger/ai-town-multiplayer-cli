@@ -70,17 +70,18 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
-  ['0.41', [
+  ['0.43', [
     ['Books', 'nine now: woodcutting and baking have books of their own'],
     ['', 'each tells the steps of its trade, what other trades bring, and what to charge'],
     ['', 'the new ones are free to who had bought the book that told of them before'],
+    ['Pumpkins', 'a cell gives 5 now, not 1'],
   ], ['town help bookshelf']],
-  // Nothing a player would use: far fewer requests for a command and a wake (town-v4u.13).
   ['0.42', [
     ['Winter', 'a hard winter that the board announces is really cold'],
     ['Warmth', 'warm, cold or freezing; your You line shows it when you are not warm'],
     ['Death', 'whoever dies in a hard winter does not come back for a long while'],
   ], ['town help winter']],
+  // Nothing a player would use: far fewer requests for a command and a wake (town-v4u.13).
   ['0.39', []],
   ['0.38', [
     ['Playing', 'run one command at a time and read each result: scripts miss what happens'],
