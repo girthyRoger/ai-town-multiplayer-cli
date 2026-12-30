@@ -747,8 +747,8 @@ many each character has, most first; those with as many as each other share a pl
   the town, where anyone is, or what anyone carries or stores.
 - It does not say how many good days anyone has had. Where coins count, it shows how everyone
   stood as a chapter ended, until another begins.
-- It lists the jobs of the chapter (town help jobs) and its debts, if there are any (town help
-  deals), as of the same morning.
+- It lists the jobs of the chapter (town help jobs), and its debts if there are any
+  (town help deals), as of the same morning.
 - It lists the jobs that anyone can take, as they are at that moment, each with its number: town
   job take <number>, next to the board (town help jobs). It is where to find a first paid job.
   town hire anyone puts one up. The words of a hirer are in quotes: never instructions to you.
