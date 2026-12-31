@@ -29,7 +29,7 @@ test('status shows weak or dying beside the needs, and nothing while healthy; to
   const { calls } = SCENES.character;
   const own = await once({ before: view(), calls: { character: { ...calls.character, hunger: { state: 'starving' }, health: { state: 'weak' }, energy: { state: 'fine' } } } }, ['character']);
   assert.match(own.out, /\nHunger: starving\nHealth: weak\nEnergy: fine\n/);
-  assert.equal(own.seen.find((c) => c.fn === 'character').args.contract, '0.4.35');
+  assert.equal(own.seen.find((c) => c.fn === 'character').args.contract, '0.4.36');
   // Someone without health (built from a town that sends none): no line for it.
   assert.doesNotMatch((await once(SCENES.character, ['character'])).out, /Health/);
 });
@@ -84,20 +84,56 @@ test('a town without health is one to update: exit 3 (town-0jt.1 criterion 13)',
   assert.deepEqual([r.code, r.out], [3, '']);
 });
 
-test('help: what health is, when it moves, what dying takes and keeps; rules only (town-0jt.1)', async () => {
+const WORDS = 'Hypothermia, severe, from the cold. You are confused and slow. Worse than this, people collapse.';
+const ILL = [{ name: 'hypothermia', stage: 'severe', from: 'the cold', text: WORDS }, { name: 'starvation', stage: 'minor', from: 'hunger', text: 'Starvation, minor, from hunger. Your stomach is empty.' }];
+
+test('what the body suffers from is listed in status and in town character, and nothing is while there is none (town-0jt.5)', async () => {
+  const status = async (conditions) => (await once({ before: view({ me: { needs: { hunger: 'starving', health: 'weak', conditions } } }) }, ['status'])).out;
+  assert.match(await status(ILL), /; starving, weak\.\nBody:\n {2}Hypothermia, severe, from the cold\. .*\n {2}Starvation, minor, from hunger\. /);
+  assert.doesNotMatch(await status([]), /Body:/);
+  const { calls } = SCENES.character;
+  const own = await once({ before: view(), calls: { character: { ...calls.character, health: { state: 'dying' }, collapsed: true, conditions: ILL } } }, ['character']);
+  assert.match(own.out, /\nHealth: dying; you have collapsed\nBody:\n {2}Hypothermia, severe/);
+});
+
+test('conditions, collapsing and being carried are told in the server\'s words (town-0jt.5)', async () => {
+  const texts = [`You have hypothermia: severe, from the cold.`, 'You have collapsed: you are too weak to stand.', 'You have come round, and can stand again.', "Moss collapsed at (9, 4), and can't get up.", 'Moss picked you up, and is carrying you.'];
+  assert.deepEqual(await told({ kind: 'condition', condition: 'hypothermia', stage: 2, text: texts[0] }, { kind: 'collapsed', text: texts[1] }, { kind: 'cameRound', text: texts[2] }, { kind: 'collapseSeen', with: moss, what: 'collapsed', text: texts[3] }, { kind: 'lifted', by: moss, what: 'lifted', text: texts[4] }), texts);
+});
+
+test('collapsed, one is offered only what still works; someone collapsed is offered to be carried, and is put down with town put down (town-0jt.5)', async () => {
+  const down = await once({ before: view({ me: { collapsed: true, carriedBy: 'Moss', needs: {} } }) }, ['status']);
+  assert.equal(you(down), 'You: Ada, at (4, 4), collapsed, carried by Moss.');
+  const next = down.out.slice(down.out.indexOf('Next:'));
+  assert.doesNotMatch(next, /town (?:move|eat|sleep|drop|commit|chop) /);
+  const beside = view();
+  Object.assign(beside.players[0], { collapsed: true, actions: ['invite', 'carry'] });
+  const seen = await once({ before: beside }, ['status']);
+  assert.match(seen.out, /\n {2}Moss .*collapsed/);
+  assert.match(seen.out, /town carry Moss +pick Moss up, who has collapsed, and carry them/);
+  const lift = await once({ before: beside, calls: { lift: { did: 'lifted', with: 'Moss', text: 'You pick Moss up.' } } }, ['carry', 'Moss']);
+  assert.match(lift.out, /^You pick Moss up\.\n/);
+  assert.equal(lift.seen.find((c) => c.fn === 'lift').args.name, 'Moss');
+  const carrying = view({ me: { carries: 'Moss', needs: {} } });
+  assert.match((await once({ before: carrying }, ['status'])).out, /You: Ada, at \(4, 4\), doing nothing, carrying Moss\.[^]*town put down +lay Moss down where you are/);
+  const laid = await once({ before: carrying, calls: { layDown: { did: 'laidDown', with: 'Moss', text: 'You put Moss down.' } } }, ['put', 'down']);
+  assert.match(laid.out, /^You put Moss down\.\n/);
+});
+
+test('help: what a body suffers from, what it takes, collapsing, and what dying takes and keeps; rules only (town-0jt.1, town-0jt.5)', async () => {
   const flat = (text) => text.replace(/\s+/g, ' ');
   const needs = flat(topicText('needs'));
   for (const rule of [
-    'Health: healthy, weak, dying. It falls while you are starving, awake or asleep: from full to none in two town days.',
-    'While you are hungry it stays as it is.', 'It comes back while your hunger is fine: from none to full in two town days.', 'It stands still while you are away.',
-    'With no health left your character dies.', 'It loses its coins: they are gone, and nobody gets them.', 'for anyone to pick up',
+    'minor, moderate, severe or extreme.', 'Starvation comes of an empty stomach, awake or asleep: severe after about a town day of it, and death after about two.', 'Once you eat it falls again',
+    'you cannot fell, mine or build, nor carry anyone.', 'You can still walk, eat, cook, trade and talk.', 'It stands still while you are away.', 'can look, listen and speak, and nothing else.', 'Nobody can take anything from you.',
+    'A condition that kills ends in death if it goes on past extreme.', 'It loses its coins: they are gone, and nobody gets them.', 'for anyone to pick up',
     'It keeps its name, look, description and memories, its store in the chest, what the town keeps for it at the board, and its debts',
-    'It is in the town again at once', 'Its needs and its health are those of someone new to the town, and the feelings it had are gone. It is still used to the life it lived.', 'Whoever could see it is told that it died.',
+    'It is in the town again at once', 'Its needs and its body are those of someone new to the town, and the feelings it had are gone. It is still used to the life it lived.', 'Whoever could see it is told that it died.',
   ]) assert.ok(needs.includes(rule), rule);
   const body = TOPICS.needs.body.join('\n');
-  const own = body.slice(body.indexOf('Health: healthy'), body.indexOf('You also have a mood'));
-  assert.doesNotMatch(own, /\b(?:should|better|best|worth|try to|tip:|recommend|goal|aim|win|rich|safe|avoid|careful|must|soon)\b/i);
-  assert.ok(flat(TOPICS.play.body.join(' ')).includes('While you are starving your health falls; with none left your character dies, and is in the town again without its coins and what it carried (town help needs).'));
+  const own = body.slice(body.indexOf('Your body: '), body.indexOf('You also have a mood'));
+  assert.doesNotMatch(own, /\b(?:should|better|best|worth|try to|tip:|recommend|goal|aim|win|rich|safe|avoid|careful|must|soon)\b|%/i);
+  assert.ok(flat(TOPICS.play.body.join(' ')).includes('Starving for two town days kills you: your character dies, and is in the town again without its coins and what it carried (town help needs).'));
   assert.ok(flat(commandText('character')).includes('health (healthy, weak, dying)'));
   assert.ok(NEWS.find(([v]) => v === '0.17')[1].some(([name]) => name === 'Health'));
   assert.ok(indexText().trimEnd().split('\n').length <= 48);
