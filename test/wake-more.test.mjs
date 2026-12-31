@@ -15,9 +15,9 @@ const also = async (more) => { const r = await woken([], more); assert.equal(r.c
 
 // Every kind of event a player can be told: those about someone or something, by name, and those about the player alone.
 // Not `overheard` and `talkingNearby`, which a wake tells under Heard.
-const NAMED = ['inView', 'outOfView', 'activityChanged', 'thingChanged', 'seen', 'notThere', 'door', 'deathSeen', 'draughtsNews', 'message', 'invited', 'accepted', 'talking', 'quiet', 'partnerLeft', 'memberLeft',
+const NAMED = ['inView', 'outOfView', 'activityChanged', 'thingChanged', 'seen', 'notThere', 'door', 'deathSeen', 'collapseSeen', 'lifted', 'draughtsNews', 'message', 'invited', 'accepted', 'talking', 'quiet', 'partnerLeft', 'memberLeft',
   'joining', 'joined', 'joinEnded', 'ended', 'tradeOffer', 'tradeDone', 'tradeOver', 'debt', 'treat'];
-const OWN = ['hunger', 'warmth', 'winterNews', 'health', 'social', 'energy', 'mood', 'usedTo', 'practice', 'feeling', 'died', 'fainted', 'woke', 'fellAsleep', 'wokeUp', 'timeOfDay', 'removed', 'admitted', 'waitEnded', 'arrived', 'stopped', 'stoppedEating',
+const OWN = ['hunger', 'warmth', 'winterNews', 'health', 'condition', 'collapsed', 'cameRound', 'social', 'energy', 'mood', 'usedTo', 'practice', 'feeling', 'died', 'fainted', 'woke', 'fellAsleep', 'wokeUp', 'timeOfDay', 'removed', 'admitted', 'waitEnded', 'arrived', 'stopped', 'stoppedEating',
   'tilled', 'planted', 'watered', 'harvested', 'milled', 'baked', 'cooked', 'fished', 'caught', 'chopped', 'treeGrew', 'ateBread', 'ateCookedFish', 'ateFood', 'spoiled', 'storeSpoiled', 'keptSpoiled', 'draughts', 'chapter', 'notDone', 'toolWorn', 'toolBroke', 'worked', 'withered', 'merchant', 'merchantPlays'];
 
 test('every kind of event has its words where a wake only counts it', async () => {
