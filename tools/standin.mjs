@@ -12,6 +12,9 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { UNWATCHED } from '../help.mjs';
 
+// The tests read what every agent is told, also when Claude Code runs them; `claudeCode` below asks for what is said there.
+delete process.env.CLAUDECODE;
+
 const MOSS = { playerId: 'p:2', name: 'Moss', description: 'A quiet gardener.', position: { x: 9, y: 4 }, distance: 5, direction: 'east', status: 'free', movement: { kind: 'standing' }, actions: ['invite'], hereSince: 1797728580000 };
 const ROSA = { playerId: 'p:3', name: 'Rosa', description: 'Keeps the mill.', position: { x: 4, y: 10 }, distance: 6, direction: 'south', status: 'talking', withName: 'Rowan', movement: { kind: 'standing' }, actions: ['join-in'] };
 const BUSH = { id: 'bush:1', kind: 'berry bush', state: 'berries', distance: 8, direction: 'east', near: { id: 'mill', name: 'the windmill' }, actions: ['eat berries'] };
@@ -1094,14 +1097,14 @@ export async function standin(scene) {
 }
 
 /** Run a CLI in a folder: { code, out, err }. */
-/** What a command printed, without the last line said while no watch runs (town-g10), which has a test of its own (idle.test.mjs). */
+/** What a command printed, without the first line said while no watch runs (town-g10), which has a test of its own (idle.test.mjs). */
 export const said = (text) => text.replace(`${UNWATCHED}\n`, '');
 
-/** `raw`: with that last line. */
-export function run(town, home, argv, { stdin, raw } = {}) {
+/** `raw`: with that first line. */
+export function run(town, home, argv, { stdin, raw, claudeCode, env } = {}) {
   return new Promise((resolve) => {
     const child = execFile(process.execPath, [town, ...argv],
-      { env: { ...process.env, TOWN_HOME: home, TOWN_CONFIG_DIR: path.join(home, 'cfg'), TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TOWN_RELEASES_URL: 'http://127.0.0.1:1/releases' } },
+      { env: { ...process.env, TOWN_HOME: home, TOWN_CONFIG_DIR: path.join(home, 'cfg'), TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '', TOWN_RELEASES_URL: 'http://127.0.0.1:1/releases', ...(claudeCode ? { CLAUDECODE: '1' } : {}), ...env } },
       (e, out, err) => resolve({ code: e ? e.code ?? 1 : 0, out: raw ? out : said(out), err }));
     child.stdin.end(stdin ?? '');
   });

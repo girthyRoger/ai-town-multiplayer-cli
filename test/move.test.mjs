@@ -48,7 +48,7 @@ test('a move during a walk reports the new destination; status then shows the pl
 
   const town = fileURLToPath(new URL('../town.mjs', import.meta.url));
   const run = (...args) => new Promise((resolve) => execFile(process.execPath, [town, ...args],
-    { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out, err) => resolve({ out: said(out), err, code: e?.code ?? 0 })));
+    { env: { ...process.env, CLAUDECODE: '', TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out, err) => resolve({ out: said(out), err, code: e?.code ?? 0 })));
   const { out: stdout } = await run('move', '30', '16');
   // "to" before a cell is still allowed, and so is a cell typed with a comma.
   const { out: withTo } = await run('move', 'to', '31', '17');

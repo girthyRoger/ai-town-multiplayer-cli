@@ -44,7 +44,7 @@ test('arriving at a bush stripped on the way says it is bare and points to one w
       lastMoveTarget: { x: 24, y: 41, name: 'a berry bush', kind: 'thing', thingId: 'bush:3' },
     }));
     return new Promise((resolve) => execFile(process.execPath, [town, 'listen', '--timeout', '2'],
-      { env: { ...process.env, TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out) => resolve(out)));
+      { env: { ...process.env, CLAUDECODE: '', TOWN_HOME: home, TOWN_ACCESS_CLIENT_ID: '', TOWN_ACCESS_CLIENT_SECRET: '' } }, (e, out) => resolve(out)));
   };
   const withOther = await listen();
   things = [bare];
