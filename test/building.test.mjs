@@ -208,7 +208,7 @@ const onSale = (kind, told, price, own = {}) => ({ kind, count: 5, told, price, 
 
 test('help knows the town as it is: none of what it had before, and what was put in can be taken back', () => {
   const pages = [...Object.keys(TOPICS).filter((t) => t !== 'campfire').map(topicText), ...Object.keys(COMMANDS).map(commandText)].map(flat);
-  for (const page of pages) assert.doesNotMatch(page, /windmill|barrel|fire pit|the public building|the town's (?:oven|fee)|fee of the town/i, page.slice(0, 60));
+  for (const page of pages) assert.doesNotMatch(page, /windmill|(?<!salting |pickling )barrel|fire pit|the public building|the town's (?:oven|fee)|fee of the town/i, page.slice(0, 60));
   assert.doesNotMatch(pages.join('\n'), /can ?not be taken out (?:of|again, nor)|can not be taken/);
   assert.match(flat(commandText('grab')), /what you put into an oven, a fire, a furnace or an anvil yourself and is still in there you can take back/);
   for (const command of ['rent', 'buy']) assert.match(flat(commandText(command)), /never pay more .*The same command again then pays it/);

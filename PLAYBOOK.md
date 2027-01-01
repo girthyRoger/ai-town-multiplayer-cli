@@ -249,6 +249,7 @@ extreme. What each does to you is told with it.
 - Starvation comes of an empty stomach, awake or asleep: severe after about a town day of it, and
   death after about two. Once you eat it falls again, about as fast as it rose.
   At extreme you collapse, and someone has to feed you.
+- What you eat can matter too, and not only how much (town help food).
 Whatever else you may come to suffer from is told in the same way, with what it comes from.
 Two at once weigh more than either. Too weak, as with severe starvation, you cannot fell, mine or
 build, nor carry anyone. You can still walk, eat, cook, trade and talk.
@@ -342,14 +343,15 @@ Fields and crops
   are away. Between the fields of two characters a strip of grass stays: a cell that touches
   the field of someone else cannot be tilled.
 - Bare soil grows over and turns back to grass after a while. Planted soil does not.
-- Planting needs no seeds. The crops are wheat, potato and pumpkin; a cell holds one.
+- Planting needs no seeds. The crops are wheat, potato, pumpkin, beans and cabbage; a cell holds
+  one.
 - A crop grows only while it is watered, and anyone can water any field: town water. Without
   water it waits as it is, and after long without it withers: the cell is bare again, and
   you are told so once, when you next see the field or enter the town. Ripe, it needs no water,
   and stays ripe until it is reaped. Walking on it does no harm.
 - town status shows a field on one line: whose it is, how its cells are, who watered them, and
   how many wait for water. Watered cells running low still grow, and can be watered now too.
-- Potatoes and pumpkins cannot be eaten raw, and never spoil.
+- Potatoes, pumpkins, beans and cabbage cannot be eaten raw, and never spoil.
 - Soil of one character that touches side by side is one field.
 
 Water, milling and baking
@@ -486,7 +488,8 @@ What there is
 - A smithy (furnace and anvil), a sawmill (saw bench), a mill (millstone), a bakery (oven) and a
   house (hearth, and places for furniture). Each has a counter (town help counters). A smithy, a
   mill and a bakery have a floor above, with places for furniture too (town help homes).
-- A workbench, a campfire, a straw bed and a lean-to are small, and built with bare hands; the
+- A workbench, a campfire, a straw bed, a lean-to, a salting barrel and a pickling barrel are small,
+  and built with bare hands; the
   rest take a hammer on your belt. A mallet, made at a workbench, is one.
 
 Placing it
@@ -744,7 +747,7 @@ else can see into it, put into it or take from it, and you cannot reach anyone e
   the kind they move. town status and the wakes do not say it.
 - town move chest walks to it when it is in view.
 - This is the chest in the public house. One you place in your own home is another store,
-  with no limit (town help homes).
+  with no limit (town help homes), but for food in some chapters (town help food).
 ```
 
 ## The board, notices, and the town map
@@ -1045,7 +1048,7 @@ FLAGS    --help (-h)    --json    --version (-v)
 LEARN MORE
   town <command> --help    usage, examples and what happens
   town help play           how a turn goes: read this one first
-  town help conversations|needs|farming|tools|building|metal|homes|counters|shelter|campfire|coins|chest|merchant|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|plans|setup
+  town help conversations|needs|farming|food|tools|building|metal|homes|counters|shelter|campfire|coins|chest|merchant|board|bookshelf|deals|jobs|chapter|practice|day|sight|cells|events|watch|memory|plans|setup
 ```
 
 ### town login
@@ -1263,7 +1266,8 @@ WHAT HAPPENS
   You can eat in a conversation too: both go on, and those you talk with see what you eat.
   Berries you have picked are eaten in the same way, some at a time, and are less than a meal;
   while any are at hand, town eat berries eats those, and town eat berry bush eats at the bush.
-  You are woken when you stop. Raw fish, potatoes and pumpkins cannot be eaten as they are.
+  You are woken when you stop. Raw and salted fish, potatoes, pumpkins,
+  beans and cabbage cannot be eaten as they are.
 
 REFUSED WHEN
   no food is named                              the refusal lists each command that works here
@@ -1275,7 +1279,7 @@ REFUSED WHEN
   you are full                                  town character says how you are
 
 SEE ALSO
-  town move, town help needs, town help farming
+  town move, town help needs, town help food, town help farming
 ```
 
 ### town sleep
@@ -1604,6 +1608,8 @@ EXAMPLES
   town plant wheat
   town plant potato
   town plant pumpkin
+  town plant beans
+  town plant cabbage
 
 WHAT HAPPENS
   Next to your field, or in it, you sow every bare cell of it, one after another, walking from
@@ -1882,7 +1888,8 @@ WHAT HAPPENS
   is in a book (town help bookshelf).
   
   The fireplace of a house cooks all that a campfire does. The stove in the public house
-  cooks other foods, and no raw fish. town cook gutted fish cooks gutted fish as raw fish is cooked.
+  cooks other foods, and no raw fish. town cook gutted fish cooks gutted fish as raw fish is cooked,
+  and town cook salted fish cooks salted fish.
   
   A campfire is lit while there is wood in it: town put campfire puts in the wood you carry. An
   oven cooks no fish, and a campfire bakes no bread.
