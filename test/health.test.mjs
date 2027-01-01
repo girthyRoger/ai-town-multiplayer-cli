@@ -29,7 +29,7 @@ test('status shows weak or dying beside the needs, and nothing while healthy; to
   const { calls } = SCENES.character;
   const own = await once({ before: view(), calls: { character: { ...calls.character, hunger: { state: 'starving' }, health: { state: 'weak' }, energy: { state: 'fine' } } } }, ['character']);
   assert.match(own.out, /\nHunger: starving\nHealth: weak\nEnergy: fine\n/);
-  assert.equal(own.seen.find((c) => c.fn === 'character').args.contract, '0.4.36');
+  assert.equal(own.seen.find((c) => c.fn === 'character').args.contract, '0.4.38');
   // Someone without health (built from a town that sends none): no line for it.
   assert.doesNotMatch((await once(SCENES.character, ['character'])).out, /Health/);
 });
@@ -118,6 +118,29 @@ test('collapsed, one is offered only what still works; someone collapsed is offe
   assert.match((await once({ before: carrying }, ['status'])).out, /You: Ada, at \(4, 4\), doing nothing, carrying Moss\.[^]*town put down +lay Moss down where you are/);
   const laid = await once({ before: carrying, calls: { layDown: { did: 'laidDown', with: 'Moss', text: 'You put Moss down.' } } }, ['put', 'down']);
   assert.match(laid.out, /^You put Moss down\.\n/);
+});
+
+test('someone collapsed is offered to be fed, and laid in a bed next to one; the ill are offered to lie in (town-0jt.6)', async () => {
+  const beside = view({ me: { carrying: { kind: 'bread', count: 2, told: '2 bread' }, needs: {} } });
+  Object.assign(beside.players[0], { collapsed: true, liesIn: 'a bed', actions: ['invite', 'feed'] });
+  const seen = (await once({ before: beside }, ['status'])).out;
+  assert.match(seen, /\n {2}Moss .*collapsed, lying in a bed/);
+  assert.match(seen, /town feed Moss +feed Moss, who has collapsed, one bread of yours/);
+  const text = 'You feed Moss a bread.';
+  for (const [typed, args] of [[['Moss'], { name: 'Moss' }], [['Moss', 'bread'], { name: 'Moss', food: 'bread' }], [['a', 'bread', 'to', 'Moss'], { name: 'Moss', food: 'bread' }], [['Moss', 'some', 'fish', 'tacos'], { name: 'Moss', food: 'fish tacos' }], [[], {}]]) {
+    const fed = await once({ before: beside, calls: { feed: { did: 'fed', with: 'Moss', food: 'bread', text } } }, ['feed', ...typed]);
+    const { name, food } = fed.seen.find((c) => c.fn === 'feed').args;
+    assert.deepEqual([fed.out.split('\n')[0], name, food], [text, args.name, args.food]);
+  }
+  const bed = { id: 'bed:1', kind: 'bed', state: 'free', distance: 1, direction: 'north', actions: [] };
+  const carrying = view({ me: { carries: 'Moss', needs: {} }, things: [bed] });
+  assert.match((await once({ before: carrying }, ['status'])).out, /town put down bed +lay Moss in the bed next to you\n.*town put down +lay Moss down where you are/);
+  const laid = await once({ before: carrying, calls: { layDown: { did: 'laidDown', with: 'Moss', bed: 'bed', text: 'You lay Moss in a bed.' } } }, ['put', 'down', 'bed']);
+  assert.equal(laid.seen.find((c) => c.fn === 'layDown').args.bed, true);
+  const ill = (stage) => once({ before: view({ me: { needs: { conditions: [{ name: 'frostbite in the hands', stage, text: 'Frostbite.' }] } }, things: [{ ...bed, actions: ['sleep'] }] }) }, ['status']);
+  assert.match((await ill('moderate')).out, /town sleep +lie down in the bed next to you, as you are ill/);
+  assert.doesNotMatch((await ill('minor')).out, /town sleep/);
+  assert.equal(you(await once({ before: view({ me: { collapsed: true, liesIn: 'a bed', needs: {} } }) }, ['status'])), 'You: Ada, at (4, 4), collapsed, lying in a bed.');
 });
 
 test('help: what a body suffers from, what it takes, collapsing, and what dying takes and keeps; rules only (town-0jt.1, town-0jt.5)', async () => {

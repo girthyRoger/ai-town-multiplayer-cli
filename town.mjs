@@ -215,7 +215,10 @@ function needState() {
 // Contract 0.4.34 (town-w80.8) adds plans: commitments with steps, plans on the board, and commitments for a step of another's plan.
 // Contract 0.4.35 (town-p59.25) adds swapping a tool on the belt: town equip <tool> --swap <tool>.
 // Contract 0.4.36 (town-0jt.5) adds what your body suffers from, collapsing, and carrying someone who has: town carry <name> and town put down.
-const CLI = { version: '0.46.0', build: 'dev', contract: '0.4.19', asks: '0.4.36' };
+// Contract 0.4.37 (town-0jt.6) adds looking after someone who has collapsed: town feed <name>, and town put down bed.
+// Contract 0.4.38 (town-0jt.7) adds what food carries (`carries`) and whether you have had enough of it (`nutrition`), beans, cabbage, salt and what is made of
+// them, the salting barrel and the pickling barrel, and goods that the merchant sells by the number: town buy salt 10.
+const CLI = { version: '0.48.0', build: 'dev', contract: '0.4.19', asks: '0.4.38' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -410,7 +413,7 @@ async function post(url, kind, fn, args, token) {
   // A server from before versions does not know the `contract` argument.
   if (/extra field `contract`/.test(whole)) throw mismatch('server', null, args.contract);
   // A server from before a command took this argument: eat's food (contract 0.4.5), till's count and box, read's book, look's about, drop's tool, buy's what, rent's kind and price, equip's swap.
-  const extra = /extra field `(food|count|book|about|tool|box|what|kind|price|swap)`/.exec(whole)?.[1];
+  const extra = /extra field `(food|count|book|about|tool|box|what|kind|price|swap|bed)`/.exec(whole)?.[1];
   if (extra) throw Object.assign(new NoSuchFunction(`The server's ${fn} takes no ${extra}.`), { argument: extra });
   if (body.errorData === undefined && /Could not find (public )?function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
   if (IN_STEPS.has(fn) && body.errorData === undefined && /Server Error/.test(whole)) throw new NetErr(`server error HTTP ${res.status}`, { sent: true, changes });
@@ -818,6 +821,10 @@ const goods = (c, count = c.count) => c.told ?? `${count} ${c.kind}`;
 const looksOf = (c) => c.freshness ?? c.wear;
 const stackText = (c) => `${goods(c)}${looksOf(c) ? ` (${looksOf(c)})` : ''}`;
 const carryingText = (p) => (p.carrying ? `, carrying ${stackText(p.carrying)}` : '');
+// Your own, and what lies there to take, with what it carries too (contract 0.4.38): "5 bread (fresh; carries carbs and fibre)".
+const carriesText = (c) => (c.carries ? `carries ${c.carries}` : '');
+const fullLooksOf = (c) => [looksOf(c), carriesText(c)].filter(Boolean).join('; ');
+const fullStackText = (c) => `${goods(c)}${fullLooksOf(c) ? ` (${fullLooksOf(c)})` : ''}`;
 // Tools (contract 0.4.18, town-p59), which hang on a belt: yours are told with how worn they are, those of someone in view by their names alone.
 const isTool = (kind) => /^(?:(?:wooden|copper|iron) (?:(?:axe|hoe|rod|pickaxe|hammer|watering can)s?|knife|knives)|mallets?)$/i.test(kind ?? '');
 const aThing = (kind) => `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`;
@@ -829,7 +836,7 @@ const theirBeltText = (p) => (p.belt?.length ? `, with ${nameList(p.belt.map(aTh
 // you" or "passing by" (town-hld.34).
 const withMe = (p) => p.withName === 'you' || (p.group?.names || []).includes('you');
 const doingOf = (p) => (p.fainted ? 'fainted from hunger'
-  : p.collapsed ? `collapsed${p.carriedBy ? `, carried by ${p.carriedBy}` : p.status === 'talking' ? `, ${statusOf(p)}` : ''}`
+  : p.collapsed ? `collapsed${p.liesIn ? `, lying in ${p.liesIn}` : ''}${p.carriedBy ? `, carried by ${p.carriedBy}` : p.status === 'talking' ? `, ${statusOf(p)}` : ''}`
   : p.asleep ? 'asleep'
   : p.playing ? `${p.status === 'free' ? '' : `${statusOf(p)}, `}${p.activity ? `${p.activity}, ` : ''}playing draughts with ${p.playing}${carryingText(p)}`
   : `${withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : p.activity ? `, ${p.activity}` : p.seated ? ', sitting' : ', standing'}`
@@ -904,7 +911,7 @@ const pricesIn = (v) => {
   for (const { book, title, price, bought } of near.flatMap((t) => t.books ?? [])) if (!bought) books[book] = books[title.toLowerCase()] = price;
   // The visiting merchant's; a counter that sells the same is asked only where they sell none.
   const treats = Object.fromEntries(near.flatMap((t) => t.wares ?? []).filter((w) => w.left && !w.bought).map((w) => [w.kind, w.price]));
-  return { rent, buy: { ...forSale(near), ...treats, ...books }, each: Object.keys(forSale(near)) };
+  return { rent, buy: { ...forSale(near), ...treats, ...books }, each: [...Object.keys(forSale(near)), ...near.flatMap((t) => t.wares ?? []).filter((w) => w.each).map((w) => w.kind)] };
 };
 function notePrices(v) {
   const s = latestState(), prices = pricesIn(v);
@@ -953,19 +960,21 @@ const needWords = (n) => [n?.hunger, n?.warmth, n?.health, n?.energy, n?.mood].f
 function youLine(v, needs = v.me.needs) {
   if (!v.me.inWorld) return `You: ${v.me.name}, not in the town.${v.me.gone ? ` ${v.me.gone}` : ''}`;
   const d = v.me.doing;
-  const what = v.me.fainted ? 'fainted from hunger' : v.me.collapsed ? `collapsed${v.me.carriedBy ? `, carried by ${v.me.carriedBy}` : ''}` : d ? d.text : v.me.moving ? `walking to ${xy(v.me.destination)}` : 'doing nothing';
+  const what = v.me.fainted ? 'fainted from hunger' : v.me.collapsed ? `collapsed${v.me.liesIn ? `, lying in ${v.me.liesIn}` : ''}${v.me.carriedBy ? `, carried by ${v.me.carriedBy}` : ''}` : d ? d.text : v.me.moving ? `walking to ${xy(v.me.destination)}` : 'doing nothing';
   const n = needWords(needs);
   // In a room (town-4rn.4): which building's, and whether on the floor above (town-1cf.1). Positions are the grid's own everywhere.
   // And, of a home, how good it is, in the town's word (`home`, town-eno.27); a town from before says nothing of it.
   const { name, floor, building, home } = v.me.inside ?? {};
   const room = name ? `${floor === 'upstairs' ? ` upstairs in ${building}` : ` inside ${name}`}${home ? `, a ${home} home` : ''}` : '';
-  return `You: ${v.me.name}, at ${xy(v.me.position)}${room}, ${what}${d?.because ? ` (because: ${d.because})` : ''}${v.me.carries ? `, carrying ${v.me.carries}` : ''}${carryingText(v.me)}${myBeltText(v.me)}${n.length ? `; ${n.join(', ')}` : ''}.`;
+  return `You: ${v.me.name}, at ${xy(v.me.position)}${room}, ${what}${d?.because ? ` (because: ${d.because})` : ''}${v.me.carries ? `, carrying ${v.me.carries}` : ''}${v.me.carrying ? `, carrying ${fullStackText(v.me.carrying)}` : ''}${myBeltText(v.me)}${n.length ? `; ${n.join(', ')}` : ''}.`;
 }
 // What you feel (town-eno.6): the server's sentences in its order, as rows like those of In view
 // ("  slept on the ground: lowers your mood a lot, for about a day"). None sent, or none held: nothing.
 const feelingLines = (feelings) => (feelings?.length
   ? ['Feelings:', ...feelings.map((f) => `  ${f.text.charAt(0).toLowerCase()}${f.text.slice(1).replace(/\.$/, '')}`)] : []);
 // What your body suffers from (contract 0.4.36), the worst first, each in the server's words. None: nothing.
+// Which nutrients you have had enough of, and since when none of the others, in the server's words (contract 0.4.38); in a chapter where that counts.
+const nutritionLine = (nutrition) => (nutrition?.text ? [`Food: ${nutrition.text}`] : []);
 const conditionLines = (conditions) => (conditions?.length ? ['Body:', ...conditions.map((c) => `  ${c.text}`)] : []);
 // What life you are used to (town-eno.20), in the server's sentence; it sends none during a conversation.
 const usedToLine = (usedTo) => (usedTo?.text ? [usedTo.text] : []);
@@ -992,7 +1001,7 @@ const THING_STATE = {
   free: () => 'free',
   // A lean-to, whose sentence says it (town-4rn.19).
   'no straw': () => '',
-  taken: (t) => (t.sleeper === 'you' ? 'you are asleep in it' : t.sleeper ? `taken: ${t.sleeper} is asleep in it` : 'taken'),
+  taken: (t) => (t.sleeper === 'you' ? 'you are asleep in it' : t.sleeper ? `taken: ${t.sleeper} lies in it` : 'taken'),
   // A door: into a building's room, or back out.
   in: (t) => `leads into ${t.leadsTo ?? 'the building'}`,
   out: (t) => `leads out to ${t.leadsTo ?? 'the town'}`,
@@ -1054,7 +1063,8 @@ const THING_ACTION = {
   rent: (t) => [`town rent ${calledOf(t)}`, `pay ${t.rent ? coins(t.rent.price) : 'the fee'} ${isBed(t) ? `for a night in the ${t.kind}` : `to use the ${t.kind} until morning`}`],
   notice: () => ['town notice "<title>" "<description>"', 'put up a notice of yours, in place of the one before'],
   read: (t, book) => (t.kind === 'town map' ? ['town read map', 'read the map of the town'] : book ? [`town read ${book}`, `read the book "${titleOf(t, book)}"`] : ['town read', `read the ${t.kind}${t.kind === 'board' && t.jobsToTake ? `: ${t.jobsToTake === 1 ? 'a job is' : `${t.jobsToTake} jobs are`} there for anyone to take` : ''}`]),
-  buy: (t, what) => [`town buy ${what}`, t.wares ? `buy ${aThing(what)} from the ${t.kind}${wareOf(t, what) ? `, for ${coins(wareOf(t, what).price)}` : ''}` : t.kind === 'counter' ? `buy ${isMany(what) ? 'some' : 'one'} ${what} at the ${t.kind}${forSale([t])[what] ? `, for ${coins(forSale([t])[what])}` : ''}; with a number, that many` : `buy the book "${titleOf(t, what)}"`],
+  buy: (t, what) => [`town buy ${what}`, t.wares && wareOf(t, what)?.each ? `buy ${what} from the ${t.kind}, for ${coins(wareOf(t, what).price)} each; with a number, that many`
+    : t.wares ? `buy ${aThing(what)} from the ${t.kind}${wareOf(t, what) ? `, for ${coins(wareOf(t, what).price)}` : ''}` : t.kind === 'counter' ? `buy ${isMany(what) ? 'some' : 'one'} ${what} at the ${t.kind}${forSale([t])[what] ? `, for ${coins(forSale([t])[what])}` : ''}; with a number, that many` : `buy the book "${titleOf(t, what)}"`],
   store: (t) => ['town store', `see what is in your store in the ${t.kind}`],
   deposit: (t) => ['town deposit', `put what you carry into your store in the ${t.kind}`],
   withdraw: (t) => ['town withdraw <kind>', `take that kind out of your store in the ${t.kind}, into your arms`],
@@ -1090,7 +1100,7 @@ const commandsAt = (t) => (t.actions || []).map((a) => commandFor(t, a)).filter(
 // what players put up, what is fitted into it, and the rocks (epics town-b4k to town-mzt). The server gives each an action only when you could do it now.
 const isStack = (t) => t.count !== undefined;
 const BUILDINGS = ['smithy', 'sawmill', 'mill', 'bakery', 'house'];
-const FARM_KINDS = new Set(['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board', 'bookshelf', 'merchant', 'fishing spot', 'tree', 'stump', 'fire pit', 'workbench', 'town map',
+const FARM_KINDS = new Set(['tilled soil', 'water', 'barrel', 'windmill', 'oven', 'stand', 'chest', 'board', 'bookshelf', 'merchant', 'fishing spot', 'tree', 'stump', 'fire pit', 'workbench', 'salting barrel', 'pickling barrel', 'town map',
   'building site', ...BUILDINGS, 'furnace', 'anvil', 'saw bench', 'millstone', 'counter', 'stove', 'fireplace', 'copper rock', 'iron rock', 'rubble', 'public house']);
 const isFarm = (t) => isStack(t) || FARM_KINDS.has(t.kind);
 // Nothing is done at these from afar, so Next has no walk there. A building is gone into by its door.
@@ -1108,14 +1118,14 @@ const holdsText = (t) => (t.holds?.length ? `holds ${t.holds.join(', ')}` : '');
 const stateOf = (t) => (isBed(t) ? THING_STATE[t.state]?.(t) : t.text && !t.fire && t.state !== 'lit' ? '' : thingState(t));
 const farmState = (t) => [stateOf(t), t.text?.replace(/\.$/, ''), holdsText(t), isStack(t) ? '' : t.wear, t.text?.includes(coins(t.rent?.price)) ? '' : t.rent?.text].filter(Boolean).join('; ');
 const thingState = (t) => (t.states ? `${cells(t.tiles)}: ${Object.entries(t.states).map(([word, n]) => `${n} ${word}`).join(', ')}`
-  : isStack(t) ? `${t.told ?? t.count} ${t.state}${looksOf(t) ? `, ${looksOf(t)}` : ''}`
-  : t.buys ? `still buys today: ${t.buys.map((b) => `${goods(b, b.wants)} at ${coins(b.price)} each`).join(', ')}`
+  : isStack(t) ? `${t.told ?? t.count} ${t.state}${fullLooksOf(t) ? `, ${fullLooksOf(t)}` : ''}`
+  : t.buys ? `still buys today: ${t.buys.map((b) => `${goods(b, b.wants)} at ${coins(b.price)} each${carriesText(b) ? ` (${carriesText(b)})` : ''}`).join(', ')}`
   : t.fisher ? `${t.state}: ${t.fisher === 'you' ? 'you are' : `${t.fisher} is`} fishing there`
   : t.chopper ? `${t.chopper === 'you' ? 'you are' : `${t.chopper} is`} cutting it down`
   : t.fire ? `${t.state}; ${t.fire === 'lit' ? 'lit' : 'not lit'}${burnsFor(t)}`
   : t.state ? `${t.state}${burnsFor(t)}` : t.kind === 'water' && !t.where ? 'open water' : '');
 // Goods that can be eaten: bread, cooked fish (town-8lk.4), and picked berries and the other foods (town-eno.9).
-const FOODS = ['bread', 'cooked fish', 'berries', 'baked potato', 'pumpkin soup', 'fish stew', 'fish tacos', 'blueberry muffin', 'pumpkin pie'];
+const FOODS = ['bread', 'cooked fish', 'berries', 'baked potato', 'pumpkin soup', 'fish stew', 'fish tacos', 'blueberry muffin', 'pumpkin pie', 'bean hotpot', 'pickled cabbage'];
 // "some berries", "some fish tacos": a name of more than one.
 const isMany = (food) => /s$/.test(food);
 /** What a thing goes by in a command: a fire pit by the name the server gives it, a campfire (contract 0.4.18). */
@@ -1239,7 +1249,7 @@ function thingRows(things) {
   const kinds = new Map();
   for (const t of things.map(inShort)) {
     const owner = WHOSE.exec(t.name ?? t.text ?? '')?.[0].replace(/'s $/, '');
-    const stands = isStack(t) ? looksOf(t) ?? '' : stateIn(t).replace(/(; )?door at \(.*?\)/, '');
+    const stands = isStack(t) ? fullLooksOf(t) : stateIn(t).replace(/(; )?door at \(.*?\)/, '');
     const key = JSON.stringify([t.kind, owner ? stands.replaceAll(owner, '') : stands]);
     if (t.inReach || !kinds.has(key)) kinds.set(t.inReach && kinds.has(key) ? `${key} ${t.id}` : key, { t, alike: [], owner });
     else kinds.get(key).alike.push(`${isStack(t) ? `${goods(t)} ` : t.kind === 'fire pit' || !owner ? '' : `${t.name ?? `${owner}'s`} `}${where(t)}`);
@@ -1444,7 +1454,11 @@ function nextSteps(v, { all = false, commit = null } = {}) {
   const talking = c?.state === 'talking';
   // Collapsed: they can look, listen and speak, and nothing else.
   const down = !!me.collapsed;
-  if (me.carries) add('town put down', `lay ${me.carries} down where you are`);
+  if (me.carries) {
+    const bed = additionOf(speaks) >= 37 && (v.things || []).find((t) => isBed(t) && nextTo(t) && t.state === 'free');
+    if (bed) add('town put down bed', `lay ${me.carries} in the ${bed.kind} next to you`);
+    add('town put down', `lay ${me.carries} down where you are`);
+  }
   // Eating or working: what takes your hands, until it ends or you stop.
   const busy = me.eating ? 'eating' : WORK.includes(kind) ? kind : workBeside(v) ?? null;
   if (me.draughts) { draughtsSteps(v, { add, wait, c, inv, talking }); return steps; }
@@ -1497,6 +1511,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
       else if (a === 'hire') hireStep(p, add);
       else if (a === 'give') add(`town give ${nameArg(p.name)}`, `give ${p.name} the ${me.carrying?.kind ?? 'gift'} you carry, to open at once`);
       else if (a === 'carry') add(`town carry ${nameArg(p.name)}`, `pick ${p.name} up, who has collapsed, and carry them`);
+      else if (a === 'feed') add(`town feed ${nameArg(p.name)}`, `feed ${p.name}, who has collapsed, ${FOODS.includes(me.carrying?.kind) ? `one ${me.carrying.kind} of yours` : 'of what they carry'}`);
       else if (a === 'pay') paySteps(p, add);
     }
   }
@@ -1552,6 +1567,8 @@ function nextSteps(v, { all = false, commit = null } = {}) {
         add('town sleep', `sleep on the ground, where you stand (a poor rest)${first}`);
       }
     }
+    // The ill may lie in by day, tired or not.
+    else if (me.needs?.conditions?.some((c) => c.stage !== 'minor') && (v.things || []).some((t) => isBed(t) && nextTo(t) && t.actions?.includes('sleep'))) add('town sleep', 'lie down in the bed next to you, as you are ill');
     const place = (v.places || []).find((p) => !nextTo(p));
     if (place) add(`town move ${place.name}`, walkTo(place));
   }
@@ -1813,6 +1830,8 @@ function eventText(e) {
     case 'warmth': return e.text ?? `You are ${e.state}.`;
     // Contract 0.4.36: what your body suffers from; collapsing, and seeing it; and being carried.
     case 'condition': case 'collapsed': case 'cameRound': case 'collapseSeen': case 'lifted': return e.text;
+    // Contract 0.4.37: someone fed you while you could not.
+    case 'fed': return e.text;
     case 'winterNews': return e.text ?? 'There is news of the hard winter.';
     case 'deathSeen': return `${seenAt(`${w} died`, e)}.`;
     // Contract 0.4: no timers (town-a4x.3); you come round still starving (town-a4x.1).
@@ -1914,7 +1933,7 @@ const MORE_TEXT = {
   thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
   memberLeft: 'left the conversation', accepted: 'accepted your invite', talking: 'began to talk with you', quiet: "hasn't said anything yet", joining: 'is joining your conversation', joined: 'joined your conversation',
   joinEnded: 'was joining a conversation, and that is over', ended: 'had an invite or a conversation with you that is over', seen: 'came into view', notThere: 'is not in view where you went',
-  deathSeen: 'died', collapseSeen: 'collapsed or came round', lifted: 'picked you up or put you down', door: 'went through a door or took the stairs', draughtsNews: 'started or ended a game of draughts',
+  deathSeen: 'died', collapseSeen: 'collapsed or came round', lifted: 'picked you up or put you down', fed: 'fed you', door: 'went through a door or took the stairs', draughtsNews: 'started or ended a game of draughts',
   treat: 'shared something with you', tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed', job: 'had a job with you that changed', allowed: 'changed what they let you do with what is theirs', putAway: 'had furniture of yours taken out of their building',
 };
 // And news of your own, about nobody else: a sentence without a name.
@@ -2630,7 +2649,7 @@ const timeLine = (v) => (v.time?.phase ? [`Time: ${v.time.phase}.`] : []);
 async function cmdStatus() {
   if (!signedIn(state)) return startScreen();
   const [v, recent] = await Promise.all([look(), recentLines(5)]);
-  showTown(v, { middle: [...conditionLines(v.me.needs?.conditions), ...usedToLine(v.me.usedTo), ...feelingLines(v.me.feelings), ...tradeLine(v.me.trade), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...jobLines(v), ...debtLines(v), ...allowedLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
+  showTown(v, { middle: [...conditionLines(v.me.needs?.conditions), ...nutritionLine(v.me.nutrition), ...usedToLine(v.me.usedTo), ...feelingLines(v.me.feelings), ...tradeLine(v.me.trade), ...coinsLine(v), ...commitmentLines(v.me.commitments), ...offerLines(v), ...jobLines(v), ...debtLines(v), ...allowedLines(v), ...keptLines(v), ...timeLine(v), ...conversationLines(v)], after: recent, commit: v.me.commitments });
 }
 // `town look`: You, In view and Next of status, without your account. `town look <thing>`: all there is to say about one thing
 // in view or of your own (contract 0.4.18), in the server's words, the description told on first sight among them.
@@ -2732,13 +2751,14 @@ async function cmdCharacter() {
     ...(c.warmth ? [`Warmth: ${c.warmth.state}`] : []), // while a hard winter is on
     ...(c.health ? [`Health: ${c.health.state}${c.collapsed ? '; you have collapsed' : ''}`] : []),
     ...conditionLines(c.conditions),
+    ...nutritionLine(c.nutrition),
     ...(c.energy ? [`Energy: ${c.energy.state}${c.energy.asleep ? '; you are asleep' : ''}`] : []),
     ...(c.mood ? [`Mood: ${c.mood.state}`] : []),
     ...usedToLine(c.usedTo),
     ...feelingLines(c.feelings), // company is told here, not among the needs (town-eno.6)
     ...tradeLine(c.trade),
     ...(c.doing ? [doingLine(c.doing)] : []),
-    ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? stackText(c.carrying) : 'nothing'}`] : []),
+    ...(c.inWorld && c.carrying !== undefined ? [`Carrying: ${c.carrying ? fullStackText(c.carrying) : 'nothing'}`] : []),
     ...(c.belt ? [`Belt: ${c.belt.length ? myBelt(c.belt) : 'nothing'}`] : []), // kept while you are away, as coins are
     ...(c.goodDays !== undefined ? [`Good days: ${c.goodDays}`] : []), // told by a server before 0.46.1
     ...(c.coins !== undefined ? [`Coins: ${c.coins}`] : []), // kept while you are away
@@ -2921,7 +2941,8 @@ async function cmdPick() {
 async function cmdDrop() {
   // Someone in your arms is put down as goods are.
   if (cmd === 'put' && (await look()).me.carries) {
-    const r = await mutate('layDown');
+    const bed = /\bbed$/i.test(pos.join(' '));
+    const r = await mutate('layDown', bed ? { bed } : {}, bed ? { since: 37, lacks: 'laying someone in a bed' } : undefined);
     return done(await after(), [r.text], { json: r });
   }
   const { kind, count } = kindAndCount(cmd === 'put' ? pos.slice(1) : pos);
@@ -3018,6 +3039,14 @@ async function cmdCarry() {
   const r = await mutate('lift', name ? { name } : {});
   done(await after(), [r.text], { json: r });
 }
+// Someone who has collapsed (contract 0.4.37): "Rosa", "Rosa bread", "bread to Rosa"; with no food named, what you carry, else what they do.
+async function cmdFeed() {
+  const words = pos.join(' ').trim();
+  const food = [...FOODS].sort((a, b) => b.length - a.length).find((f) => new RegExp(`^((an?|the|some) )?${f}( to |$)| (with |((an?|the|some) ))*${f}$`, 'i').test(words));
+  const name = food ? words.replace(new RegExp(`^((an?|the|some) )?${food}( to |$)`, 'i'), '').replace(new RegExp(` (with |((an?|the|some) ))*${food}$`, 'i'), '').trim() : words;
+  const r = await coinsCall(() => mutate('feed', { ...(name ? { name } : {}), ...(food ? { food } : {}) }));
+  done(await after(), [r.text], { json: r });
+}
 async function cmdGive() {
   // "Rosa the gift", "gift to Rosa"
   const name = pos.join(' ').trim().replace(/^((the|a|my) )?(wrapped )?gift to /i, '').replace(/ ((the|a|my) )?(wrapped )?gift$/i, '').trim();
@@ -3061,7 +3090,7 @@ async function cmdWant() {
 // Your own store (town-3fb.4), in whatever store is in reach: the chest, for now. What is in it is told here
 // and nowhere else: `store` lists every kind it holds, and the other two say what it then has of theirs.
 // One without a limit, a chest in your own house, says none, and lists only what is in it.
-const storedText = (i) => `${i.told ?? `${i.kind} ${i.count}`}${i.holds === undefined ? '' : ` of ${i.holds}`}${i.freshness ? ` (${i.freshness})` : ''}`;
+const storedText = (i) => `${i.told ?? `${i.kind} ${i.count}`}${i.holds === undefined ? '' : ` of ${i.holds}`}${[i.freshness, carriesText(i)].some(Boolean) ? ` (${[i.freshness, carriesText(i)].filter(Boolean).join('; ')})` : ''}`;
 /** Where that is: your store, or, in a house that is nobody's any more, what the server calls the chest. */
 const storeOf = (r, kind) => r.called ?? `your store in the ${kind}`;
 async function cmdStore() {
@@ -3114,7 +3143,7 @@ const owedBy = (side, day, what) => {
 const OTHER_DAY = /\d.*\s(?:by|in|on|until|due|days?|weeks?|today|tomorrow|tonight)\b/i;
 const sayDay = () => misuse('Say the day after what is owed, as "by day 20", "in 7 days" or "today".', 'trade');
 // Goods whose name is more than one word, besides tools.
-const MORE_WORDS = /^((raw|cooked|gutted) fish|(copper|iron) (ore|scrap|bars?|blades?)|baked potato(es)?|pumpkin (soups?|pies?)|fish (stews?|tacos?)|blueberry muffins?)$/i;
+const MORE_WORDS = /^((raw|cooked|gutted|salted) fish|(copper|iron) (ore|scrap|bars?|blades?)|baked potato(es)?|pumpkin (soups?|pies?)|fish (stews?|tacos?)|blueberry muffins?|bean hotpots?|pickled cabbages?)$/i;
 /** "<name> <give> for <want>", each side with a day or without, as typed: the name is what stands before the last number and its kind. */
 function tradeOffer(words) {
   const number = (w) => /^-?\d+(\.\d+)?$/.test(w);
@@ -4274,7 +4303,7 @@ async function forwardEvent(url, event) {
 // needs a sign-in or the network.
 const TOPIC_NAMES = {
   conversation: 'conversations', talking: 'conversations', groups: 'conversations', group: 'conversations', invites: 'conversations',
-  need: 'needs', hunger: 'needs', eating: 'needs', food: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs', mood: 'needs', feeling: 'needs', feelings: 'needs',
+  need: 'needs', hunger: 'needs', eating: 'needs', loneliness: 'needs', company: 'needs', energy: 'needs', tired: 'needs', mood: 'needs', feeling: 'needs', feelings: 'needs',
   time: 'day', night: 'day', clock: 'day', sleeping: 'day', beds: 'homes', bed: 'homes', letting: 'homes', home: 'homes', houses: 'homes', house: 'homes', fireplace: 'homes', furniture: 'homes', table: 'homes', tables: 'homes', chair: 'homes', chairs: 'homes', candlestick: 'homes', 'potted plant': 'homes', 'iron bed': 'homes', 'iron chest': 'homes', 'iron lantern': 'homes', lantern: 'homes', 'copper hen': 'homes', 'cushioned chair': 'homes', placing: 'homes', doors: 'day', rooms: 'day', inside: 'day',
   'straw bed': 'shelter', 'straw beds': 'shelter', straw: 'shelter', 'lean-to': 'shelter', 'lean to': 'shelter', leanto: 'shelter', shelters: 'shelter',
   buildings: 'building', site: 'building', 'building site': 'building', smithy: 'building', sawmill: 'building', bakery: 'building', wear: 'building', repairs: 'building', repairing: 'building', abandoned: 'building', owner: 'building',
@@ -4287,7 +4316,7 @@ const TOPIC_NAMES = {
   memories: 'memory', dreaming: 'memory', dreams: 'memory', fading: 'memory', commitment: 'memory', commitments: 'memory', login: 'setup', 'sign-in': 'setup', security: 'setup', exit: 'setup', 'exit-codes': 'setup', errors: 'setup',
   farm: 'farming', soil: 'farming', field: 'farming', wheat: 'farming', flour: 'farming', bread: 'farming', water: 'farming', barrel: 'farming', windmill: 'farming', oven: 'farming',
   tilling: 'farming', planting: 'farming', harvesting: 'farming', milling: 'farming', baking: 'farming', fishing: 'farming', 'fishing spot': 'farming', 'raw fish': 'farming', chopping: 'farming', wood: 'farming', tree: 'farming', trees: 'farming', stump: 'farming', stumps: 'farming', cooking: 'farming', 'cooked fish': 'farming', fire: 'farming', fires: 'farming', 'fire pit': 'campfire', campfires: 'campfire', roasting: 'campfire', hearth: 'campfire', carrying: 'farming', stack: 'farming', stacks: 'farming', reach: 'farming',
-  fields: 'farming', crop: 'farming', crops: 'farming', potato: 'farming', potatoes: 'farming', pumpkin: 'farming', pumpkins: 'farming', watering: 'farming', picking: 'farming', berries: 'needs', starving: 'needs', stove: 'needs', 'public house': 'needs',
+  fields: 'farming', crop: 'farming', crops: 'farming', potato: 'farming', potatoes: 'farming', beans: 'farming', cabbage: 'farming', salt: 'food', salting: 'food', pickling: 'food', pickles: 'food', 'salting barrel': 'food', 'pickling barrel': 'food', nutrition: 'food', nutrients: 'food', carbs: 'food', protein: 'food', fibre: 'food', fiber: 'food', vitamins: 'food', pumpkin: 'farming', pumpkins: 'farming', watering: 'farming', picking: 'farming', berries: 'needs', starving: 'needs', stove: 'needs', 'public house': 'needs',
   books: 'bookshelf', book: 'bookshelf', shelf: 'bookshelf',
   renting: 'coins', fee: 'coins', fees: 'coins',
   tool: 'tools', belt: 'tools', belts: 'tools', axe: 'tools', hoe: 'tools', rod: 'tools', pickaxe: 'tools', hammer: 'tools', mallet: 'tools', workbench: 'tools', bench: 'tools', knife: 'tools', 'watering can': 'tools', toolmaking: 'tools', making: 'tools',
@@ -4434,7 +4463,7 @@ function report(e) {
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, look: cmdLook, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
   move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, pick: cmdPick, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, water: cmdWater, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, make: cmdMake, place: cmdPlace, equip: cmdEquip, unequip: cmdUnequip,
-  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, pour: cmdPour, give: cmdGive, carry: cmdCarry, trade: cmdTrade, hire: cmdHire, job: cmdJob, change: cmdChange, agree: answerChange('agree'), keep: answerChange('keep'), allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, stairs: cmdStairs, wait: cmdWait, watch: cmdWatch,
+  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, pour: cmdPour, give: cmdGive, feed: cmdFeed, carry: cmdCarry, trade: cmdTrade, hire: cmdHire, job: cmdJob, change: cmdChange, agree: answerChange('agree'), keep: answerChange('keep'), allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, stairs: cmdStairs, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, commit: cmdCommit, close: cmdClose, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };

@@ -112,7 +112,7 @@ test('the view says whose a thing is, how worn, what it holds and what it costs,
   assert.match(await row(buildingSite(['build'])), /9 wood brought, 2 worked in\. It wants more, in reach \(town build\)\n/);
   assert.match(await row(byThing('oven', { state: 'free', fire: 'lit', holds: ['flour'], text: "Bram's oven.", rent: { price: 4, paid: false, text: '4 coins a day, not paid for today' }, actions: ['rent'] })), /  free; lit; Bram's oven; holds flour; 4 coins a day, not paid for today, in reach \(town rent oven\)\n/);
   const bed = await row(byThing('bed', { state: 'taken', sleeper: 'Una', text: "Bram's bed. It is to let, for 5 coins a night.", rent: { price: 5, paid: false, text: '5 coins a night, not paid' }, actions: ['rent'] }));
-  assert.match(bed, /  taken: Una is asleep in it; Bram's bed\. It is to let, for 5 coins a night, in reach \(town rent bed\)\n/);
+  assert.match(bed, /  taken: Una lies in it; Bram's bed\. It is to let, for 5 coins a night, in reach \(town rent bed\)\n/);
   assert.match(bed, /\n  town rent bed +pay 5 coins for a night in the bed\n/);
   // No walk is offered to what nothing is done at.
   for (const kind of ['rubble', 'house']) assert.doesNotMatch(await row(byThing(kind, { where: '(4, 12)', inReach: undefined })), new RegExp(`town move ${kind}`));
@@ -208,7 +208,7 @@ const onSale = (kind, told, price, own = {}) => ({ kind, count: 5, told, price, 
 
 test('help knows the town as it is: none of what it had before, and what was put in can be taken back', () => {
   const pages = [...Object.keys(TOPICS).filter((t) => t !== 'campfire').map(topicText), ...Object.keys(COMMANDS).map(commandText)].map(flat);
-  for (const page of pages) assert.doesNotMatch(page, /windmill|barrel|fire pit|the public building|the town's (?:oven|fee)|fee of the town/i, page.slice(0, 60));
+  for (const page of pages) assert.doesNotMatch(page, /windmill|(?<!salting |pickling )barrel|fire pit|the public building|the town's (?:oven|fee)|fee of the town/i, page.slice(0, 60));
   assert.doesNotMatch(pages.join('\n'), /can ?not be taken out (?:of|again, nor)|can not be taken/);
   assert.match(flat(commandText('grab')), /what you put into an oven, a fire, a furnace or an anvil yourself and is still in there you can take back/);
   for (const command of ['rent', 'buy']) assert.match(flat(commandText(command)), /never pay more .*The same command again then pays it/);
