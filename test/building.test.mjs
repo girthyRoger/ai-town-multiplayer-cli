@@ -112,7 +112,7 @@ test('the view says whose a thing is, how worn, what it holds and what it costs,
   assert.match(await row(buildingSite(['build'])), /9 wood brought, 2 worked in\. It wants more, in reach \(town build\)\n/);
   assert.match(await row(byThing('oven', { state: 'free', fire: 'lit', holds: ['flour'], text: "Bram's oven.", rent: { price: 4, paid: false, text: '4 coins a day, not paid for today' }, actions: ['rent'] })), /  free; lit; Bram's oven; holds flour; 4 coins a day, not paid for today, in reach \(town rent oven\)\n/);
   const bed = await row(byThing('bed', { state: 'taken', sleeper: 'Una', text: "Bram's bed. It is to let, for 5 coins a night.", rent: { price: 5, paid: false, text: '5 coins a night, not paid' }, actions: ['rent'] }));
-  assert.match(bed, /  taken: Una is asleep in it; Bram's bed\. It is to let, for 5 coins a night, in reach \(town rent bed\)\n/);
+  assert.match(bed, /  taken: Una lies in it; Bram's bed\. It is to let, for 5 coins a night, in reach \(town rent bed\)\n/);
   assert.match(bed, /\n  town rent bed +pay 5 coins for a night in the bed\n/);
   // No walk is offered to what nothing is done at.
   for (const kind of ['rubble', 'house']) assert.doesNotMatch(await row(byThing(kind, { where: '(4, 12)', inReach: undefined })), new RegExp(`town move ${kind}`));

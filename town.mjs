@@ -215,7 +215,8 @@ function needState() {
 // Contract 0.4.34 (town-w80.8) adds plans: commitments with steps, plans on the board, and commitments for a step of another's plan.
 // Contract 0.4.35 (town-p59.25) adds swapping a tool on the belt: town equip <tool> --swap <tool>.
 // Contract 0.4.36 (town-0jt.5) adds what your body suffers from, collapsing, and carrying someone who has: town carry <name> and town put down.
-const CLI = { version: '0.46.0', build: 'dev', contract: '0.4.19', asks: '0.4.36' };
+// Contract 0.4.37 (town-0jt.6) adds looking after someone who has collapsed: town feed <name>, and town put down bed.
+const CLI = { version: '0.47.0', build: 'dev', contract: '0.4.19', asks: '0.4.37' };
 // Which build this is (town-0da.11), from build.json beside this file. A release's package has
 // { release: 'v0.7.0' } (tools/pack-release.mjs). In the repository it is { commit: '$Format:%H$' },
 // which GitHub's archive of a commit fills in (export-subst in .gitattributes), so a build that
@@ -410,7 +411,7 @@ async function post(url, kind, fn, args, token) {
   // A server from before versions does not know the `contract` argument.
   if (/extra field `contract`/.test(whole)) throw mismatch('server', null, args.contract);
   // A server from before a command took this argument: eat's food (contract 0.4.5), till's count and box, read's book, look's about, drop's tool, buy's what, rent's kind and price, equip's swap.
-  const extra = /extra field `(food|count|book|about|tool|box|what|kind|price|swap)`/.exec(whole)?.[1];
+  const extra = /extra field `(food|count|book|about|tool|box|what|kind|price|swap|bed)`/.exec(whole)?.[1];
   if (extra) throw Object.assign(new NoSuchFunction(`The server's ${fn} takes no ${extra}.`), { argument: extra });
   if (body.errorData === undefined && /Could not find (public )?function/i.test(whole)) throw new NoSuchFunction(`The server has no town:${fn} function.`);
   if (IN_STEPS.has(fn) && body.errorData === undefined && /Server Error/.test(whole)) throw new NetErr(`server error HTTP ${res.status}`, { sent: true, changes });
@@ -829,7 +830,7 @@ const theirBeltText = (p) => (p.belt?.length ? `, with ${nameList(p.belt.map(aTh
 // you" or "passing by" (town-hld.34).
 const withMe = (p) => p.withName === 'you' || (p.group?.names || []).includes('you');
 const doingOf = (p) => (p.fainted ? 'fainted from hunger'
-  : p.collapsed ? `collapsed${p.carriedBy ? `, carried by ${p.carriedBy}` : p.status === 'talking' ? `, ${statusOf(p)}` : ''}`
+  : p.collapsed ? `collapsed${p.liesIn ? `, lying in ${p.liesIn}` : ''}${p.carriedBy ? `, carried by ${p.carriedBy}` : p.status === 'talking' ? `, ${statusOf(p)}` : ''}`
   : p.asleep ? 'asleep'
   : p.playing ? `${p.status === 'free' ? '' : `${statusOf(p)}, `}${p.activity ? `${p.activity}, ` : ''}playing draughts with ${p.playing}${carryingText(p)}`
   : `${withMe(p) && p.status !== 'invited' ? `${statusOf(p)}${p.movement?.kind === 'walking' ? (p.status === 'talking' ? ', moving into place' : '') : p.activity ? `, ${p.activity}` : p.seated ? ', sitting' : ', standing'}`
@@ -953,7 +954,7 @@ const needWords = (n) => [n?.hunger, n?.warmth, n?.health, n?.energy, n?.mood].f
 function youLine(v, needs = v.me.needs) {
   if (!v.me.inWorld) return `You: ${v.me.name}, not in the town.${v.me.gone ? ` ${v.me.gone}` : ''}`;
   const d = v.me.doing;
-  const what = v.me.fainted ? 'fainted from hunger' : v.me.collapsed ? `collapsed${v.me.carriedBy ? `, carried by ${v.me.carriedBy}` : ''}` : d ? d.text : v.me.moving ? `walking to ${xy(v.me.destination)}` : 'doing nothing';
+  const what = v.me.fainted ? 'fainted from hunger' : v.me.collapsed ? `collapsed${v.me.liesIn ? `, lying in ${v.me.liesIn}` : ''}${v.me.carriedBy ? `, carried by ${v.me.carriedBy}` : ''}` : d ? d.text : v.me.moving ? `walking to ${xy(v.me.destination)}` : 'doing nothing';
   const n = needWords(needs);
   // In a room (town-4rn.4): which building's, and whether on the floor above (town-1cf.1). Positions are the grid's own everywhere.
   // And, of a home, how good it is, in the town's word (`home`, town-eno.27); a town from before says nothing of it.
@@ -992,7 +993,7 @@ const THING_STATE = {
   free: () => 'free',
   // A lean-to, whose sentence says it (town-4rn.19).
   'no straw': () => '',
-  taken: (t) => (t.sleeper === 'you' ? 'you are asleep in it' : t.sleeper ? `taken: ${t.sleeper} is asleep in it` : 'taken'),
+  taken: (t) => (t.sleeper === 'you' ? 'you are asleep in it' : t.sleeper ? `taken: ${t.sleeper} lies in it` : 'taken'),
   // A door: into a building's room, or back out.
   in: (t) => `leads into ${t.leadsTo ?? 'the building'}`,
   out: (t) => `leads out to ${t.leadsTo ?? 'the town'}`,
@@ -1444,7 +1445,11 @@ function nextSteps(v, { all = false, commit = null } = {}) {
   const talking = c?.state === 'talking';
   // Collapsed: they can look, listen and speak, and nothing else.
   const down = !!me.collapsed;
-  if (me.carries) add('town put down', `lay ${me.carries} down where you are`);
+  if (me.carries) {
+    const bed = additionOf(speaks) >= 37 && (v.things || []).find((t) => isBed(t) && nextTo(t) && t.state === 'free');
+    if (bed) add('town put down bed', `lay ${me.carries} in the ${bed.kind} next to you`);
+    add('town put down', `lay ${me.carries} down where you are`);
+  }
   // Eating or working: what takes your hands, until it ends or you stop.
   const busy = me.eating ? 'eating' : WORK.includes(kind) ? kind : workBeside(v) ?? null;
   if (me.draughts) { draughtsSteps(v, { add, wait, c, inv, talking }); return steps; }
@@ -1497,6 +1502,7 @@ function nextSteps(v, { all = false, commit = null } = {}) {
       else if (a === 'hire') hireStep(p, add);
       else if (a === 'give') add(`town give ${nameArg(p.name)}`, `give ${p.name} the ${me.carrying?.kind ?? 'gift'} you carry, to open at once`);
       else if (a === 'carry') add(`town carry ${nameArg(p.name)}`, `pick ${p.name} up, who has collapsed, and carry them`);
+      else if (a === 'feed') add(`town feed ${nameArg(p.name)}`, `feed ${p.name}, who has collapsed, ${FOODS.includes(me.carrying?.kind) ? `one ${me.carrying.kind} of yours` : 'of what they carry'}`);
       else if (a === 'pay') paySteps(p, add);
     }
   }
@@ -1552,6 +1558,8 @@ function nextSteps(v, { all = false, commit = null } = {}) {
         add('town sleep', `sleep on the ground, where you stand (a poor rest)${first}`);
       }
     }
+    // The ill may lie in by day, tired or not.
+    else if (me.needs?.conditions?.some((c) => c.stage !== 'minor') && (v.things || []).some((t) => isBed(t) && nextTo(t) && t.actions?.includes('sleep'))) add('town sleep', 'lie down in the bed next to you, as you are ill');
     const place = (v.places || []).find((p) => !nextTo(p));
     if (place) add(`town move ${place.name}`, walkTo(place));
   }
@@ -1813,6 +1821,8 @@ function eventText(e) {
     case 'warmth': return e.text ?? `You are ${e.state}.`;
     // Contract 0.4.36: what your body suffers from; collapsing, and seeing it; and being carried.
     case 'condition': case 'collapsed': case 'cameRound': case 'collapseSeen': case 'lifted': return e.text;
+    // Contract 0.4.37: someone fed you while you could not.
+    case 'fed': return e.text;
     case 'winterNews': return e.text ?? 'There is news of the hard winter.';
     case 'deathSeen': return `${seenAt(`${w} died`, e)}.`;
     // Contract 0.4: no timers (town-a4x.3); you come round still starving (town-a4x.1).
@@ -1914,7 +1924,7 @@ const MORE_TEXT = {
   thingChanged: 'changed', message: 'said something', invited: 'invited you', partnerLeft: 'left',
   memberLeft: 'left the conversation', accepted: 'accepted your invite', talking: 'began to talk with you', quiet: "hasn't said anything yet", joining: 'is joining your conversation', joined: 'joined your conversation',
   joinEnded: 'was joining a conversation, and that is over', ended: 'had an invite or a conversation with you that is over', seen: 'came into view', notThere: 'is not in view where you went',
-  deathSeen: 'died', collapseSeen: 'collapsed or came round', lifted: 'picked you up or put you down', door: 'went through a door or took the stairs', draughtsNews: 'started or ended a game of draughts',
+  deathSeen: 'died', collapseSeen: 'collapsed or came round', lifted: 'picked you up or put you down', fed: 'fed you', door: 'went through a door or took the stairs', draughtsNews: 'started or ended a game of draughts',
   treat: 'shared something with you', tradeOffer: 'offered you a trade', tradeDone: 'traded with you', tradeOver: 'had an offer to trade with you that is over', debt: 'had a debt with you that changed', job: 'had a job with you that changed', allowed: 'changed what they let you do with what is theirs', putAway: 'had furniture of yours taken out of their building',
 };
 // And news of your own, about nobody else: a sentence without a name.
@@ -2921,7 +2931,8 @@ async function cmdPick() {
 async function cmdDrop() {
   // Someone in your arms is put down as goods are.
   if (cmd === 'put' && (await look()).me.carries) {
-    const r = await mutate('layDown');
+    const bed = /\bbed$/i.test(pos.join(' '));
+    const r = await mutate('layDown', bed ? { bed } : {}, bed ? { since: 37, lacks: 'laying someone in a bed' } : undefined);
     return done(await after(), [r.text], { json: r });
   }
   const { kind, count } = kindAndCount(cmd === 'put' ? pos.slice(1) : pos);
@@ -3016,6 +3027,14 @@ async function cmdPour() {
 async function cmdCarry() {
   const name = pos.join(' ').trim();
   const r = await mutate('lift', name ? { name } : {});
+  done(await after(), [r.text], { json: r });
+}
+// Someone who has collapsed (contract 0.4.37): "Rosa", "Rosa bread", "bread to Rosa"; with no food named, what you carry, else what they do.
+async function cmdFeed() {
+  const words = pos.join(' ').trim();
+  const food = [...FOODS].sort((a, b) => b.length - a.length).find((f) => new RegExp(`^((an?|the|some) )?${f}( to |$)| (with |((an?|the|some) ))*${f}$`, 'i').test(words));
+  const name = food ? words.replace(new RegExp(`^((an?|the|some) )?${food}( to |$)`, 'i'), '').replace(new RegExp(` (with |((an?|the|some) ))*${food}$`, 'i'), '').trim() : words;
+  const r = await coinsCall(() => mutate('feed', { ...(name ? { name } : {}), ...(food ? { food } : {}) }));
   done(await after(), [r.text], { json: r });
 }
 async function cmdGive() {
@@ -4434,7 +4453,7 @@ function report(e) {
 const commands = {
   login: cmdLogin, logout: cmdLogout, enter: cmdEnter, status: cmdStatus, look: cmdLook, who: cmdWho, character: cmdCharacter, doctor: cmdDoctor,
   move: cmdMove, stop: cmdStop, eat: cmdEat, grab: cmdGrab, pick: cmdPick, drop: cmdDrop, put: cmdPut, till: cmdTill, plant: cmdPlant, water: cmdWater, harvest: cmdHarvest, mill: cmdMill, bake: cmdBake, fish: cmdFish, chop: cmdChop, cook: cmdCook, make: cmdMake, place: cmdPlace, equip: cmdEquip, unequip: cmdUnequip,
-  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, pour: cmdPour, give: cmdGive, carry: cmdCarry, trade: cmdTrade, hire: cmdHire, job: cmdJob, change: cmdChange, agree: answerChange('agree'), keep: answerChange('keep'), allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, stairs: cmdStairs, wait: cmdWait, watch: cmdWatch,
+  build: cmdBuild, repair: cmdRepair, 'take down': cmdTakeDown, mine: cmdMine, smelt: cmdSmelt, saw: cmdSaw, gut: cmdGut, price: cmdPrice, stock: cmdStock, want: cmdWant, rent: cmdRent, sell: cmdSell, buy: cmdBuy, pour: cmdPour, give: cmdGive, feed: cmdFeed, carry: cmdCarry, trade: cmdTrade, hire: cmdHire, job: cmdJob, change: cmdChange, agree: answerChange('agree'), keep: answerChange('keep'), allow: permitting('allow'), disallow: permitting('disallow'), pay: cmdPay, collect: cmdCollect, store: cmdStore, deposit: cmdDeposit, withdraw: cmdWithdraw, read: cmdRead, notice: cmdNotice, sleep: cmdSleep, sit: cmdSit, draughts: cmdDraughts, door: cmdDoor, stairs: cmdStairs, wait: cmdWait, watch: cmdWatch,
   invite: cmdInvite, accept: cmdAccept, decline: cmdDecline, say: cmdSay, join: cmdJoin, welcome: cmdWelcome, leave: cmdLeave,
   log: cmdLog, remember: cmdRemember, recall: cmdRecall, commit: cmdCommit, close: cmdClose, dream: cmdDream, quit: cmdQuit, update: cmdUpdate, access: cmdAccess, help: cmdHelp,
 };

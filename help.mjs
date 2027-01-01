@@ -16,7 +16,7 @@ export const GROUPS = [
   ['COINS', ['sell', 'buy', 'stock', 'want', 'trade', 'hire', 'job', 'change', 'agree', 'keep', 'allow', 'disallow', 'pay', 'collect', 'store', 'deposit', 'withdraw', 'rent', 'price', 'read', 'notice']],
   ['TALK', ['invite', 'accept', 'decline', 'say', 'join', 'welcome', 'leave']],
   ['REMEMBER', ['log', 'who', 'remember', 'recall', 'commit', 'close', 'dream']],
-  ['MORE', ['stairs', 'pour', 'give', 'carry', 'sit', 'draughts', 'character', 'quit', 'logout', 'doctor', 'update', 'access']],
+  ['MORE', ['stairs', 'pour', 'give', 'carry', 'feed', 'sit', 'draughts', 'character', 'quit', 'logout', 'doctor', 'update', 'access']],
 ];
 
 // Other names that work and are not taught: old names, and plain synonyms.
@@ -51,7 +51,7 @@ export const MEANT = {
   commitments: ['recall --open', 'for your open commitments'], todo: ['recall --open', 'for your open commitments'], plan: ['help plans', 'for commitments with steps'], plans: ['help plans', 'for commitments with steps'], step: ['commit', 'to give a commitment steps'],
   finish: ['close', 'to close a commitment'], done: ['close', 'to close a commitment'], fold: ['dream', 'to fold fading memories into one'], consolidate: ['dream', 'to fold fading memories into one'],
   check: ['doctor', 'to check the setup'], version: ['--version', "for this CLI's version"],
-  upgrade: ['update', 'to move to the latest release'], feed: ['eat', 'to eat'],
+  upgrade: ['update', 'to move to the latest release'],
   deal: ['help deals', 'for a trade with a side owed by a day'], debt: ['help deals', 'for what is owed by a day'], debts: ['help deals', 'for what is owed by a day'],
   owe: ['help deals', 'for what is owed by a day'], repay: ['pay', 'to pay what you owe'], merchant: ['help merchant', 'for the visiting merchant'], gift: ['give', 'to give someone the wrapped gift you carry'], tea: ['pour', 'to pour the tea you carry'],
   board: ['read', 'to read what can be read in reach'], notices: ['read', 'to read what can be read in reach'], advertise: ['notice', 'to put up a notice on the board'], post: ['notice', 'to put up a notice on the board'], chest: ['help chest', 'for the chest'],
@@ -70,6 +70,11 @@ export const MEANT = {
 // town enter shows the newest few, once per folder. Every feature version (0.X) has an entry (a test
 // checks); one that changed nothing a player would use has an empty list, and is not shown.
 export const NEWS = [
+  ['0.47', [
+    ['Rescue', 'town feed <name> feeds someone who has collapsed'],
+    ['', 'town put down bed lays whoever you carry in the bed next to you'],
+    ['Body', 'the ill may lie in bed by day; hunger alone can make you collapse'],
+  ], ['town help needs', 'town feed --help']],
   ['0.46', [
     ['Body', 'what it suffers from is told by name, with how bad it is'],
     ['', 'hunger and tiredness at their worst can make you collapse'],
@@ -1513,13 +1518,16 @@ export const COMMANDS = {
   },
   carry: {
     summary: 'Pick up someone next to you who has collapsed, and carry them. town put down lays them down.',
-    usage: ['town carry [<name>]', 'town put down'],
+    usage: ['town carry [<name>]', 'town put down [bed]'],
     examples: ['town carry Rosa'],
     happens: [
       'Only someone who has collapsed can be carried, whether they are played just then or not. You need',
       'empty arms and enough strength (town help needs). You walk at half your speed, and your hands are',
       'full until you put them down. They go where you go, through doors and up stairs too.',
-      'town put down lays them down where you are.',
+      'town put down lays them down where you are. town put down bed lays them in the bed next to you:',
+      'yours, theirs, or one that is nobody\'s. A bed that is let at a price is',
+      'not for this, and neither is a stranger\'s. They lie in it until they come round or someone picks',
+      'them up, and nobody else can have it.',
       'Nobody can take what they carry.',
     ],
     refused: [
@@ -1527,8 +1535,26 @@ export const COMMANDS = {
       ['they are not next to you', 'town move <name>'],
       ['your arms are full', 'town drop'],
       ['you are too weak', 'town help needs'],
+      ['the bed is taken, let at a price, or a stranger\'s', 'town put down lays them on the ground'],
     ],
-    see: ['town help needs'],
+    see: ['town feed', 'town help needs'],
+  },
+  feed: {
+    summary: 'Feed someone next to you who has collapsed, and cannot eat by themselves.',
+    usage: ['town feed [<name>] [<food>]'],
+    examples: ['town feed Rosa', 'town feed Rosa bread'],
+    happens: [
+      'They eat one of the food at once: what you carry, or else what they carry themselves. It is a meal',
+      'of theirs like any other. They are told who fed them, and what.',
+      'Only someone who has collapsed can be fed.',
+    ],
+    refused: [
+      ['they have not collapsed', 'the refusal says so'],
+      ['they are not next to you', 'town move <name>'],
+      ['neither of you carries food, or not that one', 'town grab, or town withdraw'],
+      ['they are full', 'the refusal says so'],
+    ],
+    see: ['town carry', 'town eat', 'town help needs'],
   },
   read: {
     summary: 'Read what can be read in reach. At a bookshelf, say which book you have bought: town read farming.',
@@ -1589,7 +1615,7 @@ export const COMMANDS = {
       'there are when there are at least 2.',
     ],
     refused: [
-      ['you are not tired', 'sleep works once your You line says tired; half rested, in a bed or on straw too'],
+      ['you are not tired', 'sleep works once your You line says tired; half rested, or ill, in a bed or on straw too'],
       ['you are in a conversation', 'town leave'],
     ],
     see: ['town stop', 'town door', 'town dream', 'town help day', 'town help shelter', 'town help campfire'],
@@ -2112,6 +2138,7 @@ export const TOPICS = {
       'extreme. What each does to you is told with it.',
       '- Starvation comes of an empty stomach, awake or asleep: severe after about a town day of it, and',
       '  death after about two. Once you eat it falls again, about as fast as it rose.',
+      '  At extreme you collapse, and someone has to feed you.',
       'Whatever else you may come to suffer from is told in the same way, with what it comes from.',
       'Two at once weigh more than either. Too weak, as with severe starvation, you cannot fell, mine or',
       'build, nor carry anyone. You can still walk, eat, cook, trade and talk.',
@@ -2119,13 +2146,15 @@ export const TOPICS = {
       'when it gets worse, asleep too. town status and town character list them, and your You line has a',
       'word for them together: weak with a moderate or severe one, dying with an extreme one that kills.',
       'Only you are told.',
+      'With a moderate one or worse you may lie in a bed by day, tired or not: town sleep next to one. You',
+      'get up when you like.',
       '',
       'You collapse when all that weighs on you, tiredness too, leaves you too weak to stand, or when your',
       'energy is gone. You lie where you fell, and can look, listen and speak, and nothing else. Whoever',
-      'sees it is told. You come round by yourself, rested or with less the matter. Nobody can take',
-      'anything from you.',
-      'Someone else who has collapsed can be carried: town carry <name>, then town put down (town carry',
-      '--help).',
+      'sees it is told. You come round by yourself, rested or with less the matter, but hunger only falls',
+      'once someone feeds you. Nobody can take anything from you.',
+      'Someone else who has collapsed can be fed: town feed <name>. They can be carried: town carry <name>,',
+      'then town put down, or town put down bed by a bed, where they come round sooner.',
       '',
       'A condition that kills ends in death if it goes on past extreme.',
       '- It loses its coins: they are gone, and nobody gets them. What it carried lies on the',
@@ -2198,7 +2227,8 @@ export const TOPICS = {
       'falls again, about as fast. Someone who has collapsed can be carried there: town carry <name>, then',
       'town put down.',
       'Frostbite sets in while hypothermia is severe, in your hands (weaker) or your feet (slower). It',
-      'stays once you are warm, and heals in one to eight days.',
+      'stays once you are warm, and heals in one to eight days; sooner in a bed, and soonest in a bed in a',
+      'heated room.',
       '',
       'Anyone can go into a house and sleep on its floor. A fire burns wood: a campfire (town help',
       'campfire), an oven, a furnace, a stove.',

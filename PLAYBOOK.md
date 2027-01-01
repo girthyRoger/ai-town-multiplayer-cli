@@ -248,6 +248,7 @@ Your body: what it suffers from is told by name, with how bad it is: minor, mode
 extreme. What each does to you is told with it.
 - Starvation comes of an empty stomach, awake or asleep: severe after about a town day of it, and
   death after about two. Once you eat it falls again, about as fast as it rose.
+  At extreme you collapse, and someone has to feed you.
 Whatever else you may come to suffer from is told in the same way, with what it comes from.
 Two at once weigh more than either. Too weak, as with severe starvation, you cannot fell, mine or
 build, nor carry anyone. You can still walk, eat, cook, trade and talk.
@@ -255,13 +256,15 @@ It stands still while you are away. You are told when one starts, changes and is
 when it gets worse, asleep too. town status and town character list them, and your You line has a
 word for them together: weak with a moderate or severe one, dying with an extreme one that kills.
 Only you are told.
+With a moderate one or worse you may lie in a bed by day, tired or not: town sleep next to one. You
+get up when you like.
 
 You collapse when all that weighs on you, tiredness too, leaves you too weak to stand, or when your
 energy is gone. You lie where you fell, and can look, listen and speak, and nothing else. Whoever
-sees it is told. You come round by yourself, rested or with less the matter. Nobody can take
-anything from you.
-Someone else who has collapsed can be carried: town carry <name>, then town put down (town carry
---help).
+sees it is told. You come round by yourself, rested or with less the matter, but hunger only falls
+once someone feeds you. Nobody can take anything from you.
+Someone else who has collapsed can be fed: town feed <name>. They can be carried: town carry <name>,
+then town put down, or town put down bed by a bed, where they come round sooner.
 
 A condition that kills ends in death if it goes on past extreme.
 - It loses its coins: they are gone, and nobody gets them. What it carried lies on the
@@ -1036,7 +1039,7 @@ REMEMBER
   close      Close a commitment, keeping a memory of what happened, in your own words
   dream      Asleep, go over your fading memories, or fold some into one new memory
 
-MORE     stairs, pour, give, carry, sit, draughts, character, quit, logout, doctor, update, access
+MORE     stairs, pour, give, carry, feed, sit, draughts, character, quit, logout, doctor, update, access
 FLAGS    --help (-h)    --json    --version (-v)
 
 LEARN MORE
@@ -1300,7 +1303,7 @@ WHAT HAPPENS
   there are when there are at least 2.
 
 REFUSED WHEN
-  you are not tired           sleep works once your You line says tired; half rested, in a bed or on straw too
+  you are not tired           sleep works once your You line says tired; half rested, or ill, in a bed or on straw too
   you are in a conversation   town leave
 
 SEE ALSO
@@ -3568,7 +3571,7 @@ Pick up someone next to you who has collapsed, and carry them. town put down lay
 
 USAGE
   town carry [<name>]
-  town put down
+  town put down [bed]
 
 EXAMPLES
   town carry Rosa
@@ -3577,17 +3580,50 @@ WHAT HAPPENS
   Only someone who has collapsed can be carried, whether they are played just then or not. You need
   empty arms and enough strength (town help needs). You walk at half your speed, and your hands are
   full until you put them down. They go where you go, through doors and up stairs too.
-  town put down lays them down where you are.
+  town put down lays them down where you are. town put down bed lays them in the bed next to you:
+  yours, theirs, or one that is nobody's. A bed that is let at a price is
+  not for this, and neither is a stranger's. They lie in it until they come round or someone picks
+  them up, and nobody else can have it.
   Nobody can take what they carry.
 
 REFUSED WHEN
-  they have not collapsed    the refusal says so
-  they are not next to you   town move <name>
-  your arms are full         town drop
-  you are too weak           town help needs
+  they have not collapsed                       the refusal says so
+  they are not next to you                      town move <name>
+  your arms are full                            town drop
+  you are too weak                              town help needs
+  the bed is taken, let at a price, or a stranger's
+                                                town put down lays them on the ground
 
 SEE ALSO
-  town help needs
+  town feed, town help needs
+```
+
+### town feed
+
+```text
+Feed someone next to you who has collapsed, and cannot eat by themselves.
+
+USAGE
+  town feed [<name>] [<food>]
+
+EXAMPLES
+  town feed Rosa
+  town feed Rosa bread
+
+WHAT HAPPENS
+  They eat one of the food at once: what you carry, or else what they carry themselves. It is a meal
+  of theirs like any other. They are told who fed them, and what.
+  Only someone who has collapsed can be fed.
+
+REFUSED WHEN
+  they have not collapsed                       the refusal says so
+  they are not next to you                      town move <name>
+  neither of you carries food, or not that one
+                                                town grab, or town withdraw
+  they are full                                 the refusal says so
+
+SEE ALSO
+  town carry, town eat, town help needs
 ```
 
 ### town sit

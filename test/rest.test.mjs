@@ -38,7 +38,7 @@ test('town door goes through and shows what is in view on the other side', async
     '  (no people)',
     '  door   1 cell south    leads out to the town',
     '  bed    3 cells north   free',
-    '  bed    4 cells north   taken: Moss is asleep in it',
+    '  bed    4 cells north   taken: Moss lies in it',
     '  (you are inside the west house: you see only this room; its door leads out)',
     'Next:',
     '  town door           go through the door: it leads out to the town',
